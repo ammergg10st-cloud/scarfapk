@@ -1,0 +1,6 @@
+"use client";
+export default function MusicList({ tracks, admin }) {
+  const play = (i) => window.dispatchEvent(new CustomEvent("scarf-play", { detail: { tracks, i } }));
+  return (<div className="box">{tracks.map((t, i) => (<div className="row" key={t.id} style={{ borderBottom: "1px solid var(--line)" }}><span style={{ flex: 1, cursor: "pointer" }} onClick={() => play(i)}>♪ <b>{t.title}</b> <span className="hint">{t.artist}</span></span>
+    {admin && <button className="btn s g" onClick={async () => { if (confirm("حذف المقطع؟")) { await fetch("/api/music?id=" + t.id, { method: "DELETE" }); location.reload(); } }}>حذف</button>}</div>))}{!tracks.length && <p className="hint">لا توجد مقاطع بعد.</p>}</div>);
+}

@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passHash     String
+  photo        String     @default("")
+  bio          String     @default("")
+  role         String     @default("USER")
+  banned       Boolean    @default(false)
+  banReason    String     @default("")
+  tier         Int        @default(0)
+  premiumUntil DateTime?
+  theme        String     @default("default")
+  comments     Comment[]
+  ratings      Rating[]
+  adStats      AdStat[]
+  createdAt    DateTime   @default(now())
+  favorites    Favorite[]
+  progress     Progress[]
+  payments     Payment[]
+}
+model Anime {
+  id          String     @id @default(cuid())
+  title       String
+  orig        String     @default("")
+  description String     @default("")
+  year        Int?
+  category    String     @default("أكشن")
+  type        String     @default("series")
+  status      String     @default("مستمر")
+  cover       String     @default("")
+  hidden      Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  episodes    Episode[]
+  favorites   Favorite[]
+  comments    Comment[]
+  ratings     Rating[]
+}
+model Episode {
+  id        String     @id @default(cuid())
+  animeId   String
+  anime     Anime      @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  season    Int        @default(1)
+  num       Int
+  title        String     @default("")
+  description  String     @default("")
+  videoUrl     String     @default("")
+  hqUrl        String     @default("")
+  streamUid    String     @default("")
+  uploadStatus String     @default("ready")
+  uploadError  String     @default("")
+  uploadUrl    String     @default("")
+  thumbnailUrl String     @default("")
+  hlsUrl       String     @default("")
+  duration     Float?
+  publishAt DateTime   @default(now())
+  createdAt DateTime   @default(now())
+  progress  Progress[]
+}
+model Favorite {
+  userId  String
+  animeId String
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime   Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  @@id([userId, animeId])
+}
+model Progress {
+  userId    String
+  episodeId String
+  time      Float
+  duration  Float
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  episode   Episode  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  @@id([userId, episodeId])
+}
+model Payment {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  plan      Int      @default(0)
+  amount    Int
+  phone     String
+  ref       String
+  receipt   String   @default("")
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+}
+model News {
+  id        String   @id @default(cuid())
+  text      String
+  createdAt DateTime @default(now())
+}
+model Comment {
+  id        String   @id @default(cuid())
+  animeId   String
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+  anime     Anime    @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model Rating {
+  userId  String
+  animeId String
+  value   Int
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime   Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  @@id([userId, animeId])
+}
+model Track {
+  id        String   @id @default(cuid())
+  title     String
+  artist    String   @default("")
+  url       String
+  createdAt DateTime @default(now())
+}
+model Ad {
+  id        String   @id @default(cuid())
+  title     String
+  url       String
+  img       String   @default("")
+  slot      String   @default("home")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  stats     AdStat[]
+}
+model AdStat {
+  adId   String
+  userId String
+  clicks Int    @default(0)
+  ad     Ad     @relation(fields: [adId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([adId, userId])
+}

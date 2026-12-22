@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { resolveUser } from "../lib/session.mjs";
+import { fixDbUrl, validVideo } from "../lib/pure.mjs";
+let n = 0; const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
+const ok = { id: "u1", banned: false }, verify = async (t) => { if (t !== "good") throw new Error("bad"); return "u1"; };
+await t("توكن سليم + قاعدة بيانات سليمة => المستخدم", async () => assert.deepEqual(await resolveUser({ token: "good", verifyToken: verify, findUser: async () => ok }), ok));
+await t("بدون توكن => null", async () => assert.equal(await resolveUser({ token: undefined, verifyToken: verify, findUser: async () => ok }), null));
+await t("توكن غير صالح => null", async () => assert.equal(await resolveUser({ token: "bad", verifyToken: verify, findUser: async () => ok }), null));
+await t("مستخدم محظور => null", async () => assert.equal(await resolveUser({ token: "good", verifyToken: verify, findUser: async () => ({ id: "u1", banned: true }) }), null));
+await t("مستخدم محذوف => null", async () => assert.equal(await resolveUser({ token: "good", verifyToken: verify, findUser: async () => null }), null));
+await t("خطأ DB مرة واحدة ثم نجاح => يبقى مسجّلًا (إعادة محاولة)", async () => { let c = 0; const u = await resolveUser({ token: "good", verifyToken: verify, wait: 1, findUser: async () => { if (c++ < 1) throw new Error("prepared statement already exists"); return ok; } }); assert.deepEqual(u, ok); assert.equal(c, 2); });
+await t("خطأ DB متكرر => يرفع الخطأ ولا يرجّع null (لا خروج وهمي)", async () => { let c = 0; await assert.rejects(resolveUser({ token: "good", verifyToken: verify, wait: 1, findUser: async () => { c++; throw new Error("db down"); } }), /db down/); assert.equal(c, 3); });
+const pooled = "postgresql://neondb_owner:pw@ep-orange-darkness-b43uixks-pooler.c-6.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+await t("رابط Neon pooler => يضيف pgbouncer وconnection_limit وconnect_timeout", async () => { const u = fixDbUrl(pooled); assert.match(u, /pgbouncer=true/); assert.match(u, /connection_limit=1/); assert.match(u, /connect_timeout=20/); assert.ok(u.startsWith(pooled)); });
+await t("رابط غير pooler => لا pgbouncer", async () => assert.doesNotMatch(fixDbUrl("postgresql://u:p@ep-x.neon.tech/db?sslmode=require"), /pgbouncer/));
+await t("لا يكرر المعاملات الموجودة", async () => assert.equal((fixDbUrl(pooled + "&pgbouncer=true").match(/pgbouncer/g) || []).length, 1));
+await t("فحص ملف الفيديو: mp4/webm مقبول، mkv مرفوض، فارغ مرفوض", async () => { assert.equal(validVideo({ name: "a.mp4", type: "video/mp4", size: 5 }), ""); assert.equal(validVideo({ name: "a.webm", type: "", size: 5 }), ""); assert.ok(validVideo({ name: "a.mkv", type: "video/x-matroska", size: 5 })); assert.ok(validVideo({ name: "a.mp4", type: "video/mp4", size: 0 })); });
+console.log(`\nكل الاختبارات نجحت (${n})`);

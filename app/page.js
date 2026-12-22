@@ -1,0 +1,319 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { getUser, isAdmin } from "@/lib/auth";
+import { pickAd } from "@/lib/ads";
+import AdBanner from "@/components/AdBanner";
+import Hero from "@/components/Hero";
+import Card from "@/components/Card";
+
+export const dynamic = "force-dynamic";
+const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
+
+async function HomeInner({ searchParams }) {
+  const u = await getUser();
+  const cat = searchParams.cat || "";
+  const q = searchParams.q?.trim() || "";
+  const type = searchParams.type || "";
+  const sort = searchParams.sort || "";
+  const view = searchParams.view || "";
+  const filtered = !!(cat || q || type || sort || view);
+
+  const ins = (process.env.DATABASE_URL || "").startsWith("postgres") ? { mode: "insensitive" } : {};
+  const where = {
+    hidden: false,
+    ...(cat ? { category: cat } : {}),
+    ...(type === "movie" || type === "series" ? { type } : {}),
+    ...(q ? { OR: [{ title: { contains: q, ...ins } }, { orig: { contains: q, ...ins } }] } : {}),
+  };
+
+  const now = new Date();
+  const [anime, eps, upcoming, cw, ad, animeCount, epCount, userCount, sampleUsers] = await Promise.all([
+    db.anime.findMany({
+      where,
+      orderBy: sort === "top" ? { favorites: { _count: "desc" } } : { createdAt: "desc" },
+      take: 24,
+    }),
+    db.episode.findMany({
+      where: { publishAt: { lte: now }, uploadStatus: "ready", anime: { hidden: false } },
+      orderBy: { publishAt: "desc" },
+      take: 12,
+      include: { anime: true },
+    }),
+    db.episode.findMany({
+      where: { publishAt: { gt: now }, anime: { hidden: false } },
+      orderBy: { publishAt: "asc" },
+      take: 5,
+      include: { anime: true },
+    }),
+    u
+      ? db.progress.findMany({
+          where: { userId: u.id },
+          orderBy: { updatedAt: "desc" },
+          take: 5,
+          include: { episode: { include: { anime: true } } },
+        })
+      : [],
+    pickAd("home", u),
+    db.anime.count({ where: { hidden: false } }),
+    db.episode.count({ where: { uploadStatus: "ready" } }),
+    db.user.count(),
+    db.user.findMany({ select: { id: true, name: true, photo: true }, take: 5, orderBy: { createdAt: "asc" } }),
+  ]);
+
+  if (view === "soon") {
+    return (
+      <>
+        <div className="sec-h">
+          <h2>⏳ قريبًا</h2>
+          <Link className="btn g s" href="/">
+            العودة للرئيسية
+          </Link>
+        </div>
+        {upcoming.length ? (
+          <div className="grid">
+            {upcoming.map((e) => (
+              <Link key={e.id} href={`/anime/${e.animeId}`} className="card">
+                <div className="cov" style={e.thumbnailUrl || e.anime.cover ? { backgroundImage: `url(${e.thumbnailUrl || e.anime.cover})` } : {}}>
+                  {e.thumbnailUrl || e.anime.cover ? "" : "⏳"}
+                </div>
+                <div className="i">
+                  <b>{e.anime.title}</b>
+                  <br />
+                  <span className="hint">
+                    م{e.season} ح{e.num} • {new Date(e.publishAt).toLocaleDateString("ar-EG")}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="box">
+            <p className="hint" style={{ margin: 0 }}>
+              جدول الحلقات القادمة سيظهر هنا بمجرد جدولة حلقات من لوحة الإدارة.
+            </p>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  const heading =
+    type === "movie"
+      ? "🎬 الأفلام"
+      : type === "series"
+      ? "📺 المسلسلات"
+      : sort === "top"
+      ? "🔥 الأكثر مشاهدة"
+      : sort === "latest"
+      ? "🆕 أحدث الحلقات"
+      : q
+      ? `نتائج البحث: ${q}`
+      : cat
+      ? `تصنيف: ${cat}`
+      : "🆕 أحدث الأنميات";
+
+  return (
+    <>
+      {!filtered && <Hero firstAnimeId={anime[0]?.id} />}
+
+      <div className="cols">
+        <div>
+          {!filtered && !anime.length && (
+            <div className="box" style={{ marginTop: 0 }}>
+              <h3 style={{ margin: "0 0 4px" }}>مرحبًا في Scarf</h3>
+              <p className="hint" style={{ margin: 0 }}>
+                {isAdmin(u)
+                  ? "لا توجد أنميات بعد. يمكنك البدء بإضافة المحتوى من "
+                  : "لا توجد أنميات بعد. الأدمن يضيف المحتوى من لوحة الإدارة."}
+                {isAdmin(u) && (
+                  <Link href="/admin" style={{ color: "var(--org)", fontWeight: 700 }}>
+                    لوحة الإدارة
+                  </Link>
+                )}
+              </p>
+            </div>
+          )}
+
+          {!filtered && (
+            <div className="feat">
+              <div>
+                <b>🎙 دوبلاج احترافي</b>
+                <span>بأصوات عربية مميزة</span>
+              </div>
+              <div>
+                <b>🎧 جودة عالية</b>
+                <span>1080p – 4K</span>
+              </div>
+              <div>
+                <b>📅 مواعيد منتظمة</b>
+                <span>حلقات جديدة أسبوعيًا</span>
+              </div>
+              <div>
+                <b>❤ عالمك المفضل</b>
+                <span>كل الأنميات هنا</span>
+              </div>
+            </div>
+          )}
+
+          {sort !== "latest" && (
+            <>
+              <div className="sec-h">
+                <h2>{heading}</h2>
+                {filtered && (
+                  <Link className="btn g s" href="/">
+                    عرض الكل
+                  </Link>
+                )}
+              </div>
+              <div className="grid">
+                {anime.map((a) => (
+                  <Card key={a.id} a={a} />
+                ))}
+                {!anime.length && <p className="hint">لا توجد نتائج.</p>}
+              </div>
+            </>
+          )}
+
+          {cw.length > 0 && !filtered && (
+            <>
+              <div className="sec-h">
+                <h2>▶ استمر في المشاهدة</h2>
+              </div>
+              <div className="grid">
+                {cw.map((p) => (
+                  <Link key={p.episodeId} href={`/watch/${p.episodeId}`} className="card">
+                    <div className="cov" style={p.episode.anime.cover ? { backgroundImage: `url(${p.episode.anime.cover})` } : {}}>
+                      {p.episode.anime.cover ? "" : "🧣"}
+                    </div>
+                    <div className="i">
+                      <b>{p.episode.anime.title}</b>
+                      <br />
+                      <span className="hint">
+                        م{p.episode.season} ح{p.episode.num} • {p.duration ? Math.round((p.time / p.duration) * 100) : 0}%
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+
+          <AdBanner ad={ad && { id: ad.id, title: ad.title, url: ad.url, img: ad.img }} />
+
+          <div className="sec-h">
+            <h2>{sort === "latest" ? "🆕 أحدث الحلقات المضافة" : "أحدث الحلقات المضافة"}</h2>
+          </div>
+          <div className="chips">
+            <Link className={"btn s " + (!cat ? "p" : "g")} href="/">
+              الكل
+            </Link>
+            {CATS.map((c) => (
+              <Link key={c} className={"btn s " + (cat === c ? "p" : "g")} href={"/?cat=" + encodeURIComponent(c)}>
+                {c}
+              </Link>
+            ))}
+          </div>
+          <div className="grid">
+            {eps.map((e) => (
+              <Link key={e.id} href={`/watch/${e.id}`} className="card">
+                <div className="cov" style={e.thumbnailUrl || e.anime.cover ? { backgroundImage: `url(${e.thumbnailUrl || e.anime.cover})` } : {}}>
+                  {e.thumbnailUrl || e.anime.cover ? "" : "🧣"}
+                </div>
+                <div className="i">
+                  <b>{e.anime.title}</b>
+                  <br />
+                  <span className="hint">
+                    الموسم {e.season} – الحلقة {e.num}
+                  </span>
+                </div>
+              </Link>
+            ))}
+            {!eps.length && <p className="hint">لا توجد حلقات مضافة بعد.</p>}
+          </div>
+        </div>
+
+        <aside className="rt">
+          <div className="box">
+            <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>📅 مواعيد الحلقات القادمة</h3>
+            {upcoming.length ? (
+              upcoming.map((e) => (
+                <div key={e.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)", fontSize: 13 }}>
+                  <b>{e.anime.title}</b>
+                  <br />
+                  <span className="hint">
+                    م{e.season} ح{e.num} • {new Date(e.publishAt).toLocaleDateString("ar-EG")}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="hint" style={{ margin: 0 }}>
+                لا توجد مواعيد مجدولة حاليًا.
+              </p>
+            )}
+          </div>
+
+          <div className="box" style={{ textAlign: "center" }}>
+            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>انضم إلى مجتمع Scarf</h3>
+            <div style={{ fontSize: 30, fontWeight: 700, color: "var(--pink)", lineHeight: 1.1 }}>{userCount}</div>
+            <span className="hint">عضو مسجّل</span>
+            <div className="avs" style={{ justifyContent: "center" }}>
+              {sampleUsers.map((su) => (
+                <span key={su.id} className="av" title={su.name}>
+                  {su.photo ? <img src={su.photo} alt="" /> : (su.name || "S")[0].toUpperCase()}
+                </span>
+              ))}
+              {!sampleUsers.length && <span className="av">S</span>}
+            </div>
+            <Link href="/news" className="btn p s" style={{ width: "100%" }}>
+              ادخل المجتمع
+            </Link>
+          </div>
+
+          <div className="box">
+            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>اشترك في نشرتنا</h3>
+            <p className="hint" style={{ margin: "0 0 10px" }}>
+              كل جديد عن الحلقات والدبلجة والمواعيد
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <input type="email" placeholder="البريد الإلكتروني" />
+              <Link href={u ? "/news" : "/login"} className="btn s" style={{ width: "100%" }}>
+                اشترك
+              </Link>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <footer className="stats">
+        <div>
+          <b>{animeCount}</b>
+          <span>أنمي</span>
+        </div>
+        <div>
+          <b>{epCount}</b>
+          <span>حلقة</span>
+        </div>
+        <div>
+          <b>{userCount}</b>
+          <span>عضو مسجّل</span>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+export default async function Home(props) {
+  try {
+    return await HomeInner(props);
+  } catch (e) {
+    console.error(e);
+    return (
+      <div className="box" style={{ maxWidth: 560, margin: "30px auto", textAlign: "center" }}>
+        <h3>الموقع قيد التجهيز</h3>
+        <p className="hint">
+          تعذر الاتصال بقاعدة البيانات. تأكد من إضافة DATABASE_URL ثم نفّذ <code>npx prisma db push</code> مرة واحدة.
+        </p>
+      </div>
+    );
+  }
+}
