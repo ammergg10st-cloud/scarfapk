@@ -6,7 +6,7 @@ import { useInstall } from "./InstallProvider";
 
 const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
 
-function ShellInner({ user, isAdmin, tier, children }) {
+function ShellInner({ user, isAdmin, canPanel, tier, children }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
@@ -64,7 +64,7 @@ function ShellInner({ user, isAdmin, tier, children }) {
             <span className="chip in">
               {user.photo ? <img src={user.photo} alt="" /> : "👤"} {tier ? "👑 " : ""}
               {user.name}
-              {isAdmin ? " • أدمن" : ""}
+              {user.roleLabel && user.role !== "USER" ? ` • ${user.roleLabel}` : ""}
             </span>
           )}
           {user ? (
@@ -106,6 +106,9 @@ function ShellInner({ user, isAdmin, tier, children }) {
           <Link href="/music" className={pathname === "/music" ? "on" : ""} onClick={close}>
             🎵 الموسيقى
           </Link>
+          <Link href="/manga" className={pathname.startsWith("/manga") ? "on" : ""} onClick={close}>
+            📚 المانجا
+          </Link>
           <Link href="/premium#donate" onClick={close}>
             💖 تبرع
           </Link>
@@ -118,9 +121,9 @@ function ShellInner({ user, isAdmin, tier, children }) {
           <Link href="/profile" className={pathname === "/profile" ? "on" : ""} onClick={close}>
             👤 ملفي
           </Link>
-          {isAdmin && (
+          {(isAdmin || canPanel) && (
             <Link href="/admin" className={pathname === "/admin" ? "on" : ""} onClick={close}>
-              ⚙ الإدارة
+              ⚙ {isAdmin ? "الإدارة" : "لوحة الطاقم"}
             </Link>
           )}
           <Link href="/premium" className={pathname === "/premium" ? "on" : ""} onClick={close}>

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { needUser, isAdmin, guard } from "@/lib/auth";
+import { needUser, can, guard } from "@/lib/auth";
 export const POST = guard(async (req) => {
   const u = await needUser();
   const { animeId, text } = await req.json();
@@ -10,7 +10,7 @@ export const DELETE = guard(async (req) => {
   const u = await needUser();
   const id = new URL(req.url).searchParams.get("id");
   const c = await db.comment.findUnique({ where: { id } });
-  if (!c || (c.userId !== u.id && !isAdmin(u))) return Response.json({ error: "غير مسموح" }, { status: 403 });
+  if (!c || (c.userId !== u.id && !can(u, "comments:moderate"))) return Response.json({ error: "غير مسموح" }, { status: 403 });
   await db.comment.delete({ where: { id } });
   return Response.json({ ok: true });
 });

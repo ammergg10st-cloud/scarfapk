@@ -1,8 +1,8 @@
 import { db } from "@/lib/db";
-import { needAdmin, guard } from "@/lib/auth";
+import { needAdmin, needPerm, guard } from "@/lib/auth";
 import { removeVideo, publicEp } from "@/lib/stream";
 export const PATCH = guard(async (req, { params }) => {
-  await needAdmin();
+  await needPerm("episodes:edit");
   const b = await req.json(), d = {};
   if ("title" in b) d.title = String(b.title).slice(0, 120);
   if ("description" in b) d.description = String(b.description).slice(0, 1000);

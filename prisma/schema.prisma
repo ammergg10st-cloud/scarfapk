@@ -141,3 +141,24 @@ model AdStat {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([adId, userId])
 }
+model Manga {
+  id          String         @id @default(cuid())
+  title       String
+  orig        String         @default("")
+  description String         @default("")
+  category    String         @default("أكشن")
+  status      String         @default("مستمر")
+  cover       String         @default("")
+  hidden      Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  chapters    MangaChapter[]
+}
+model MangaChapter {
+  id        String   @id @default(cuid())
+  mangaId   String
+  manga     Manga    @relation(fields: [mangaId], references: [id], onDelete: Cascade)
+  num       Int
+  title     String   @default("")
+  pages     String   @default("[]")
+  createdAt DateTime @default(now())
+}

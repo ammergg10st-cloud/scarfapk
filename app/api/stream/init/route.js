@@ -1,10 +1,10 @@
 import { db } from "@/lib/db";
-import { needAdmin, guard } from "@/lib/auth";
+import { needPerm, guard } from "@/lib/auth";
 import { createUpload, removeVideo } from "@/lib/stream";
 import { validVideo } from "@/lib/pure.mjs";
 // يبدأ رفعًا جديدًا (أو إعادة رفع). التوكن لا يغادر السيرفر؛ نُرجع رابط الرفع المؤقت فقط.
 export const POST = guard(async (req) => {
-  await needAdmin();
+  await needPerm("episodes:upload");
   const { episodeId, size, name, type } = await req.json();
   const bad = validVideo({ name, type, size: +size });
   if (bad) return Response.json({ error: bad }, { status: 400 });

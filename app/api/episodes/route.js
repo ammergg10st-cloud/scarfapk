@@ -1,8 +1,8 @@
 import { db } from "@/lib/db";
-import { needAdmin, guard } from "@/lib/auth";
+import { needPerm, guard } from "@/lib/auth";
 // إنشاء بيانات الحلقة في Neon (الفيديو نفسه يُرفع مباشرة إلى Cloudflare Stream عبر /api/stream/init)
 export const POST = guard(async (req) => {
-  await needAdmin();
+  await needPerm("episodes:upload");
   const b = await req.json();
   const season = +b.season || 1, num = +b.num;
   if (!b.animeId || !(num > 0)) return Response.json({ error: "اختر الأنمي وأدخل رقم الحلقة" }, { status: 400 });

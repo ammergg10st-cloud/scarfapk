@@ -1,8 +1,8 @@
 import { db } from "@/lib/db";
-import { needAdmin, guard } from "@/lib/auth";
+import { needPerm, guard } from "@/lib/auth";
 import { syncEpisode, publicEp } from "@/lib/stream";
 export const POST = guard(async (req) => {
-  await needAdmin();
+  await needPerm("episodes:edit");
   const { episodeId } = await req.json();
   const e = await db.episode.findUnique({ where: { id: episodeId } });
   if (!e) return Response.json({ error: "غير موجودة" }, { status: 404 });

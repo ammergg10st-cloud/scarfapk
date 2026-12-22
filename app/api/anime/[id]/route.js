@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
-import { needAdmin, guard } from "@/lib/auth";
+import { needAdmin, needPerm, guard } from "@/lib/auth";
 export const PATCH = guard(async (req, { params }) => {
-  await needAdmin();
+  await needPerm("anime:edit");
   const b = await req.json(), d = {};
   for (const k of ["title", "orig", "description", "category", "type", "status", "cover", "hidden"]) if (k in b) d[k] = b[k];
   if ("year" in b) d.year = b.year ? +b.year : null;
