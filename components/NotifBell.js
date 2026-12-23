@@ -33,6 +33,7 @@ export default function NotifBell({ signedIn }) {
   const [pushState, setPushState] = useState("idle"); // idle | ready | on | unconfigured | unsupported | ios-install | busy
   const [pushMsg, setPushMsg] = useState("");
   const [endpoint, setEndpoint] = useState("");
+  const [showAsk, setShowAsk] = useState(false);
   const lastId = useRef("");
   const pushOnRef = useRef(false);
   const boxRef = useRef(null);
@@ -45,7 +46,7 @@ export default function NotifBell({ signedIn }) {
     toastTimer.current = setTimeout(() => setToast(null), 6500);
   }
 
-  async function checkPushStatus() {
+  async function checkPushStatus(autoSync = false) {
     if (typeof window === "undefined") return;
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
     const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
@@ -64,16 +65,36 @@ export default function NotifBell({ signedIn }) {
         setPushState("unconfigured");
         return;
       }
-      const reg = await navigator.serviceWorker.getRegistration();
-      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      const reg = await navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
+      let sub = await reg.pushManager.getSubscription();
+
+      // Auto-subscribe silently whenever the browser already granted permission
+      if (!sub && Notification.permission === "granted" && autoSync) {
+        sub = await reg.pushManager
+          .subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.publicKey) })
+          .catch(() => null);
+      }
+
       if (sub) {
         setEndpoint(sub.endpoint);
         pushOnRef.current = true;
         setPushState("on");
+        setShowAsk(false);
+        if (autoSync) {
+          fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(sub.toJSON()),
+          }).catch(() => {});
+        }
       } else {
         setEndpoint("");
         pushOnRef.current = false;
         setPushState("ready");
+        if (autoSync && Notification.permission === "default") {
+          const until = Number(localStorage.getItem("scarf_push_dismiss") || 0);
+          if (Date.now() > until) setShowAsk(true);
+        }
       }
     } catch {
       setPushState("ready");
@@ -117,7 +138,7 @@ export default function NotifBell({ signedIn }) {
   useEffect(() => {
     if (typeof Notification !== "undefined") setPerm(Notification.permission);
     load(false);
-    checkPushStatus();
+    checkPushStatus(true);
     const id = setInterval(() => load(true), 45000);
     return () => {
       clearInterval(id);
@@ -158,6 +179,7 @@ export default function NotifBell({ signedIn }) {
       setPerm(p);
       if (p !== "granted") {
         setPushState("ready");
+        setShowAsk(false);
         return setPushMsg("تم رفض إذن الإشعارات — فعّله من إعدادات المتصفح/التطبيق.");
       }
       const cfg = await fetch("/api/push/public-key", { cache: "no-store" }).then((r) => r.json());
@@ -179,6 +201,7 @@ export default function NotifBell({ signedIn }) {
       setEndpoint(sub.endpoint);
       pushOnRef.current = true;
       setPushState("on");
+      setShowAsk(false);
       setPushMsg("✅ تم التفعيل! ستصلك الإشعارات خارج التطبيق مثل واتساب.");
     } catch (e) {
       setPushState("ready");
@@ -332,6 +355,37 @@ export default function NotifBell({ signedIn }) {
           </div>
         )}
       </div>
+
+      {/* Auto 1-tap Push Activation Bar (shows once if permission not yet granted) */}
+      {showAsk && !toast && (
+        <div className="scarf-toast scarf-ask" role="region" aria-label="تفعيل الإشعارات">
+          <div className="scarf-toast-body">
+            <span className="scarf-toast-ic">🔔</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b style={{ display: "block", fontSize: 13 }}>تفعيل إشعارات Scarf تلقائيًا</b>
+              <span className="hint" style={{ display: "block", fontSize: 12 }}>
+                توصلك الحلقات والأحداث فور نزولها حتى والتطبيق مقفول!
+              </span>
+              <div className="row" style={{ margin: "8px 0 0", gap: 6 }}>
+                <button type="button" className="btn c s" style={{ padding: "4px 14px", fontSize: 12 }} onClick={enablePush}>
+                  📲 تفعيل الآن
+                </button>
+                <button
+                  type="button"
+                  className="btn g s"
+                  style={{ padding: "4px 10px", fontSize: 12 }}
+                  onClick={() => {
+                    try { localStorage.setItem("scarf_push_dismiss", String(Date.now() + 7 * 864e5)); } catch {}
+                    setShowAsk(false);
+                  }}
+                >
+                  لاحقًا
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Creative Floating Neon Toast Notification */}
       {toast && (
