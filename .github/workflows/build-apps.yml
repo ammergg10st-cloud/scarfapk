@@ -1,5 +1,11 @@
 name: Build Scarf apps (Windows EXE + Android APK)
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-apps.yml"
 permissions:
   contents: write
 env:

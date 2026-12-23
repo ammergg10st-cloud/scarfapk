@@ -23,7 +23,17 @@ export default async function Root({ children }) {
   const themeKey = u && perks.themes.includes(u.theme) ? u.theme : "default";
   const vars = THEMES[themeKey]?.vars || undefined;
   const info = permissionsFor(u);
-  const safeUser = u ? { id: u.id, name: u.name, photo: u.photo, role: info.role, roleLabel: (perks.canCustomTitle && u.adminTitle) || info.label } : null;
+  const safeUser = u
+    ? {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        emailVerified: u.emailVerified !== false,
+        photo: u.photo,
+        role: info.role,
+        roleLabel: (perks.canCustomTitle && u.adminTitle) || info.label,
+      }
+    : null;
   return (
     <html lang="ar" dir="rtl" data-theme={themeKey}>
       <body style={vars}>

@@ -47,6 +47,8 @@ export default async function Profile() {
         theme: u.theme,
         emailAlerts: u.emailAlerts !== false,
         emailVerified: u.emailVerified !== false,
+        createdAt: u.createdAt ? u.createdAt.toISOString() : "",
+        premiumUntil: u.premiumUntil ? u.premiumUntil.toISOString() : "",
       }}
       tier={tier}
       roleInfo={info}

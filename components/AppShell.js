@@ -85,6 +85,36 @@ function ShellInner({ user, isAdmin, canPanel, tier, children }) {
       <div className="shell">
         <div className={"sd-bg" + (open ? " open" : "")} onClick={close} />
         <aside className={"sd" + (open ? " open" : "")}>
+          {user && (
+            <div className="sd-acc">
+              <div className="row" style={{ margin: 0, gap: 10, flexWrap: "nowrap" }}>
+                <div className="av" style={{ width: 42, height: 42, fontSize: 16, marginInlineStart: 0, flexShrink: 0 }}>
+                  {user.photo ? <img src={user.photo} alt="" /> : (user.name || "S")[0].toUpperCase()}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <b style={{ display: "block", fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {user.name} {tier ? "👑" : ""}
+                  </b>
+                  {user.email && (
+                    <span className="hint" style={{ display: "block", fontSize: 11, direction: "ltr", textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {user.email}
+                    </span>
+                  )}
+                  <span className={"tag" + (isAdmin ? " gold" : canPanel ? " ok" : "")} style={{ fontSize: 10, marginTop: 3 }}>
+                    {user.roleLabel || "عضو"}
+                  </span>
+                </div>
+              </div>
+              <div className="row" style={{ margin: "8px 0 0", gap: 6 }}>
+                <Link href="/profile" className="btn c s" style={{ flex: 1, padding: "4px 8px", fontSize: 12 }} onClick={close}>
+                  حسابي
+                </Link>
+                <Link href={`/u/${user.id}`} className="btn g s" style={{ flex: 1, padding: "4px 8px", fontSize: 12 }} onClick={close}>
+                  بروفايلي
+                </Link>
+              </div>
+            </div>
+          )}
           <Link href="/" className={isHome ? "on" : ""} onClick={close}>
             🏠 الرئيسية
           </Link>

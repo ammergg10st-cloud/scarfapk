@@ -1,3 +1,24 @@
-{"name":"scarf-desktop","version":"1.0.0","description":"Scarf","author":"Scarf","main":"main.js",
-"devDependencies":{"electron":"^31.0.0","electron-builder":"^24.13.3"},
-"build":{"appId":"com.scarf.desktop","productName":"Scarf","files":["main.js","config.json","icon.png"],"win":{"target":"nsis","icon":"icon.png"},"nsis":{"oneClick":true,"perMachine":false}}}
+{
+  "name": "scarf-desktop",
+  "version": "1.0.1",
+  "description": "Scarf — Anime Dubbing Studio",
+  "author": "Scarf",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.scarf.desktop",
+    "productName": "Scarf",
+    "files": ["main.js", "config.json", "icon.png"],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
+  }
+}
