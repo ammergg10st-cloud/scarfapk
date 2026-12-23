@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import ScarfIcon from "./ScarfIcon";
+import ScratchCard from "./ScratchCard";
 
 export default function AuthForm() {
   const [mode, setMode] = useState("login");
@@ -29,7 +31,7 @@ export default function AuthForm() {
 
     if (j.needsVerify && j.email) {
       setVerifyEmail(j.email);
-      setInfo("أرسلنا رمز تحقق مكوّنًا من 6 أرقام إلى بريدك الإلكتروني.");
+      setInfo("أرسلنا بطاقة كود التحقق (6 أرقام) إلى بريدك الإلكتروني.");
       return;
     }
     if (!r.ok) return setErr(j.error || "حدث خطأ");
@@ -71,11 +73,17 @@ export default function AuthForm() {
         <div className="orb a" />
         <div className="orb b" />
         <form className="lcard" onSubmit={submitCode}>
-          <div style={{ textAlign: "center", marginBottom: 14 }}>
-            <img src="/icons/icon-192.png" alt="Scarf" style={{ width: 60, borderRadius: "22%", boxShadow: "0 6px 22px #e0245e66" }} />
-            <h2 style={{ margin: "8px 0 4px" }}>تأكيد البريد الإلكتروني</h2>
+          <div style={{ textAlign: "center", marginBottom: 10 }}>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+              <ScarfIcon size={64} />
+            </div>
+            <h2 style={{ margin: "6px 0 4px" }}>تأكيد البريد الإلكتروني</h2>
             <p className="hint" style={{ margin: 0, direction: "ltr" }}>{verifyEmail}</p>
           </div>
+          <ScratchCard label="✨ اخربش البطاقة السحرية">
+            <span className="scratch-badge">🎉 افتح بريدك الإلكتروني</span>
+            <b style={{ color: "var(--cyan)", fontSize: 14 }}>اكتب رمز الـ6 أرقام هنا بالأسفل</b>
+          </ScratchCard>
           <input
             style={{ width: "100%", margin: "8px 0", textAlign: "center", fontSize: 24, letterSpacing: 8, direction: "ltr" }}
             inputMode="numeric"
@@ -85,9 +93,9 @@ export default function AuthForm() {
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             required
           />
-          {info && <p style={{ color: "#9be29f", fontSize: 13, margin: "6px 0" }}>{info}</p>}
+          {info && <p style={{ color: "var(--cyan)", fontSize: 13, margin: "6px 0" }}>{info}</p>}
           {err && <p style={{ color: "#ff8a8a", fontSize: 13, margin: "6px 0" }}>{err}</p>}
-          <button className="btn p" type="submit" style={{ width: "100%", marginTop: 8 }} disabled={busy || code.length !== 6}>
+          <button className="btn c" type="submit" style={{ width: "100%", marginTop: 8 }} disabled={busy || code.length !== 6}>
             {busy ? "جارٍ التحقق…" : "تأكيد الدخول"}
           </button>
           <div className="row" style={{ justifyContent: "center", marginTop: 10 }}>
@@ -105,7 +113,9 @@ export default function AuthForm() {
       <div className="orb b" />
       <form className="lcard" onSubmit={go}>
         <div style={{ textAlign: "center", marginBottom: 14 }}>
-          <img src="/icons/icon-192.png" alt="Scarf" style={{ width: 64, borderRadius: "22%", boxShadow: "0 6px 22px #e0245e66" }} />
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+            <ScarfIcon size={68} />
+          </div>
           <h2 style={{ margin: "8px 0 2px" }}>Scarf Studio</h2>
           <p className="hint" style={{ margin: 0 }}>أصواتنا .. تحيي عالمك المفضل</p>
         </div>

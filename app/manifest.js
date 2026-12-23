@@ -10,8 +10,8 @@ export default function manifest() {
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#0f0512",
-    theme_color: "#14081a",
+    background_color: "#07071a",
+    theme_color: "#00e5ff",
     categories: ["entertainment", "video"],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

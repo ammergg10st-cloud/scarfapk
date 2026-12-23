@@ -307,12 +307,13 @@ export default async function Home(props) {
   try {
     return await HomeInner(props);
   } catch (e) {
-    console.error(e);
+    console.error("HOME_DB_ERROR", e?.code || "", e?.message || e);
+    const code = e?.code ? ` (${e.code})` : "";
     return (
       <div className="box" style={{ maxWidth: 560, margin: "30px auto", textAlign: "center" }}>
         <h3>الموقع قيد التجهيز</h3>
         <p className="hint">
-          تعذر الاتصال بقاعدة البيانات. تأكد من إضافة DATABASE_URL ثم نفّذ <code>npx prisma db push</code> مرة واحدة.
+          تعذر الاتصال بقاعدة البيانات{code}. تأكد من إعداد <code>DATABASE_URL</code> (PostgreSQL) ثم أعد النشر.
         </p>
       </div>
     );

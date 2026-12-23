@@ -4,6 +4,7 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useInstall } from "./InstallProvider";
 import NotifBell from "./NotifBell";
+import ScarfIcon from "./ScarfIcon";
 
 const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
 
@@ -41,8 +42,8 @@ function ShellInner({ user, isAdmin, canPanel, tier, children }) {
         <button className="ib" aria-label="القائمة" onClick={() => setOpen((v) => !v)}>
           ☰
         </button>
-        <Link href="/" className="brand" onClick={close}>
-          <img src="/icons/icon-192.png" alt="Scarf" />
+        <Link href="/" className="brand" onClick={close} aria-label="Scarf">
+          <ScarfIcon size={38} />
         </Link>
         <form className="hsearch" onSubmit={onSearch}>
           <input

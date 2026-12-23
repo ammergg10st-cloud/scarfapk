@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
+import ScarfIcon from "./ScarfIcon";
 
 const InstallCtx = createContext({
   canInstall: false,
@@ -82,7 +83,9 @@ export default function InstallProvider({ children }) {
       {modal && (
         <div className="modal-bg" onClick={() => setModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ textAlign: "center" }}>
-            <img src="/icons/icon-192.png" alt="Scarf" style={{ width: 76, borderRadius: "22%", marginBottom: 8 }} />
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
+              <ScarfIcon size={76} />
+            </div>
             <h2 style={{ margin: "4px 0 8px" }}>تثبيت تطبيق Scarf</h2>
             {installed ? (
               <p className="tag ok">✔ التطبيق مثبّت بالفعل على جهازك</p>

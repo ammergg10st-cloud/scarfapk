@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useInstall } from "./InstallProvider";
+import ScarfIcon from "./ScarfIcon";
 
 export default function DownloadClient({ apkUrl, exeUrl }) {
   const { canInstall, installed, platform, triggerInstall } = useInstall();
@@ -22,11 +23,9 @@ export default function DownloadClient({ apkUrl, exeUrl }) {
   return (
     <div style={{ maxWidth: 960, margin: "0 auto" }}>
       <div className="box" style={{ textAlign: "center", padding: "28px 20px", background: "linear-gradient(160deg,#2d0c30,#1b0a1f)" }}>
-        <img
-          src="/icons/icon-192.png"
-          alt="Scarf"
-          style={{ width: 92, borderRadius: "22%", boxShadow: "0 10px 30px #e0245e66", marginBottom: 10 }}
-        />
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+          <ScarfIcon size={92} />
+        </div>
         <h1 style={{ margin: "4px 0 6px" }}>تحميل تطبيق Scarf</h1>
         <p className="hint" style={{ maxWidth: 520, margin: "0 auto 14px" }}>
           ثبّت Scarf كتطبيق مستقل على الكمبيوتر أو الهاتف بأيقونته الخاصة وبدون شريط المتصفح.

@@ -11,7 +11,7 @@ export const metadata = {
   description: "أنمي مدبلج بالعربية",
   appleWebApp: { title: "Scarf", capable: true, statusBarStyle: "black-translucent" },
 };
-export const viewport = { themeColor: "#14081a", viewportFit: "cover" };
+export const viewport = { themeColor: "#07071a", viewportFit: "cover" };
 
 export default async function Root({ children }) {
   const u = await getUser();

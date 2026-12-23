@@ -17,9 +17,11 @@ await t("generateOtp returns 6 digits and hashOtp is deterministic", () => {
 });
 
 await t("buildOtpEmail and buildAlertEmail escape HTML and include details", () => {
-  const otp = buildOtpEmail({ name: "<b>Ali</b>", code: "123456" });
+  const otp = buildOtpEmail({ name: "<b>Ali</b>", code: "123456", verifyUrl: "https://scarf.vercel.app/verify-card", iconUrl: "https://scarf.vercel.app/icons/icon-192.png" });
   assert.ok(otp.html.includes("123456"));
   assert.ok(!otp.html.includes("<b>Ali</b>"));
+  assert.ok(otp.html.includes("https://scarf.vercel.app/verify-card"));
+  assert.ok(otp.html.includes("https://scarf.vercel.app/icons/icon-192.png"));
   const alert = buildAlertEmail({ title: "Solo Leveling", body: "Ep 1", url: "https://scarf.vercel.app/watch/1", kindLabel: "حلقة جديدة" });
   assert.ok(alert.html.includes("https://scarf.vercel.app/watch/1"));
   assert.ok(alert.subject.includes("Solo Leveling"));

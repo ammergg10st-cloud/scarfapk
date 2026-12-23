@@ -76,7 +76,7 @@ export default function NotifBell({ signedIn }) {
 
   return (
     <div className="notif-wrap" ref={boxRef}>
-      <button className="notif-btn" onClick={toggle} title="الإشعارات" aria-label="الإشعارات">
+      <button className={"notif-btn" + (unread > 0 ? " has-unread" : "")} onClick={toggle} title="الإشعارات" aria-label="الإشعارات">
         🔔
         {unread > 0 && <span className="notif-badge">{unread > 9 ? "9+" : unread}</span>}
       </button>

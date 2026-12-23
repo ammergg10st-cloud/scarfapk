@@ -12,7 +12,9 @@ if (!url) {
   process.exit(0);
 }
 
-console.log("[ensure-db] Syncing Prisma schema to PostgreSQL...");
+const KEYS = ["SCARFF1_DATABASE_URL_UNPOOLED", "SCARFF1_POSTGRES_URL_NON_POOLING", "DATABASE_URL_UNPOOLED", "POSTGRES_URL_NON_POOLING", "POSTGRES_URL", "SCARFF1_DATABASE_URL", "DATABASE_URL"];
+const pickedKey = KEYS.find((k) => typeof process.env[k] === "string" && /^postgres(ql)?:\/\//i.test(process.env[k].trim()));
+console.log(`[ensure-db] Syncing Prisma schema to PostgreSQL (using ${pickedKey || "fallback"})...`);
 try {
   execSync("npx prisma db push --skip-generate", {
     stdio: "inherit",

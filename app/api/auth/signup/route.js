@@ -30,7 +30,11 @@ export const POST = guard(async (req) => {
         verifyExpires: new Date(Date.now() + 15 * 60000),
       },
     });
-    const sent = await sendMail({ to: em, ...buildOtpEmail({ name: u.name, code }) });
+    const origin = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+    const cleanOrigin = origin.replace(/\/$/, "");
+    const verifyUrl = cleanOrigin ? `${cleanOrigin}/verify-card?email=${encodeURIComponent(em)}` : "";
+    const iconUrl = cleanOrigin ? `${cleanOrigin}/icons/icon-192.png` : "";
+    const sent = await sendMail({ to: em, ...buildOtpEmail({ name: u.name, code, verifyUrl, iconUrl }) });
     if (!sent.ok) {
       console.error("signup otp mail failed", sent.error);
       return Response.json({ error: "تعذر إرسال رمز التأكيد إلى البريد، تأكد من صحة البريد وإعداد RESEND_API_KEY" }, { status: 502 });
