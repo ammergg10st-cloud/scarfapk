@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { needPerm, needAdmin, guard } from "@/lib/auth";
-import { notifyNewContent } from "@/lib/notify";
+import { notifyNewContent, markNotificationsRemoved } from "@/lib/notify";
 
 export const POST = guard(async (req) => {
   await needPerm("manga:manage");
@@ -31,5 +31,6 @@ export const DELETE = guard(async (req) => {
   await needAdmin();
   const id = new URL(req.url).searchParams.get("id");
   await db.mangaChapter.delete({ where: { id } });
+  await markNotificationsRemoved([`?ch=${id}`]);
   return Response.json({ ok: true });
 });

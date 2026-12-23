@@ -3,10 +3,33 @@ import { getUser, needUser, guard } from "@/lib/auth";
 
 export const GET = guard(async () => {
   const u = await getUser();
-  const items = await db.notification.findMany({
+  const raw = await db.notification.findMany({
     orderBy: { createdAt: "desc" },
     take: 25,
   });
+
+  // Also detect deleted items even if they were deleted earlier
+  const items = [];
+  for (const n of raw) {
+    let removed = !!n.removed;
+    if (!removed && typeof n.link === "string") {
+      if (n.link.startsWith("/anime/")) {
+        const id = n.link.slice(7).split(/[?#]/)[0];
+        const ok = await db.anime.findUnique({ where: { id }, select: { id: true, hidden: true } }).catch(() => null);
+        if (!ok || ok.hidden) removed = true;
+      } else if (n.link.startsWith("/watch/")) {
+        const id = n.link.slice(7).split(/[?#]/)[0];
+        const ok = await db.episode.findUnique({ where: { id }, select: { id: true, hidden: true } }).catch(() => null);
+        if (!ok || ok.hidden) removed = true;
+      } else if (n.link.startsWith("/manga/")) {
+        const id = n.link.slice(7).split(/[?#]/)[0];
+        const ok = await db.manga.findUnique({ where: { id }, select: { id: true, hidden: true } }).catch(() => null);
+        if (!ok || ok.hidden) removed = true;
+      }
+    }
+    items.push({ ...n, removed });
+  }
+
   const since = u?.lastNotifSeenAt ? new Date(u.lastNotifSeenAt).getTime() : 0;
   const unread = u ? items.filter((n) => new Date(n.createdAt).getTime() > since).length : 0;
   return Response.json({ items, unread });

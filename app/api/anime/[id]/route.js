@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { needAdmin, needPerm, guard } from "@/lib/auth";
+import { markNotificationsRemoved } from "@/lib/notify";
 export const PATCH = guard(async (req, { params }) => {
   await needPerm("anime:edit");
   const b = await req.json(), d = {};
@@ -10,5 +11,6 @@ export const PATCH = guard(async (req, { params }) => {
 export const DELETE = guard(async (_r, { params }) => {
   await needAdmin();
   await db.anime.delete({ where: { id: params.id } });
+  await markNotificationsRemoved([`/anime/${params.id}`]);
   return Response.json({ ok: true });
 });

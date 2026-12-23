@@ -61,6 +61,7 @@ export default function Admin({ me, initialTab = "" }) {
     has("manga:manage") && ["manga", "📚 المانجا"],
     has("music:manage") && ["music", "🎵 الموسيقى"],
     has("news:manage") && ["news", "📣 الأخبار"],
+    isSuper && ["events", "🏆 المسابقات والأحداث"],
     has("ads:manage") && ["ads", "💰 الإعلانات"],
     has("users:view") && ["users", "👥 المستخدمون"],
     has("payments:manage") && ["pay", "💳 الدفع"],
@@ -74,6 +75,7 @@ export default function Admin({ me, initialTab = "" }) {
   const [pays, setPays] = useState([]);
   const [tracks, setTracks] = useState([]);
   const [news, setNews] = useState([]);
+  const [events, setEvents] = useState([]);
   const [ads, setAds] = useState([]);
   const [prog, setProg] = useState(0);
   const [msg, setMsg] = useState("");
@@ -95,6 +97,10 @@ export default function Admin({ me, initialTab = "" }) {
   const [nwText, setNwText] = useState("");
   const [editNews, setEditNews] = useState(null);
 
+  const [ev, setEv] = useState({ title: "", description: "", prize: "", kind: "contest", link: "", startsAt: "", endsAt: "" });
+  const [evBanner, setEvBanner] = useState(null);
+  const [editEv, setEditEv] = useState(null);
+
   const [ad, setAd] = useState({ title: "", url: "", slot: "home", file: null });
   const [editAd, setEditAd] = useState(null);
 
@@ -110,6 +116,7 @@ export default function Admin({ me, initialTab = "" }) {
     if (has("manga:manage")) tasks.push(J("/api/manga").then((r) => Array.isArray(r) && setManga(r)));
     if (has("music:manage")) tasks.push(J("/api/music").then((r) => Array.isArray(r) && setTracks(r)));
     if (has("news:manage")) tasks.push(J("/api/news").then((r) => Array.isArray(r) && setNews(r)));
+    if (isSuper) tasks.push(J("/api/events").then((r) => Array.isArray(r) && setEvents(r)));
     if (has("ads:manage")) tasks.push(J("/api/ads").then((r) => Array.isArray(r) && setAds(r)));
     if (has("users:view")) tasks.push(J("/api/admin/users").then((r) => Array.isArray(r) && setUsers(r)));
     if (has("payments:manage")) tasks.push(J("/api/payments").then((r) => Array.isArray(r) && setPays(r)));
@@ -206,8 +213,29 @@ export default function Admin({ me, initialTab = "" }) {
     const r = await J("/api/news", "POST", { text: nwText });
     if (r.error) return say(r.error, true);
     setNwText("");
-    say("✅ تم نشر الخبر");
+    say("✅ تم نشر الخبر وإرسال إشعار داخل التطبيق");
     load();
+  }
+
+  async function addEvent() {
+    if (!ev.title.trim()) return say("اكتب عنوان الحدث أو المسابقة", true);
+    try {
+      const banner = evBanner ? await uploadMedia(evBanner, setProg, true) : "";
+      const r = await J("/api/events", "POST", { ...ev, banner });
+      if (r.error) return say(r.error, true);
+      setEv({ title: "", description: "", prize: "", kind: "contest", link: "", startsAt: "", endsAt: "" });
+      setEvBanner(null);
+      setProg(0);
+      const mr = r.mailResult;
+      const mailNote = mr?.configured
+        ? `وتم إرسال الإيميل إلى ${mr.emailed || 0} عضو`
+        : "(تم الإشعار داخل التطبيق — أضف RESEND_API_KEY لإرسال الإيميل للكل)";
+      say(`✅ تم نشر الحدث/المسابقة! ${mailNote}`);
+      load();
+    } catch (e) {
+      setProg(0);
+      say(e.message || "فشل النشر", true);
+    }
   }
 
   async function addAd() {
@@ -493,6 +521,69 @@ export default function Admin({ me, initialTab = "" }) {
               <div className="row">
                 <button className="btn c s" onClick={async () => { await J("/api/news", "PATCH", editNews); setEditNews(null); load(); }}>حفظ</button>
                 <button className="btn g s" onClick={() => setEditNews(null)}>إلغاء</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* EVENTS & CONTESTS TAB */}
+      {tab === "events" && isSuper && (
+        <div className="box">
+          <h3>🏆 إنشاء حدث / مسابقة (يرسل إشعار + إيميل لجميع الأعضاء)</h3>
+          <div className="row">
+            <select value={ev.kind} onChange={(e) => setEv({ ...ev, kind: e.target.value })}>
+              <option value="contest">🏆 مسابقة كبرى</option>
+              <option value="event">🎉 حدث / إيفنت</option>
+            </select>
+            <input style={{ flex: 1, minWidth: 180 }} placeholder="عنوان الحدث أو المسابقة" value={ev.title} onChange={(e) => setEv({ ...ev, title: e.target.value })} />
+            <input placeholder="🎁 الجائزة (اختياري)" value={ev.prize} onChange={(e) => setEv({ ...ev, prize: e.target.value })} />
+          </div>
+          <textarea style={{ width: "100%", margin: "6px 0" }} rows={3} placeholder="التفاصيل والقواعد…" value={ev.description} onChange={(e) => setEv({ ...ev, description: e.target.value })} />
+          <div className="row">
+            <input style={{ flex: 1, minWidth: 180 }} placeholder="رابط المشاركة https://... (اختياري)" value={ev.link} onChange={(e) => setEv({ ...ev, link: e.target.value })} />
+            <label className="hint">يبدأ <input type="date" value={ev.startsAt} onChange={(e) => setEv({ ...ev, startsAt: e.target.value })} /></label>
+            <label className="hint">ينتهي <input type="date" value={ev.endsAt} onChange={(e) => setEv({ ...ev, endsAt: e.target.value })} /></label>
+          </div>
+          <div className="row">
+            <label className="hint">صورة بانر (اختياري) <input type="file" accept="image/*" onChange={(e) => setEvBanner(e.target.files[0])} /></label>
+            <button className="btn c" onClick={addEvent}>🚀 نشر وإرسال إيميل لجميع الأعضاء</button>
+          </div>
+
+          <hr style={{ borderColor: "var(--line)", margin: "16px 0" }} />
+          <h4>الأحداث والمسابقات ({events.length})</h4>
+          {events.map((x) => (
+            <div className="row" key={x.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
+              <span className={"tag" + (x.kind === "contest" ? " gold" : " ok")}>{x.kind === "contest" ? "مسابقة" : "حدث"}</span>
+              <div style={{ flex: 1, minWidth: 180 }}>
+                <b>{x.title}</b> {x.hidden && <span className="tag bad">مخفي</span>}
+                {x.prize && <span className="hint"> • 🎁 {x.prize}</span>}
+              </div>
+              <button className="btn s g" onClick={() => setEditEv({ id: x.id, title: x.title, description: x.description, prize: x.prize, kind: x.kind, link: x.link || "" })}>✏ تعديل</button>
+              <button className="btn s g" onClick={async () => { await J("/api/events", "PATCH", { id: x.id, hidden: !x.hidden }); load(); }}>
+                {x.hidden ? "👁 إظهار" : "🙈 إخفاء"}
+              </button>
+              <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/events?id=" + x.id, "حذف الحدث نهائيًا؟")}>🗑 حذف</button>
+            </div>
+          ))}
+          {!events.length && <p className="hint">لا توجد أحداث أو مسابقات بعد.</p>}
+
+          {editEv && (
+            <div className="box" style={{ borderColor: "var(--cyan)" }}>
+              <h4>✏ تعديل الحدث</h4>
+              <div className="row">
+                <select value={editEv.kind} onChange={(e) => setEditEv({ ...editEv, kind: e.target.value })}>
+                  <option value="contest">مسابقة</option>
+                  <option value="event">حدث</option>
+                </select>
+                <input style={{ flex: 1 }} value={editEv.title} onChange={(e) => setEditEv({ ...editEv, title: e.target.value })} />
+                <input value={editEv.prize} placeholder="الجائزة" onChange={(e) => setEditEv({ ...editEv, prize: e.target.value })} />
+              </div>
+              <textarea style={{ width: "100%", margin: "6px 0" }} rows={3} value={editEv.description} onChange={(e) => setEditEv({ ...editEv, description: e.target.value })} />
+              <div className="row">
+                <input style={{ flex: 1 }} placeholder="رابط المشاركة" value={editEv.link} onChange={(e) => setEditEv({ ...editEv, link: e.target.value })} />
+                <button className="btn c s" onClick={async () => { await J("/api/events", "PATCH", editEv); setEditEv(null); load(); }}>حفظ</button>
+                <button className="btn g s" onClick={() => setEditEv(null)}>إلغاء</button>
               </div>
             </div>
           )}

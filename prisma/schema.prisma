@@ -181,5 +181,19 @@ model Notification {
   body      String   @default("")
   link      String   @default("/")
   kind      String   @default("info")
+  removed   Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+model Event {
+  id          String    @id @default(cuid())
+  title       String
+  description String    @default("")
+  prize       String    @default("")
+  kind        String    @default("event")
+  banner      String    @default("")
+  link        String    @default("")
+  startsAt    DateTime?
+  endsAt      DateTime?
+  hidden      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
 }

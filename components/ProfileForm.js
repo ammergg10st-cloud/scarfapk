@@ -191,6 +191,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
             {(isSuper || roleInfo?.perms?.includes("manga:manage")) && <Link href="/admin?tab=manga" className="btn g s">📚 إدارة المانجا</Link>}
             {(isSuper || roleInfo?.perms?.includes("music:manage")) && <Link href="/admin?tab=music" className="btn g s">🎵 الموسيقى</Link>}
             {(isSuper || roleInfo?.perms?.includes("news:manage")) && <Link href="/admin?tab=news" className="btn g s">📣 الأخبار</Link>}
+            {isSuper && <Link href="/admin?tab=events" className="btn g s">🏆 المسابقات والأحداث</Link>}
             {isSuper && <Link href="/admin?tab=ads" className="btn g s">💰 الإعلانات</Link>}
             {(isSuper || roleInfo?.perms?.includes("users:view")) && <Link href="/admin?tab=users" className="btn g s">👥 المستخدمون</Link>}
             {isSuper && <Link href="/admin?tab=pay" className="btn g s">💳 الدفع</Link>}

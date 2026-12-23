@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildAlertEmail, buildOtpEmail, generateOtp, hashOtp, isMailConfigured, sendMail } from "../lib/mail.mjs";
+import { buildAlertEmail, buildEventEmail, buildOtpEmail, generateOtp, hashOtp, isMailConfigured, sendMail } from "../lib/mail.mjs";
 
 let n = 0;
 const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
@@ -25,6 +25,9 @@ await t("buildOtpEmail and buildAlertEmail escape HTML and include details", () 
   const alert = buildAlertEmail({ title: "Solo Leveling", body: "Ep 1", url: "https://scarf.vercel.app/watch/1", kindLabel: "حلقة جديدة" });
   assert.ok(alert.html.includes("https://scarf.vercel.app/watch/1"));
   assert.ok(alert.subject.includes("Solo Leveling"));
+  const ev = buildEventEmail({ title: "مسابقة الدبلجة", prize: "500 ج.م", kind: "contest", url: "https://scarf.vercel.app/events" });
+  assert.ok(ev.html.includes("500 ج.م"));
+  assert.ok(ev.subject.includes("مسابقة الدبلجة"));
 });
 
 await t("sendMail returns unconfigured without calling fetch", async () => {

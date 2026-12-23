@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { needAdmin, needPerm, guard } from "@/lib/auth";
 import { removeVideo, publicEp } from "@/lib/stream";
+import { markNotificationsRemoved } from "@/lib/notify";
 export const PATCH = guard(async (req, { params }) => {
   await needPerm("episodes:edit");
   const b = await req.json(), d = {};
@@ -31,5 +32,6 @@ export const DELETE = guard(async (_r, { params }) => {
   if (e.streamUid) { try { videoDeleted = await removeVideo(e.streamUid); } catch { videoDeleted = false; } }
   if (!videoDeleted) return Response.json({ error: "تعذر حذف الفيديو من Cloudflare، لم تُحذف الحلقة. حاول مرة أخرى." }, { status: 502 });
   await db.episode.delete({ where: { id: params.id } });
+  await markNotificationsRemoved([`/watch/${params.id}`]);
   return Response.json({ ok: true });
 });

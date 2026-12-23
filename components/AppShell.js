@@ -112,6 +112,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, children }) {
           <Link href="/manga" className={pathname.startsWith("/manga") ? "on" : ""} onClick={close}>
             📚 المانجا
           </Link>
+          <Link href="/events" className={pathname === "/events" ? "on" : ""} onClick={close}>
+            🏆 المسابقات والأحداث
+          </Link>
           <Link href="/premium#donate" onClick={close}>
             💖 تبرع
           </Link>
