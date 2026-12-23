@@ -1,32 +1,43 @@
 import { db } from "@/lib/db";
-import { needUser, isAdmin, isStaff, tierOf, guard } from "@/lib/auth";
+import { needUser, tierOf, guard } from "@/lib/auth";
 import { THEMES, FRAMES } from "@/lib/themes";
+import { profilePerks } from "@/lib/perks.mjs";
 
 export const PATCH = guard(async (req) => {
   const u = await needUser();
   const b = await req.json();
+  const perks = profilePerks(u, tierOf(u));
   const d = {};
-  const adminOrStaff = isAdmin(u) || isStaff(u);
 
   if (typeof b.name === "string" && b.name.trim()) d.name = b.name.trim().slice(0, 60);
-  if (typeof b.bio === "string") d.bio = b.bio.slice(0, 300);
+  if (typeof b.bio === "string") d.bio = b.bio.slice(0, perks.bioMax);
+  if (typeof b.statusText === "string") d.statusText = b.statusText.trim().slice(0, perks.statusMax);
   if (typeof b.photo === "string" && (b.photo === "" || (b.photo.startsWith("data:image/") && b.photo.length < 300000) || /^https?:\/\//i.test(b.photo))) {
     d.photo = b.photo;
   }
   if (typeof b.emailAlerts === "boolean") d.emailAlerts = b.emailAlerts;
 
-  // All themes unlocked for Admins/Staff or Premium Max
-  if (b.theme && THEMES[b.theme] && (adminOrStaff || tierOf(u) >= 3)) d.theme = b.theme;
-
-  // Extra customization unlocked for Admins/Staff
-  if (adminOrStaff) {
-    if (typeof b.banner === "string" && (b.banner === "" || (b.banner.startsWith("data:image/") && b.banner.length < 550000) || /^https?:\/\//i.test(b.banner))) {
-      d.banner = b.banner;
-    }
-    if (typeof b.adminTitle === "string") d.adminTitle = b.adminTitle.trim().slice(0, 60);
-    if (typeof b.statusText === "string") d.statusText = b.statusText.trim().slice(0, 120);
-    if (typeof b.social === "string") d.social = b.social.slice(0, 600);
-    if (b.frameStyle && FRAMES[b.frameStyle]) d.frameStyle = b.frameStyle;
+  if (b.theme && THEMES[b.theme] && perks.themes.includes(b.theme)) {
+    d.theme = b.theme;
+  }
+  if (b.frameStyle && FRAMES[b.frameStyle] && perks.frames.includes(b.frameStyle)) {
+    d.frameStyle = b.frameStyle;
+  }
+  if (perks.canBanner && typeof b.banner === "string" && (b.banner === "" || (b.banner.startsWith("data:image/") && b.banner.length < 550000) || /^https?:\/\//i.test(b.banner))) {
+    d.banner = b.banner;
+  }
+  if (perks.canCustomTitle && typeof b.adminTitle === "string") {
+    d.adminTitle = b.adminTitle.trim().slice(0, 60);
+  }
+  if (perks.socialKeys.length > 0 && typeof b.social === "string") {
+    try {
+      const parsed = JSON.parse(b.social || "{}");
+      const clean = {};
+      for (const k of perks.socialKeys) {
+        if (typeof parsed[k] === "string") clean[k] = parsed[k].trim().slice(0, 140);
+      }
+      d.social = JSON.stringify(clean);
+    } catch {}
   }
 
   return Response.json(await db.user.update({ where: { id: u.id }, data: d, select: { id: true } }));

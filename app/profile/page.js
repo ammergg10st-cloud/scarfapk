@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getUser, isAdmin, isStaff, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
+import { profilePerks } from "@/lib/perks.mjs";
 import ProfileForm from "@/components/ProfileForm";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,8 @@ export default async function Profile() {
   const u = await getUser();
   if (!u) redirect("/login");
   const info = permissionsFor(u);
+  const tier = tierOf(u);
+  const perks = profilePerks(u, tier);
   const staff = isStaff(u) || isAdmin(u);
 
   let stats = null;
@@ -40,8 +43,9 @@ export default async function Profile() {
         emailAlerts: u.emailAlerts !== false,
         emailVerified: u.emailVerified !== false,
       }}
-      tier={tierOf(u)}
+      tier={tier}
       roleInfo={info}
+      perks={perks}
       stats={stats}
     />
   );

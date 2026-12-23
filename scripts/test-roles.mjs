@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { can, effectiveRole, isAllowedAdminEmail, ROLES, ASSIGNABLE_ROLES } from "../lib/roles.mjs";
+import { profilePerks } from "../lib/perks.mjs";
 
 const ENV = "mhanedeman@gmail.com";
 let n = 0;
@@ -79,6 +80,40 @@ t("USER has no staff permissions", () => {
   assert.equal(can(user, "panel:access", ENV), false);
   assert.equal(can(user, "manga:manage", ENV), false);
   assert.equal(can(user, "episodes:upload", ENV), false);
+});
+
+t("Graduated profile perks strictly decrease from ADMIN -> MINI_ADMIN -> UPLOADERS -> USER", () => {
+  const pAdmin = profilePerks(superAdmin, 0, ENV);
+  const pMini = profilePerks(miniAdmin, 0, ENV);
+  const pVid = profilePerks(videoUp, 0, ENV);
+  const pManga = profilePerks(mangaUp, 0, ENV);
+  const pMax = profilePerks(user, 3, ENV);
+  const pPlus = profilePerks(user, 2, ENV);
+  const pUser = profilePerks(user, 0, ENV);
+
+  assert.equal(pAdmin.canBanner, true);
+  assert.equal(pAdmin.frames.length, 5);
+  assert.equal(pAdmin.themes.length, 6);
+  assert.equal(pAdmin.socialKeys.length, 4);
+
+  assert.equal(pMini.canBanner, true);
+  assert.equal(pMini.frames.length, 4);
+  assert.equal(pMini.themes.length, 4);
+  assert.equal(pMini.socialKeys.length, 2);
+
+  assert.equal(pVid.canBanner, false);
+  assert.equal(pVid.frames.length, 3);
+  assert.equal(pVid.themes.length, 3);
+  assert.equal(pVid.socialKeys.length, 1);
+
+  assert.equal(pManga.canBanner, false);
+  assert.equal(pManga.frames.length, 3);
+  assert.equal(pManga.themes.length, 3);
+  assert.equal(pManga.socialKeys.length, 1);
+
+  assert.ok(pMax.frames.length > pPlus.frames.length);
+  assert.ok(pPlus.frames.length > pUser.frames.length);
+  assert.equal(pUser.themes.length, 1);
 });
 
 console.log(`\nكل اختبارات الصلاحيات نجحت (${n})`);
