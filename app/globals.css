@@ -596,6 +596,23 @@ nav.bn a.on{color:var(--cyan);font-weight:700}
 .sp-p-right{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .sp-vol{display:flex;align-items:center;gap:4px}
 .sp-vol input[type="range"]{width:76px;height:4px;padding:0;border:0;accent-color:var(--cyan);cursor:pointer}
+.sp-lyrics-box{
+  background:linear-gradient(155deg,color-mix(in srgb,var(--card) 92%,#7b2cff),color-mix(in srgb,var(--bg) 90%,black));
+  border-color:color-mix(in srgb,var(--cyan) 50%,var(--line));
+}
+.sp-lyrics-body{
+  margin-top:12px;padding:14px 8px;text-align:center;max-height:460px;overflow-y:auto;
+}
+.sp-lyric-line{
+  margin:0 0 10px;font-size:18px;font-weight:700;line-height:1.7;color:#f5f6ff;
+  transition:color .18s,transform .18s;
+}
+.sp-lyric-line:hover{color:var(--cyan);transform:scale(1.02)}
+.sp-lyric-gap{margin:0 0 14px;height:8px}
+.sp-comment{
+  display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;
+  background:#090924;border:1px solid var(--line);
+}
 
 @media(max-width:800px){
   .sp-hero-inner{flex-direction:column;text-align:center;align-items:center;padding:18px 14px}

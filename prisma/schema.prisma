@@ -38,6 +38,8 @@ model User {
   works        Work[]
   workLikes    WorkLike[]
   workComments WorkComment[]
+  trackSaves   TrackSave[]
+  trackComments TrackComment[]
 }
 model Anime {
   id          String     @id @default(cuid())
@@ -132,18 +134,21 @@ model Rating {
   @@id([userId, animeId])
 }
 model Track {
-  id        String       @id @default(cuid())
+  id        String         @id @default(cuid())
   title     String
-  artist    String       @default("")
-  album     String       @default("")
-  cover     String       @default("")
+  artist    String         @default("")
+  album     String         @default("")
+  cover     String         @default("")
+  lyrics    String         @default("")
   url       String
-  mimeType  String       @default("")
-  sizeBytes Int          @default(0)
-  hasChunks Boolean      @default(false)
-  hidden    Boolean      @default(false)
-  createdAt DateTime     @default(now())
+  mimeType  String         @default("")
+  sizeBytes Int            @default(0)
+  hasChunks Boolean        @default(false)
+  hidden    Boolean        @default(false)
+  createdAt DateTime       @default(now())
   chunks    TrackChunk[]
+  saves     TrackSave[]
+  comments  TrackComment[]
 }
 model TrackChunk {
   id      String @id @default(cuid())
@@ -152,6 +157,23 @@ model TrackChunk {
   idx     Int
   data    String
   @@unique([trackId, idx])
+}
+model TrackSave {
+  userId    String
+  trackId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, trackId])
+}
+model TrackComment {
+  id        String   @id @default(cuid())
+  trackId   String
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 model Ad {
   id        String   @id @default(cuid())

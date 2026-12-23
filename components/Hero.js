@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { playCuteSound } from "@/lib/cute-sound";
 
 export default function Hero({ firstAnimeId }) {
   const ref = useRef(null);
+  const [fx, setFx] = useState(null);
 
   function onMove(e) {
     const el = ref.current;
@@ -22,10 +24,33 @@ export default function Hero({ firstAnimeId }) {
     el.style.setProperty("--ty", "0px");
   }
 
+  function onLogoTap() {
+    const name = playCuteSound();
+    if (name) {
+      const id = Date.now();
+      setFx({ id, name });
+      setTimeout(() => setFx((cur) => (cur?.id === id ? null : cur)), 950);
+    }
+  }
+
   return (
     <section className="hero" ref={ref} onMouseMove={onMove} onMouseLeave={onLeave}>
       <div className="hc">
-        <img className="wm" src="/wordmark.png" alt="Scarf" />
+        <div style={{ position: "relative", display: "inline-flex", justifyContent: "center" }}>
+          <img
+            className="wm"
+            src="/wordmark.png"
+            alt="Scarf"
+            style={{ cursor: "pointer" }}
+            onClick={onLogoTap}
+            title="اضغط عليّ! ✨"
+          />
+          {fx && (
+            <span key={fx.id} className="s-sound-tag" style={{ bottom: -16, fontSize: 12 }}>
+              {fx.name}
+            </span>
+          )}
+        </div>
         <h1>Anime Dubbing Studio</h1>
         <span>أصواتنا .. تحيي عالمك المفضل</span>
         <div className="cta">

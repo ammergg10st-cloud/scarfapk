@@ -72,7 +72,7 @@ const fileToBase64 = (blob) =>
     r.readAsDataURL(blob);
   });
 
-async function uploadTrackChunked({ file, title, artist, album, cover, onProgress }) {
+async function uploadTrackChunked({ file, title, artist, album, cover, lyrics, onProgress }) {
   if (file.size > MAX_CHUNKED_AUDIO_BYTES) {
     throw new Error("الحد الأقصى للرفع المباشر بدون Cloudflare R2 هو 25MB.");
   }
@@ -81,6 +81,7 @@ async function uploadTrackChunked({ file, title, artist, album, cover, onProgres
     artist,
     album,
     cover,
+    lyrics,
     chunked: true,
     sizeBytes: file.size,
     mimeType: file.type || "",
@@ -173,7 +174,7 @@ export default function Admin({ me, initialTab = "" }) {
   const [editManga, setEditManga] = useState(null);
   const [ch, setCh] = useState({ mangaId: "", num: "", title: "", pages: "" });
 
-  const [tr, setTr] = useState({ title: "", artist: "", album: "", cover: "", url: "", file: null });
+  const [tr, setTr] = useState({ title: "", artist: "", album: "", cover: "", lyrics: "", url: "", file: null });
   const [trCoverFile, setTrCoverFile] = useState(null);
   const [editTrack, setEditTrack] = useState(null);
   const [editTrackCoverFile, setEditTrackCoverFile] = useState(null);
@@ -305,6 +306,7 @@ export default function Admin({ me, initialTab = "" }) {
             artist: tr.artist,
             album: tr.album,
             cover: coverUrl,
+            lyrics: tr.lyrics,
             url: uploadedUrl,
             mimeType: tr.file.type || "",
             sizeBytes: tr.file.size,
@@ -319,6 +321,7 @@ export default function Admin({ me, initialTab = "" }) {
             artist: tr.artist,
             album: tr.album,
             cover: coverUrl,
+            lyrics: tr.lyrics,
             onProgress: setProg,
           });
         }
@@ -328,11 +331,12 @@ export default function Admin({ me, initialTab = "" }) {
           artist: tr.artist,
           album: tr.album,
           cover: coverUrl,
+          lyrics: tr.lyrics,
           url: tr.url.trim(),
         });
         if (r.error) return say(r.error, true);
       }
-      setTr({ title: "", artist: "", album: "", cover: "", url: "", file: null });
+      setTr({ title: "", artist: "", album: "", cover: "", lyrics: "", url: "", file: null });
       setTrCoverFile(null);
       setProg(0);
       say("✅ تمت إضافة المقطع والألبوم بنجاح!");
@@ -669,6 +673,13 @@ export default function Admin({ me, initialTab = "" }) {
             </label>
             {trCoverFile && <button type="button" className="btn g s" onClick={() => setTrCoverFile(null)}>إزالة الصورة</button>}
           </div>
+          <textarea
+            style={{ width: "100%", marginBottom: 8 }}
+            rows={4}
+            placeholder="📜 كلمات الأغنية (اختياري — تظهر في صفحة الأغنية)"
+            value={tr.lyrics}
+            onChange={(x) => setTr({ ...tr, lyrics: x.target.value })}
+          />
           <div className="row">
             <input dir="ltr" style={{ flex: 1, minWidth: 200, textAlign: "left" }} placeholder="رابط صوت/فيديو https://... (أو Drive / Dropbox)" value={tr.url} onChange={(x) => setTr({ ...tr, url: x.target.value })} />
             <label className="btn g s file-btn">
@@ -710,7 +721,7 @@ export default function Admin({ me, initialTab = "" }) {
                 className="btn s g"
                 onClick={() => {
                   setEditTrackCoverFile(null);
-                  setEditTrack({ id: t.id, title: t.title, artist: t.artist || "", album: t.album || "", cover: t.cover || "", url: t.url || "" });
+                  setEditTrack({ id: t.id, title: t.title, artist: t.artist || "", album: t.album || "", cover: t.cover || "", lyrics: t.lyrics || "", url: t.url || "" });
                 }}
               >
                 ✏ تعديل
@@ -739,6 +750,13 @@ export default function Admin({ me, initialTab = "" }) {
                 </label>
                 {editTrack.cover && <button type="button" className="btn g s" onClick={() => { setEditTrackCoverFile(null); setEditTrack({ ...editTrack, cover: "" }); }}>حذف الصورة</button>}
               </div>
+              <textarea
+                style={{ width: "100%", margin: "6px 0" }}
+                rows={5}
+                placeholder="📜 كلمات الأغنية (اختياري)"
+                value={editTrack.lyrics || ""}
+                onChange={(x) => setEditTrack({ ...editTrack, lyrics: x.target.value })}
+              />
               <div className="row">
                 <input
                   dir="ltr"

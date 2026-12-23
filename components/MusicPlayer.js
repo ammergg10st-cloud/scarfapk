@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatTime, getEmbedInfo } from "@/lib/music.mjs";
 
@@ -221,14 +222,14 @@ export default function MusicPlayer() {
             </div>
           )}
 
-          {/* Track Info */}
-          <div className="sp-p-left">
+          {/* Track Info (click to open song & lyrics page) */}
+          <Link href={`/music/${t.id}`} className="sp-p-left" title="افتح صفحة الأغنية والكلمات والتعليقات">
             <div className="sp-art" style={{ width: 46, height: 46, borderRadius: 10 }}>
               {t.cover ? <img src={t.cover} alt={t.title} /> : <span>{isVideo ? "🎬" : "♪"}</span>}
             </div>
             <div className="sp-p-text">
               <b>{t.title}</b>
-              <span>{t.artist || t.album || "Scarf Studio"}</span>
+              <span>{t.artist || t.album || "اضغط للكلمات والتعليقات"}</span>
             </div>
             {playing && (
               <span className="sp-eq" aria-hidden="true">
@@ -237,7 +238,7 @@ export default function MusicPlayer() {
                 <i />
               </span>
             )}
-          </div>
+          </Link>
 
           {/* Center Controls + Progress */}
           <div className="sp-p-center">
@@ -300,6 +301,7 @@ export default function MusicPlayer() {
 
           {/* Right Controls */}
           <div className="sp-p-right">
+            <Link href={`/music/${t.id}`} className="sp-ico" title="الكلمات والتعليقات">📜</Link>
             {(isVideo || embed) && (
               <button
                 type="button"

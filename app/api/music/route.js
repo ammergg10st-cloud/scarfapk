@@ -31,6 +31,7 @@ export const POST = guard(async (req) => {
 
   const artist = String(b.artist || "").trim().slice(0, 120);
   const album = String(b.album || "").trim().slice(0, 120);
+  const lyrics = String(b.lyrics || "").replace(/\r\n/g, "\n").slice(0, 10000);
   const cover = cleanCover(b.cover);
   if (cover === null) {
     return Response.json({ error: "صورة الألبوم كبيرة جدًا أو الرابط غير صالح" }, { status: 400 });
@@ -49,6 +50,7 @@ export const POST = guard(async (req) => {
         artist,
         album,
         cover,
+        lyrics,
         url: "/api/music/stream/pending",
         mimeType,
         sizeBytes,
@@ -83,6 +85,7 @@ export const POST = guard(async (req) => {
       artist,
       album,
       cover,
+      lyrics,
       url: cleanUrl,
       mimeType,
       sizeBytes: Number(b.sizeBytes || 0) || 0,
@@ -109,6 +112,7 @@ export const PATCH = guard(async (req) => {
   if (typeof b.title === "string" && b.title.trim()) d.title = b.title.trim().slice(0, 120);
   if (typeof b.artist === "string") d.artist = b.artist.trim().slice(0, 120);
   if (typeof b.album === "string") d.album = b.album.trim().slice(0, 120);
+  if (typeof b.lyrics === "string") d.lyrics = b.lyrics.replace(/\r\n/g, "\n").slice(0, 10000);
   if ("cover" in b) {
     const c = cleanCover(b.cover);
     if (c === null) return Response.json({ error: "صورة الألبوم كبيرة جدًا أو الرابط غير صالح" }, { status: 400 });
