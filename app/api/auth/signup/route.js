@@ -2,6 +2,13 @@ import { db } from "@/lib/db";
 import { hash, setSession, isAllowedAdminEmail, ROLES, guard } from "@/lib/auth";
 import { buildOtpEmail, generateOtp, hashOtp, isMailConfigured, sendMail } from "@/lib/mail.mjs";
 
+function originUrl() {
+  const o =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+  return o.replace(/\/$/, "");
+}
+
 export const POST = guard(async (req) => {
   const { name, email, password } = await req.json();
   const em = String(email || "").trim().toLowerCase();
@@ -16,38 +23,54 @@ export const POST = guard(async (req) => {
 
   const role = isAllowedAdminEmail(em) ? ROLES.ADMIN : ROLES.USER;
   const cleanName = name.trim().slice(0, 60);
+  const passHash = await hash(password);
 
   if (isMailConfigured()) {
     const code = generateOtp();
+    const cleanOrigin = originUrl();
+    const verifyUrl = cleanOrigin ? `${cleanOrigin}/verify-card?email=${encodeURIComponent(em)}` : "";
+    const iconUrl = cleanOrigin ? `${cleanOrigin}/icons/icon-192.png` : "";
+
+    const sent = await sendMail({ to: em, ...buildOtpEmail({ name: cleanName, code, verifyUrl, iconUrl }) }).catch((e) => ({
+      ok: false,
+      error: e?.message || "mail error",
+    }));
+
+    if (sent.ok) {
+      await db.user.create({
+        data: {
+          email: em,
+          name: cleanName,
+          passHash,
+          role,
+          emailVerified: false,
+          verifyCode: hashOtp(code),
+          verifyExpires: new Date(Date.now() + 15 * 60000),
+        },
+      });
+      return Response.json({ ok: true, needsVerify: true, email: em });
+    }
+
+    // Never lock out new users if Resend sandbox or SMTP fails — create account & sign them in cleanly
+    console.error("signup otp mail failed:", sent.error);
     const u = await db.user.create({
       data: {
         email: em,
         name: cleanName,
-        passHash: await hash(password),
+        passHash,
         role,
         emailVerified: false,
-        verifyCode: hashOtp(code),
-        verifyExpires: new Date(Date.now() + 15 * 60000),
       },
     });
-    const origin = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
-    const cleanOrigin = origin.replace(/\/$/, "");
-    const verifyUrl = cleanOrigin ? `${cleanOrigin}/verify-card?email=${encodeURIComponent(em)}` : "";
-    const iconUrl = cleanOrigin ? `${cleanOrigin}/icons/icon-192.png` : "";
-    const sent = await sendMail({ to: em, ...buildOtpEmail({ name: u.name, code, verifyUrl, iconUrl }) });
-    if (!sent.ok) {
-      console.error("signup otp mail failed", sent.error);
-      return Response.json({ error: "تعذر إرسال رمز التأكيد إلى البريد، تأكد من صحة البريد وإعداد RESEND_API_KEY" }, { status: 502 });
-    }
-    return Response.json({ ok: true, needsVerify: true, email: em });
+    await setSession(u.id);
+    return Response.json({ ok: true, needsVerify: false, mailWarning: true });
   }
 
-  // Fallback when RESEND_API_KEY is not configured yet so users are not locked out
   const u = await db.user.create({
     data: {
       email: em,
       name: cleanName,
-      passHash: await hash(password),
+      passHash,
       role,
       emailVerified: false,
     },

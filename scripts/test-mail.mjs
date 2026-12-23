@@ -1,11 +1,28 @@
 import assert from "node:assert/strict";
-import { buildAlertEmail, buildEventEmail, buildOtpEmail, generateOtp, hashOtp, isMailConfigured, sendMail } from "../lib/mail.mjs";
+import {
+  buildAlertEmail,
+  buildEventEmail,
+  buildOtpEmail,
+  generateOtp,
+  hashOtp,
+  isGmailConfigured,
+  isMailConfigured,
+  isResendConfigured,
+  sendMail,
+} from "../lib/mail.mjs";
+import { normalizeSocialUrl, parseSocialLinks, parseSocialMap } from "../lib/social.mjs";
 
 let n = 0;
 const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
 
-await t("isMailConfigured checks RESEND_API_KEY", () => {
+await t("isMailConfigured checks Gmail SMTP and RESEND_API_KEY", () => {
+  assert.equal(isGmailConfigured({}), false);
+  assert.equal(isResendConfigured({}), false);
   assert.equal(isMailConfigured({}), false);
+  assert.equal(isGmailConfigured({ GMAIL_USER: "a@gmail.com" }), false);
+  assert.equal(isGmailConfigured({ GMAIL_USER: "a@gmail.com", GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop" }), true);
+  assert.equal(isMailConfigured({ GMAIL_USER: "a@gmail.com", GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop" }), true);
+  assert.equal(isResendConfigured({ RESEND_API_KEY: "re_test_123" }), true);
   assert.equal(isMailConfigured({ RESEND_API_KEY: "re_test_123" }), true);
 });
 
@@ -55,7 +72,45 @@ await t("sendMail sends Resend payload and scrubs key on error", async () => {
     async () => new Response("bad key re_secret_999", { status: 403 })
   );
   assert.equal(fail.ok, false);
+  assert.equal(fail.sandboxBlocked, false);
   assert.ok(!fail.error.includes("re_secret_999"));
+
+  const sandbox = await sendMail(
+    { to: "other@gmail.com", subject: "hi", html: "h", text: "t" },
+    { RESEND_API_KEY: "re_secret_999" },
+    async () => new Response("You can only send testing emails to your own email address", { status: 403 })
+  );
+  assert.equal(sandbox.ok, false);
+  assert.equal(sandbox.provider, "resend");
+  assert.equal(sandbox.sandboxBlocked, true);
+});
+
+await t("social normalizer handles full URLs, bare domains, handles, and blocks unsafe schemes", () => {
+  assert.equal(normalizeSocialUrl("youtube", "https://youtube.com/@scarf"), "https://youtube.com/@scarf");
+  assert.equal(normalizeSocialUrl("youtube", "www.youtube.com/@scarf"), "https://www.youtube.com/@scarf");
+  assert.equal(normalizeSocialUrl("youtube", "youtube.com/@scarf"), "https://youtube.com/@scarf");
+  assert.equal(normalizeSocialUrl("youtube", "@scarf"), "https://www.youtube.com/@scarf");
+  assert.equal(normalizeSocialUrl("instagram", "@scarf_ig"), "https://instagram.com/scarf_ig");
+  assert.equal(normalizeSocialUrl("instagram", "instagram.com/scarf_ig"), "https://instagram.com/scarf_ig");
+  assert.equal(normalizeSocialUrl("telegram", "@scarf_tg"), "https://t.me/scarf_tg");
+  assert.equal(normalizeSocialUrl("telegram", "t.me/scarf_tg"), "https://t.me/scarf_tg");
+  assert.equal(normalizeSocialUrl("discord", "discord.gg/scarf"), "https://discord.gg/scarf");
+  assert.equal(normalizeSocialUrl("discord", "scarf123"), "https://discord.gg/scarf123");
+  assert.equal(normalizeSocialUrl("youtube", "javascript:alert(1)"), "");
+  assert.equal(normalizeSocialUrl("instagram", "data:text/html,hi"), "");
+  assert.equal(normalizeSocialUrl("telegram", "vbscript:x"), "");
+  assert.equal(normalizeSocialUrl("discord", "   "), "");
+
+  const links = parseSocialLinks(JSON.stringify({ youtube: "@scarf", instagram: "javascript:alert(1)", telegram: "t.me/scarf" }));
+  assert.equal(links.length, 2);
+  assert.equal(links[0].key, "youtube");
+  assert.equal(links[0].url, "https://www.youtube.com/@scarf");
+  assert.equal(links[1].key, "telegram");
+  assert.equal(links[1].url, "https://t.me/scarf");
+
+  const map = parseSocialMap(JSON.stringify({ youtube: "@scarf" }));
+  assert.equal(map.youtube, "@scarf");
+  assert.equal(map.discord, "");
 });
 
 console.log(`\nكل اختبارات البريد نجحت (${n})`);

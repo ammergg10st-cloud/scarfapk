@@ -3,23 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { THEMES, FRAMES } from "@/lib/themes";
 import { compressImage } from "@/lib/image";
+import { SOCIAL_ITEMS, parseSocialLinks, parseSocialMap } from "@/lib/social.mjs";
 import WorksManager from "./WorksManager";
-
-const SOCIAL_META = {
-  youtube: "YouTube https://...",
-  discord: "Discord https://...",
-  instagram: "Instagram https://...",
-  telegram: "Telegram https://...",
-};
-
-function parseSocial(raw) {
-  try {
-    const j = JSON.parse(raw || "{}");
-    return { youtube: j.youtube || "", discord: j.discord || "", instagram: j.instagram || "", telegram: j.telegram || "" };
-  } catch {
-    return { youtube: "", discord: "", instagram: "", telegram: "" };
-  }
-}
 
 export default function ProfileForm({ user, tier, roleInfo, perks, stats, initialWorks = [] }) {
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
@@ -46,7 +31,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
     theme: p.themes.includes(user.theme) ? user.theme : "default",
     emailAlerts: user.emailAlerts !== false,
   });
-  const [soc, setSoc] = useState(() => parseSocial(user.social));
+  const [soc, setSoc] = useState(() => parseSocialMap(user.social));
   const [msg, setMsg] = useState("");
   const [isErr, setIsErr] = useState(false);
   const [busyImg, setBusyImg] = useState("");
@@ -106,6 +91,8 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
   }
 
   const frameObj = FRAMES[f.frameStyle] || FRAMES.default;
+  const previewSocials = parseSocialLinks(soc);
+  const allowedSocials = SOCIAL_ITEMS.filter((item) => p.socialKeys.includes(item.key));
 
   return (
     <div style={{ maxWidth: 860, margin: "10px auto" }}>
@@ -158,6 +145,22 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
               </div>
               {f.statusText && <p className="hint" style={{ margin: "2px 0 0", color: "var(--cyan)" }}>● {f.statusText}</p>}
               {f.bio && <p className="hint" style={{ margin: "4px 0 0" }}>{f.bio}</p>}
+              {previewSocials.length > 0 && (
+                <div className="row" style={{ marginTop: 8, marginBottom: 0, gap: 6 }}>
+                  {previewSocials.map((s) => (
+                    <a
+                      key={s.key}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn g s"
+                      style={{ borderColor: s.color, color: "#fff", padding: "5px 10px", fontSize: 12 }}
+                    >
+                      <span>{s.icon}</span> <span>{s.label}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           <div className="row" style={{ marginTop: 10 }}>
@@ -288,19 +291,26 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
         </div>
         <textarea style={{ width: "100%", margin: "4px 0 10px" }} rows={3} maxLength={p.bioMax} placeholder="اكتب نبذة قصيرة عنك…" value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} />
 
-        {p.socialKeys.length > 0 && (
+        {allowedSocials.length > 0 && (
           <>
-            <h4 style={{ margin: "10px 0 6px" }}>🔗 روابط التواصل ({p.socialKeys.length})</h4>
+            <h4 style={{ margin: "10px 0 4px" }}>🔗 روابط التواصل ({allowedSocials.length})</h4>
+            <p className="hint" style={{ margin: "0 0 8px", fontSize: 12 }}>
+              يمكنك وضع الرابط كامل أو <span dir="ltr">@username</span> فقط، وسيظهر تلقائيًا في بروفايلك وصفحة الأعضاء.
+            </p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8, marginBottom: 10 }}>
-              {p.socialKeys.map((k) => (
-                <input
-                  key={k}
-                  dir="ltr"
-                  style={{ textAlign: "left" }}
-                  placeholder={SOCIAL_META[k]}
-                  value={soc[k]}
-                  onChange={(e) => setSoc({ ...soc, [k]: e.target.value })}
-                />
+              {allowedSocials.map((item) => (
+                <label key={item.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span className="hint" style={{ fontSize: 12, color: item.color }}>
+                    {item.icon} {item.label}
+                  </span>
+                  <input
+                    dir="ltr"
+                    style={{ textAlign: "left", borderColor: soc[item.key] ? item.color : undefined }}
+                    placeholder={item.placeholder}
+                    value={soc[item.key] || ""}
+                    onChange={(e) => setSoc({ ...soc, [item.key]: e.target.value })}
+                  />
+                </label>
               ))}
             </div>
           </>

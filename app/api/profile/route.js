@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { needUser, tierOf, guard } from "@/lib/auth";
 import { THEMES, FRAMES } from "@/lib/themes";
 import { profilePerks } from "@/lib/perks.mjs";
+import { normalizeSocialUrl } from "@/lib/social.mjs";
 
 export const PATCH = guard(async (req) => {
   const u = await needUser();
@@ -46,7 +47,7 @@ export const PATCH = guard(async (req) => {
       const parsed = JSON.parse(b.social || "{}");
       const clean = {};
       for (const k of perks.socialKeys) {
-        if (typeof parsed[k] === "string") clean[k] = parsed[k].trim().slice(0, 140);
+        if (typeof parsed[k] === "string") clean[k] = normalizeSocialUrl(k, parsed[k]);
       }
       d.social = JSON.stringify(clean);
     } catch {}

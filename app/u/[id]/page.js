@@ -5,23 +5,10 @@ import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks } from "@/lib/perks.mjs";
 import { FRAMES, THEMES } from "@/lib/themes";
+import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 
 export const dynamic = "force-dynamic";
-
-function parseSocial(raw) {
-  try {
-    const j = JSON.parse(raw || "{}");
-    return [
-      ["YouTube", "▶", j.youtube],
-      ["Discord", "💬", j.discord],
-      ["Instagram", "📷", j.instagram],
-      ["Telegram", "✈", j.telegram],
-    ].filter(([, , url]) => typeof url === "string" && /^https?:\/\//i.test(url.trim()));
-  } catch {
-    return [];
-  }
-}
 
 export default async function PublicProfilePage({ params }) {
   const me = await getUser();
@@ -59,7 +46,7 @@ export default async function PublicProfilePage({ params }) {
   const perks = profilePerks(user, tier);
   const frameObj = FRAMES[user.frameStyle] || FRAMES.default;
   const themeObj = THEMES[user.theme] || THEMES.default;
-  const socials = parseSocial(user.social);
+  const socials = parseSocialLinks(user.social);
 
   const works = await db.work
     .findMany({
@@ -120,10 +107,17 @@ export default async function PublicProfilePage({ params }) {
           )}
 
           {socials.length > 0 && (
-            <div className="row" style={{ marginTop: 12 }}>
-              {socials.map(([label, ic, url]) => (
-                <a key={label} href={url} target="_blank" rel="noopener noreferrer" className="btn g s">
-                  {ic} {label}
+            <div className="row" style={{ marginTop: 12, gap: 8 }}>
+              {socials.map((s) => (
+                <a
+                  key={s.key}
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn g s"
+                  style={{ borderColor: s.color, color: "#fff" }}
+                >
+                  <span>{s.icon}</span> <span>{s.label}</span>
                 </a>
               ))}
             </div>

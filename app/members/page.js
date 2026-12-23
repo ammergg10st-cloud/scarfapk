@@ -4,6 +4,7 @@ import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks } from "@/lib/perks.mjs";
 import { FRAMES } from "@/lib/themes";
+import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function MembersPage({ searchParams }) {
         banner: true,
         adminTitle: true,
         statusText: true,
+        social: true,
         frameStyle: true,
         role: true,
         tier: true,
@@ -114,37 +116,58 @@ export default async function MembersPage({ searchParams }) {
             const tier = tierOf(u);
             const perks = profilePerks(u, tier);
             const frame = FRAMES[u.frameStyle] || FRAMES.default;
+            const socials = parseSocialLinks(u.social);
             return (
-              <Link key={u.id} href={`/u/${u.id}`} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
-                <div
-                  style={{
-                    height: 82,
-                    background: u.banner
-                      ? `url(${u.banner}) center/cover no-repeat`
-                      : info.isAdmin
-                      ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))"
-                      : "linear-gradient(125deg,var(--card),var(--bg))",
-                    borderBottom: "1px solid var(--line)",
-                  }}
-                />
-                <div style={{ padding: "0 14px 14px", marginTop: -30, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
-                  <div className="pav" style={{ width: 62, height: 62, fontSize: 24, border: frame.style, boxShadow: frame.shadow }}>
-                    {u.photo ? <img src={u.photo} alt={u.name} /> : (u.name || "S")[0].toUpperCase()}
+              <div key={u.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
+                <Link href={`/u/${u.id}`} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+                  <div
+                    style={{
+                      height: 82,
+                      background: u.banner
+                        ? `url(${u.banner}) center/cover no-repeat`
+                        : info.isAdmin
+                        ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))"
+                        : "linear-gradient(125deg,var(--card),var(--bg))",
+                      borderBottom: "1px solid var(--line)",
+                    }}
+                  />
+                  <div style={{ padding: "0 14px 8px", marginTop: -30, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+                    <div className="pav" style={{ width: 62, height: 62, fontSize: 24, border: frame.style, boxShadow: frame.shadow }}>
+                      {u.photo ? <img src={u.photo} alt={u.name} /> : (u.name || "S")[0].toUpperCase()}
+                    </div>
+                    <div className="row" style={{ margin: 0, gap: 6 }}>
+                      <b style={{ fontSize: 16 }}>{u.name} {tier || info.isAdmin ? "👑" : ""}</b>
+                      <span className={"tag" + (info.isAdmin ? " gold" : info.canPanel ? " ok" : tier > 0 ? " gold" : "")} style={{ fontSize: 11 }}>
+                        {(perks.canCustomTitle && u.adminTitle) || perks.rankLabel}
+                      </span>
+                    </div>
+                    {u.statusText && <span className="hint" style={{ color: "var(--cyan)", fontSize: 12 }}>● {u.statusText}</span>}
+                    {u.bio && <p className="hint" style={{ margin: 0, fontSize: 12 }}>{u.bio.slice(0, 90)}{u.bio.length > 90 ? "…" : ""}</p>}
                   </div>
-                  <div className="row" style={{ margin: 0, gap: 6 }}>
-                    <b style={{ fontSize: 16 }}>{u.name} {tier || info.isAdmin ? "👑" : ""}</b>
-                    <span className={"tag" + (info.isAdmin ? " gold" : info.canPanel ? " ok" : tier > 0 ? " gold" : "")} style={{ fontSize: 11 }}>
-                      {(perks.canCustomTitle && u.adminTitle) || perks.rankLabel}
-                    </span>
-                  </div>
-                  {u.statusText && <span className="hint" style={{ color: "var(--cyan)", fontSize: 12 }}>● {u.statusText}</span>}
-                  {u.bio && <p className="hint" style={{ margin: 0, fontSize: 12 }}>{u.bio.slice(0, 90)}{u.bio.length > 90 ? "…" : ""}</p>}
-                  <div className="row" style={{ marginTop: "auto", gap: 8 }}>
+                </Link>
+                <div style={{ padding: "0 14px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+                  {socials.length > 0 && (
+                    <div className="row" style={{ margin: 0, gap: 6 }}>
+                      {socials.map((s) => (
+                        <a
+                          key={s.key}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="chip"
+                          style={{ borderColor: s.color, color: "#fff", fontSize: 11, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
+                        >
+                          <span>{s.icon}</span> <span>{s.label}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  <div className="row" style={{ margin: 0, gap: 8 }}>
                     <span className="chip" style={{ fontSize: 11 }}>🎨 {u._count.works} عمل</span>
                     <span className="chip" style={{ fontSize: 11 }}>💬 {u._count.comments} تعليق</span>
                   </div>
                 </div>
-              </Link>
+              </div>
             );
           })}
           {!users.length && <p className="hint">لا يوجد أعضاء مطابقون للبحث.</p>}
