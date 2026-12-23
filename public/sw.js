@@ -1,5 +1,5 @@
 // لا نخزّن صفحات HTML أبدًا (حتى لا تظهر نسخة قديمة). نخزّن الملفات الثابتة فقط + إشعارات Push بالخلفية.
-const C = "scarf-v3";
+const C = "scarf-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -44,7 +44,7 @@ self.addEventListener("push", (e) => {
   const options = {
     body: data.body || "",
     icon: data.icon || "/icons/icon-192.png",
-    badge: data.badge || "/icons/icon-192.png",
+    badge: "/icons/badge-96.png",
     tag: data.tag || "scarf-alert",
     renotify: true,
     dir: "rtl",

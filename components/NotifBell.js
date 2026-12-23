@@ -95,7 +95,7 @@ export default function NotifBell({ signedIn }) {
                 reg.showNotification("Scarf — " + list[0].title, {
                   body: list[0].body || "",
                   icon: "/icons/icon-192.png",
-                  badge: "/icons/icon-192.png",
+                  badge: "/icons/badge-96.png",
                   dir: "rtl",
                   lang: "ar",
                   data: { url: list[0].link || "/" },

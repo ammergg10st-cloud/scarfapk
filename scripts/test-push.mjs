@@ -28,6 +28,7 @@ t("buildPushPayload formats valid JSON notification payload", () => {
   assert.equal(j.body, "الموسم 1");
   assert.equal(j.url, "/watch/ep1");
   assert.equal(j.icon, "/icons/icon-192.png");
+  assert.equal(j.badge, "/icons/badge-96.png");
 });
 
 console.log(`\nكل اختبارات Push نجحت (${n})`);
