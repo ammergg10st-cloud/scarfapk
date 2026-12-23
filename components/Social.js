@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 export default function Social({ animeId, avg, count, mine, comments, me }) {
   const [t, setT] = useState("");
@@ -6,5 +7,5 @@ export default function Social({ animeId, avg, count, mine, comments, me }) {
   return (<div className="box"><h3>التقييم والتعليقات</h3>
     <div className="row">{[1, 2, 3, 4, 5].map((n) => <button key={n} style={{ background: "none", border: 0, fontSize: 24, cursor: "pointer", color: n <= mine ? "#f8c33e" : "#777" }} onClick={() => call("/api/ratings", "POST", { animeId, value: n })}>★</button>)}<span className="hint">المتوسط {avg || "—"} ({count})</span></div>
     {me ? <div className="row"><input style={{ flex: 1 }} maxLength={300} placeholder="اكتب تعليقك…" value={t} onChange={(e) => setT(e.target.value)} /><button className="btn p s" onClick={() => t.trim() && call("/api/comments", "POST", { animeId, text: t })}>نشر</button></div> : <p className="hint">سجّل الدخول لتعلّق وتقيّم.</p>}
-    {comments.map((c) => <div key={c.id} className="row" style={{ borderBottom: "1px solid var(--line)" }}><b>{c.name}{c.tier ? " 👑" : ""}</b> <span style={{ flex: 1 }}>{c.text}</span>{me && (me.admin || me.id === c.userId) && <button className="btn s g" onClick={() => call("/api/comments?id=" + c.id, "DELETE")}>حذف</button>}</div>)}</div>);
+    {comments.map((c) => <div key={c.id} className="row" style={{ borderBottom: "1px solid var(--line)" }}><Link href={`/u/${c.userId}`} style={{ fontWeight: 700, color: "var(--cyan)" }}>{c.name}{c.tier ? " 👑" : ""}</Link> <span style={{ flex: 1 }}>{c.text}</span>{me && (me.admin || me.id === c.userId) && <button className="btn s g" onClick={() => call("/api/comments?id=" + c.id, "DELETE")}>حذف</button>}</div>)}</div>);
 }

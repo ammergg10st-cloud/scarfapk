@@ -115,6 +115,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, children }) {
           <Link href="/events" className={pathname === "/events" ? "on" : ""} onClick={close}>
             🏆 المسابقات والأحداث
           </Link>
+          <Link href="/members" className={pathname === "/members" || pathname.startsWith("/u/") ? "on" : ""} onClick={close}>
+            👥 الأعضاء والمبدعون
+          </Link>
           <Link href="/premium#donate" onClick={close}>
             💖 تبرع
           </Link>

@@ -15,6 +15,10 @@ export default async function Profile() {
   const perks = profilePerks(u, tier);
   const staff = isStaff(u) || isAdmin(u);
 
+  const initialWorks = await db.work
+    .findMany({ where: { userId: u.id }, orderBy: { createdAt: "desc" } })
+    .catch(() => []);
+
   let stats = null;
   if (staff) {
     const [anime, episodes, manga, users, pendingPay] = await Promise.all([
@@ -30,6 +34,7 @@ export default async function Profile() {
   return (
     <ProfileForm
       user={{
+        id: u.id,
         name: u.name,
         email: u.email,
         bio: u.bio,
@@ -47,6 +52,7 @@ export default async function Profile() {
       roleInfo={info}
       perks={perks}
       stats={stats}
+      initialWorks={JSON.parse(JSON.stringify(initialWorks))}
     />
   );
 }

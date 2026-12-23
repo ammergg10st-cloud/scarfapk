@@ -12,9 +12,15 @@ export const PATCH = guard(async (req) => {
   if (typeof b.name === "string" && b.name.trim()) d.name = b.name.trim().slice(0, 60);
   if (typeof b.bio === "string") d.bio = b.bio.slice(0, perks.bioMax);
   if (typeof b.statusText === "string") d.statusText = b.statusText.trim().slice(0, perks.statusMax);
-  if (typeof b.photo === "string" && (b.photo === "" || (b.photo.startsWith("data:image/") && b.photo.length < 300000) || /^https?:\/\//i.test(b.photo))) {
-    d.photo = b.photo;
+
+  if ("photo" in b && typeof b.photo === "string") {
+    if (b.photo === "" || /^https?:\/\//i.test(b.photo) || (b.photo.startsWith("data:image/") && b.photo.length < 450000)) {
+      d.photo = b.photo;
+    } else {
+      return Response.json({ error: "حجم الصورة الشخصية كبير جدًا، اختر صورة أصغر" }, { status: 400 });
+    }
   }
+
   if (typeof b.emailAlerts === "boolean") d.emailAlerts = b.emailAlerts;
 
   if (b.theme && THEMES[b.theme] && perks.themes.includes(b.theme)) {
@@ -23,9 +29,15 @@ export const PATCH = guard(async (req) => {
   if (b.frameStyle && FRAMES[b.frameStyle] && perks.frames.includes(b.frameStyle)) {
     d.frameStyle = b.frameStyle;
   }
-  if (perks.canBanner && typeof b.banner === "string" && (b.banner === "" || (b.banner.startsWith("data:image/") && b.banner.length < 550000) || /^https?:\/\//i.test(b.banner))) {
-    d.banner = b.banner;
+
+  if (perks.canBanner && "banner" in b && typeof b.banner === "string") {
+    if (b.banner === "" || /^https?:\/\//i.test(b.banner) || (b.banner.startsWith("data:image/") && b.banner.length < 950000)) {
+      d.banner = b.banner;
+    } else {
+      return Response.json({ error: "حجم صورة الغلاف كبير جدًا، اختر صورة أصغر" }, { status: 400 });
+    }
   }
+
   if (perks.canCustomTitle && typeof b.adminTitle === "string") {
     d.adminTitle = b.adminTitle.trim().slice(0, 60);
   }

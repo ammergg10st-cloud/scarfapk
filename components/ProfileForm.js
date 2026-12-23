@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { THEMES, FRAMES } from "@/lib/themes";
+import { compressImage } from "@/lib/image";
+import WorksManager from "./WorksManager";
 
 const SOCIAL_META = {
   youtube: "YouTube https://...",
@@ -9,30 +11,6 @@ const SOCIAL_META = {
   instagram: "Instagram https://...",
   telegram: "Telegram https://...",
 };
-
-const squash = (f, w, h, q = 0.82) =>
-  new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => {
-      const i = new Image();
-      i.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        const srcRatio = i.width / i.height;
-        const dstRatio = w / h;
-        let sx = 0, sy = 0, sw = i.width, sh = i.height;
-        if (srcRatio > dstRatio) { sw = i.height * dstRatio; sx = (i.width - sw) / 2; }
-        else { sh = i.width / dstRatio; sy = (i.height - sh) / 2; }
-        c.getContext("2d").drawImage(i, sx, sy, sw, sh, 0, 0, w, h);
-        res(c.toDataURL("image/jpeg", q));
-      };
-      i.onerror = rej;
-      i.src = r.result;
-    };
-    r.onerror = rej;
-    r.readAsDataURL(f);
-  });
 
 function parseSocial(raw) {
   try {
@@ -43,7 +21,7 @@ function parseSocial(raw) {
   }
 }
 
-export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
+export default function ProfileForm({ user, tier, roleInfo, perks, stats, initialWorks = [] }) {
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
   const isSuper = !!roleInfo?.isAdmin;
   const p = perks || {
@@ -70,6 +48,45 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
   });
   const [soc, setSoc] = useState(() => parseSocial(user.social));
   const [msg, setMsg] = useState("");
+  const [isErr, setIsErr] = useState(false);
+  const [busyImg, setBusyImg] = useState("");
+
+  const say = (t, err = false) => {
+    setMsg(t);
+    setIsErr(err);
+  };
+
+  async function onPickBanner(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusyImg("banner");
+    say("جاري تجهيز الغلاف…");
+    try {
+      const dataUrl = await compressImage(file, { maxW: 960, maxH: 300, maxBytes: 420000, crop: true });
+      setF((cur) => ({ ...cur, banner: dataUrl }));
+      say("✅ تم تجهيز الغلاف! اضغط «حفظ كل التغييرات» لتثبيته.");
+    } catch (err) {
+      say(err.message || "تعذر تحميل الغلاف من الهاتف", true);
+    }
+    setBusyImg("");
+  }
+
+  async function onPickPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusyImg("photo");
+    say("جاري تجهيز الصورة…");
+    try {
+      const dataUrl = await compressImage(file, { maxW: 240, maxH: 240, maxBytes: 180000, crop: true });
+      setF((cur) => ({ ...cur, photo: dataUrl }));
+      say("✅ تم تجهيز الصورة! اضغط «حفظ كل التغييرات» لتثبيتها.");
+    } catch (err) {
+      say(err.message || "تعذر تحميل الصورة من الهاتف", true);
+    }
+    setBusyImg("");
+  }
 
   async function save() {
     const payload = { ...f, social: JSON.stringify(soc) };
@@ -79,7 +96,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
       body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({}));
-    setMsg(r.ok ? "✅ تم حفظ البروفايل بنجاح!" : j.error || "تعذر الحفظ");
+    say(r.ok ? "✅ تم حفظ البروفايل بنجاح!" : j.error || "تعذر الحفظ", !r.ok);
     if (r.ok) setTimeout(() => location.reload(), 650);
   }
 
@@ -91,36 +108,37 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
   const frameObj = FRAMES[f.frameStyle] || FRAMES.default;
 
   return (
-    <div style={{ maxWidth: 820, margin: "10px auto" }}>
+    <div style={{ maxWidth: 860, margin: "10px auto" }}>
       {/* Live Profile Preview Header */}
       <div className="box" style={{ padding: 0, overflow: "hidden" }}>
         <div
           style={{
-            height: p.canBanner ? 170 : 112,
+            height: p.canBanner ? 180 : 112,
             background: p.canBanner && f.banner
               ? `url(${f.banner}) center/cover no-repeat`
               : isStaff
-              ? "linear-gradient(125deg,#00e5ff33,#7b2cff55,#ff2e9344)"
+              ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 28%,transparent),color-mix(in srgb,var(--accent2) 38%,transparent),color-mix(in srgb,var(--pink) 28%,transparent))"
               : tier >= 3
               ? "linear-gradient(125deg,#ffc83d33,#7b2cff55,#00e5ff33)"
-              : "linear-gradient(125deg,#1b1747,#0d0b26)",
+              : "linear-gradient(125deg,var(--card),var(--bg))",
             position: "relative",
             borderBottom: "1px solid var(--line)",
           }}
         >
           {p.canBanner && (
-            <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, display: "flex", gap: 6 }}>
-              <label className="btn g s" style={{ cursor: "pointer" }}>
-                🖼 تغيير الغلاف
+            <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <label className="btn g s file-btn" style={{ background: "#07071acc" }}>
+                {busyImg === "banner" ? "جاري التجهيز…" : "🖼 تغيير الغلاف"}
                 <input
                   type="file"
-                  accept="image/*"
-                  style={{ display: "none" }}
-                  onChange={async (e) => e.target.files[0] && setF({ ...f, banner: await squash(e.target.files[0], 960, 300, 0.78) })}
+                  accept="image/jpeg,image/png,image/webp,image/*"
+                  onChange={onPickBanner}
                 />
               </label>
               {f.banner && (
-                <button className="btn g s" onClick={() => setF({ ...f, banner: "" })}>حذف الغلاف</button>
+                <button type="button" className="btn g s" style={{ background: "#07071acc" }} onClick={() => setF({ ...f, banner: "" })}>
+                  حذف الغلاف
+                </button>
               )}
             </div>
           )}
@@ -143,20 +161,30 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
             </div>
           </div>
           <div className="row" style={{ marginTop: 10 }}>
-            <label className="btn g s" style={{ cursor: "pointer" }}>
-              📷 تغيير الصورة
+            <label className="btn g s file-btn">
+              {busyImg === "photo" ? "جاري التجهيز…" : "📷 تغيير الصورة"}
               <input
                 type="file"
-                accept="image/*"
-                style={{ display: "none" }}
-                onChange={async (e) => e.target.files[0] && setF({ ...f, photo: await squash(e.target.files[0], 240, 240, 0.84) })}
+                accept="image/jpeg,image/png,image/webp,image/*"
+                onChange={onPickPhoto}
               />
             </label>
-            <button className="btn s g" onClick={() => setF({ ...f, photo: "" })}>حذف الصورة</button>
+            <button type="button" className="btn s g" onClick={() => setF({ ...f, photo: "" })}>حذف الصورة</button>
+            <Link href={`/u/${user.id}`} className="btn c s">👁 بروفايلي العام</Link>
+            <Link href="/members" className="btn g s">👥 الأعضاء والمبدعون</Link>
             <span className="hint">{user.email} • {user.emailVerified ? "✔ بريد مؤكد" : "غير مؤكد"}</span>
           </div>
         </div>
       </div>
+
+      {msg && (
+        <div className="box" style={{ borderColor: isErr ? "#ff5c7a" : "var(--cyan)", color: isErr ? "#ff9eb0" : "#9df5ff" }}>
+          {msg}
+        </div>
+      )}
+
+      {/* Member's own Works & Showcase Manager (for EVERYONE!) */}
+      <WorksManager userId={user.id} initialWorks={initialWorks} />
 
       {/* Role/Tier Graduated Perks Summary */}
       <div className="box" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -168,6 +196,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
         {p.socialKeys.length > 0 && <span className="chip">روابط تواصل: {p.socialKeys.length}/4</span>}
         {p.canBanner && <span className="tag ok">غلاف خاص</span>}
         {p.canCustomTitle && <span className="tag gold">لقب مخصّص</span>}
+        <span className="tag">نشر الأعمال للجميع ✔</span>
       </div>
 
       {/* Staff Quick Control Dashboard (filtered by role permissions) */}
@@ -227,6 +256,18 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
           )}
         </div>
 
+        {p.canBanner && (
+          <div style={{ marginTop: 10 }}>
+            <label className="hint">أو ضع رابط صورة للغلاف (https://...)</label>
+            <input
+              style={{ width: "100%", marginTop: 4 }}
+              placeholder="https://..."
+              value={f.banner.startsWith("data:") ? "" : f.banner}
+              onChange={(e) => setF({ ...f, banner: e.target.value })}
+            />
+          </div>
+        )}
+
         <div className="row" style={{ justifyContent: "space-between", margin: "10px 0 0" }}>
           <label className="hint">نبذة عنك</label>
           <span className="hint">{(f.bio || "").length}/{p.bioMax}</span>
@@ -246,7 +287,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
 
         <label className="row" style={{ gap: 8, margin: "10px 0", cursor: "pointer", fontSize: 14 }}>
           <input type="checkbox" checked={!!f.emailAlerts} onChange={(e) => setF({ ...f, emailAlerts: e.target.checked })} />
-          <span>🔔 تلقي إشعارات على البريد الإلكتروني عند إضافة محتوى جديد</span>
+          <span>🔔 تلقي إشعارات على البريد الإلكتروني عند المسابقات والأحداث الكبرى</span>
         </label>
 
         {p.themes.length > 1 ? (
@@ -272,9 +313,8 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
         )}
 
         <div className="row">
-          <button className="btn c" onClick={save}>💾 حفظ كل التغييرات</button>
-          <button className="btn g" onClick={logout}>🚪 تسجيل الخروج</button>
-          {msg && <span>{msg}</span>}
+          <button type="button" className="btn c" onClick={save}>💾 حفظ كل التغييرات</button>
+          <button type="button" className="btn g" onClick={logout}>🚪 تسجيل الخروج</button>
         </div>
       </div>
     </div>

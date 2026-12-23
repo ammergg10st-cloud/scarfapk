@@ -10,6 +10,7 @@ const META = {
   news: { icon: "📣", label: "خبر", color: "#ffc83d" },
   event: { icon: "🎉", label: "حدث وإيفنت", color: "#00e5ff" },
   contest: { icon: "🏆", label: "مسابقة", color: "#ffc83d" },
+  work: { icon: "🎨", label: "عمل عضو", color: "#ff2e93" },
   info: { icon: "🔔", label: "تنبيه", color: "#00e5ff" },
 };
 

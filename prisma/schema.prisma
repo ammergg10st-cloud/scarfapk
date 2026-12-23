@@ -35,6 +35,7 @@ model User {
   favorites    Favorite[]
   progress     Progress[]
   payments     Payment[]
+  works        Work[]
 }
 model Anime {
   id          String     @id @default(cuid())
@@ -204,4 +205,16 @@ model PushSubscription {
   auth      String
   userId    String?
   createdAt DateTime @default(now())
+}
+model Work {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String   @default("")
+  kind        String   @default("تصميم")
+  image       String   @default("")
+  link        String   @default("")
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now())
 }

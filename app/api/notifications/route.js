@@ -25,6 +25,10 @@ export const GET = guard(async () => {
         const id = n.link.slice(7).split(/[?#]/)[0];
         const ok = await db.manga.findUnique({ where: { id }, select: { id: true, hidden: true } }).catch(() => null);
         if (!ok || ok.hidden) removed = true;
+      } else if (n.link.startsWith("/u/")) {
+        const id = n.link.slice(3).split(/[?#]/)[0];
+        const ok = await db.user.findUnique({ where: { id }, select: { id: true, banned: true } }).catch(() => null);
+        if (!ok || ok.banned) removed = true;
       }
     }
     items.push({ ...n, removed });

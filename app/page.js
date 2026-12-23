@@ -271,14 +271,14 @@ async function HomeInner({ searchParams }) {
             <span className="hint">عضو مسجّل</span>
             <div className="avs" style={{ justifyContent: "center" }}>
               {sampleUsers.map((su) => (
-                <span key={su.id} className="av" title={su.name}>
+                <Link key={su.id} href={`/u/${su.id}`} className="av" title={su.name}>
                   {su.photo ? <img src={su.photo} alt="" /> : (su.name || "S")[0].toUpperCase()}
-                </span>
+                </Link>
               ))}
               {!sampleUsers.length && <span className="av">S</span>}
             </div>
-            <Link href="/news" className="btn p s" style={{ width: "100%" }}>
-              ادخل المجتمع
+            <Link href="/members" className="btn p s" style={{ width: "100%" }}>
+              👥 تصفح الأعضاء وأعمالهم
             </Link>
           </div>
 

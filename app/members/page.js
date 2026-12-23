@@ -1,0 +1,195 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { getUser, tierOf } from "@/lib/auth";
+import { permissionsFor } from "@/lib/roles.mjs";
+import { profilePerks } from "@/lib/perks.mjs";
+import { FRAMES } from "@/lib/themes";
+
+export const dynamic = "force-dynamic";
+const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
+
+export default async function MembersPage({ searchParams }) {
+  const me = await getUser();
+  const tab = searchParams?.tab === "works" ? "works" : "members";
+  const kind = KINDS.includes(searchParams?.kind) ? searchParams.kind : "";
+  const q = String(searchParams?.q || "").trim().toLowerCase();
+
+  const [allUsers, allWorks] = await Promise.all([
+    db.user.findMany({
+      where: { banned: false },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        photo: true,
+        bio: true,
+        banner: true,
+        adminTitle: true,
+        statusText: true,
+        frameStyle: true,
+        role: true,
+        tier: true,
+        premiumUntil: true,
+        _count: { select: { works: true, comments: true } },
+      },
+    }),
+    db.work
+      .findMany({
+        where: { hidden: false, ...(kind ? { kind } : {}) },
+        orderBy: { createdAt: "desc" },
+        take: 60,
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              photo: true,
+              role: true,
+              adminTitle: true,
+              tier: true,
+              premiumUntil: true,
+            },
+          },
+        },
+      })
+      .catch(() => []),
+  ]);
+
+  const users = q
+    ? allUsers.filter(
+        (u) =>
+          (u.name || "").toLowerCase().includes(q) ||
+          (u.bio || "").toLowerCase().includes(q) ||
+          (u.adminTitle || "").toLowerCase().includes(q)
+      )
+    : allUsers;
+
+  const works = q
+    ? allWorks.filter(
+        (w) =>
+          (w.title || "").toLowerCase().includes(q) ||
+          (w.description || "").toLowerCase().includes(q) ||
+          (w.user?.name || "").toLowerCase().includes(q)
+      )
+    : allWorks;
+
+  return (
+    <>
+      <div className="sec-h" style={{ marginTop: 6 }}>
+        <div>
+          <h2 style={{ margin: 0 }}>👥 الأعضاء والمبدعون</h2>
+          <span className="hint">تصفح بروفايلات جميع أعضاء Scarf وشاهد أعمالهم وإبداعاتهم.</span>
+        </div>
+        {me ? (
+          <Link href="/profile" className="btn c s">+ أضف عملك في بروفايلك</Link>
+        ) : (
+          <Link href="/login" className="btn p s">سجّل وشارك إبداعك</Link>
+        )}
+      </div>
+
+      <form className="row" method="GET" action="/members">
+        <input type="hidden" name="tab" value={tab} />
+        <input name="q" placeholder="🔍 ابحث عن عضو أو عمل…" defaultValue={searchParams?.q || ""} style={{ flex: 1, minWidth: 180 }} />
+        <button className="btn c s">بحث</button>
+      </form>
+
+      <div className="row">
+        <Link href="/members?tab=members" className={"btn s " + (tab === "members" ? "c" : "g")}>
+          👥 الأعضاء ({allUsers.length})
+        </Link>
+        <Link href="/members?tab=works" className={"btn s " + (tab === "works" ? "p" : "g")}>
+          🎨 أعمال الأعضاء ({allWorks.length})
+        </Link>
+      </div>
+
+      {tab === "members" && (
+        <div className="dl-grid">
+          {users.map((u) => {
+            const info = permissionsFor(u);
+            const tier = tierOf(u);
+            const perks = profilePerks(u, tier);
+            const fk = perks.frames.includes(u.frameStyle) ? u.frameStyle : "default";
+            const frame = FRAMES[fk] || FRAMES.default;
+            return (
+              <Link key={u.id} href={`/u/${u.id}`} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
+                <div
+                  style={{
+                    height: 76,
+                    background: perks.canBanner && u.banner
+                      ? `url(${u.banner}) center/cover no-repeat`
+                      : info.isAdmin
+                      ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))"
+                      : "linear-gradient(125deg,var(--card),var(--bg))",
+                    borderBottom: "1px solid var(--line)",
+                  }}
+                />
+                <div style={{ padding: "0 14px 14px", marginTop: -30, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+                  <div className="pav" style={{ width: 62, height: 62, fontSize: 24, border: frame.style, boxShadow: frame.shadow }}>
+                    {u.photo ? <img src={u.photo} alt={u.name} /> : (u.name || "S")[0].toUpperCase()}
+                  </div>
+                  <div className="row" style={{ margin: 0, gap: 6 }}>
+                    <b style={{ fontSize: 16 }}>{u.name} {tier || info.isAdmin ? "👑" : ""}</b>
+                    <span className={"tag" + (info.isAdmin ? " gold" : info.canPanel ? " ok" : tier > 0 ? " gold" : "")} style={{ fontSize: 11 }}>
+                      {(perks.canCustomTitle && u.adminTitle) || perks.rankLabel}
+                    </span>
+                  </div>
+                  {u.statusText && <span className="hint" style={{ color: "var(--cyan)", fontSize: 12 }}>● {u.statusText}</span>}
+                  {u.bio && <p className="hint" style={{ margin: 0, fontSize: 12 }}>{u.bio.slice(0, 90)}{u.bio.length > 90 ? "…" : ""}</p>}
+                  <div className="row" style={{ marginTop: "auto", gap: 8 }}>
+                    <span className="chip" style={{ fontSize: 11 }}>🎨 {u._count.works} عمل</span>
+                    <span className="chip" style={{ fontSize: 11 }}>💬 {u._count.comments} تعليق</span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+          {!users.length && <p className="hint">لا يوجد أعضاء مطابقون للبحث.</p>}
+        </div>
+      )}
+
+      {tab === "works" && (
+        <>
+          <div className="chips">
+            <Link href="/members?tab=works" className={"btn s " + (!kind ? "c" : "g")}>الكل</Link>
+            {KINDS.map((k) => (
+              <Link key={k} href={`/members?tab=works&kind=${encodeURIComponent(k)}`} className={"btn s " + (kind === k ? "c" : "g")}>
+                {k}
+              </Link>
+            ))}
+          </div>
+          <div className="dl-grid">
+            {works.map((w) => (
+              <div key={w.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
+                {w.image && (
+                  <img src={w.image} alt={w.title} style={{ width: "100%", height: 175, objectFit: "cover", display: "block" }} />
+                )}
+                <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+                  <div className="row" style={{ margin: 0, justifyContent: "space-between" }}>
+                    <span className="tag ok">{w.kind}</span>
+                    <span className="hint" style={{ fontSize: 11 }}>{new Date(w.createdAt).toLocaleDateString("ar-EG")}</span>
+                  </div>
+                  <b style={{ fontSize: 16 }}>{w.title}</b>
+                  {w.description && <p className="hint" style={{ margin: 0, fontSize: 12 }}>{w.description}</p>}
+                  <Link href={`/u/${w.user.id}`} className="row" style={{ margin: "auto 0 0", paddingTop: 8, borderTop: "1px solid var(--line)" }}>
+                    <span className="av" style={{ width: 28, height: 28, fontSize: 12, marginInlineStart: 0 }}>
+                      {w.user.photo ? <img src={w.user.photo} alt="" /> : (w.user.name || "S")[0].toUpperCase()}
+                    </span>
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>{w.user.name}</span>
+                  </Link>
+                  {w.link && (
+                    <a href={w.link} target="_blank" rel="noopener noreferrer" className="btn g s" style={{ alignSelf: "flex-start" }}>
+                      🔗 فتح العمل
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
+            {!works.length && <p className="hint">لا توجد أعمال منشورة بعد — كن أول من يشارك عمله!</p>}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
