@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { formatTime } from "@/lib/music.mjs";
+import { formatTime, getEmbedInfo } from "@/lib/music.mjs";
 
 export default function MusicPlayer() {
   const audioRef = useRef(null);
@@ -17,8 +17,9 @@ export default function MusicPlayer() {
   const [loading, setLoading] = useState(false);
 
   const t = q.tracks[q.i];
-  const isVideo = Boolean(t?.isVideo) || /^data:video\//i.test(t?.url || "") || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(t?.url || "");
-  const activeEl = () => (isVideo ? videoRef.current : audioRef.current);
+  const embed = getEmbedInfo(t?.url);
+  const isVideo = !embed && (Boolean(t?.isVideo) || /^data:video\//i.test(t?.url || "") || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(t?.url || ""));
+  const activeEl = () => (embed ? null : isVideo ? videoRef.current : audioRef.current);
 
   const emitState = (trackId, isPlay) => {
     window.dispatchEvent(new CustomEvent("scarf-player-state", { detail: { trackId, playing: isPlay } }));
@@ -66,6 +67,13 @@ export default function MusicPlayer() {
     if (!t?.url) {
       setPlaying(false);
       emitState(null, false);
+      return;
+    }
+
+    if (embed) {
+      setLoading(false);
+      setPlaying(true);
+      emitState(t.id, true);
       return;
     }
 
@@ -178,6 +186,32 @@ export default function MusicPlayer() {
           background: "#000",
         }}
       />
+      {t && embed && showVid && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 92,
+            insetInlineEnd: 14,
+            width: "min(340px, 88vw)",
+            height: embed.kind === "soundcloud" ? 132 : 196,
+            zIndex: 42,
+            borderRadius: 14,
+            overflow: "hidden",
+            border: "1px solid var(--cyan)",
+            boxShadow: "0 14px 36px #000d",
+            background: "#000",
+          }}
+        >
+          <iframe
+            key={t.id}
+            src={embed.src}
+            title={t.title}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowFullScreen
+            style={{ width: "100%", height: "100%", border: 0 }}
+          />
+        </div>
+      )}
       {t && (
         <div className="sp-player">
           {errMsg && (
@@ -266,14 +300,14 @@ export default function MusicPlayer() {
 
           {/* Right Controls */}
           <div className="sp-p-right">
-            {isVideo && (
+            {(isVideo || embed) && (
               <button
                 type="button"
                 className="btn g s"
                 onClick={() => setShowVid((v) => !v)}
                 style={{ padding: "4px 8px", fontSize: 11 }}
               >
-                {showVid ? "صوت" : "فيديو"}
+                {showVid ? (embed ? "إخفاء" : "صوت") : (embed ? embed.label : "فيديو")}
               </button>
             )}
             <div className="sp-vol">

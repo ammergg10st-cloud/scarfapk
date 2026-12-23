@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   formatTime,
+  getEmbedInfo,
   inferAudioMime,
   isVideoTrack,
   normalizeAudioUrl,
@@ -48,6 +49,10 @@ await t("formatTime, inferAudioMime, isVideoTrack, and publicTrack work cleanly"
   assert.equal(pt.url, "/api/music/stream/t1");
   const ptExt = publicTrack({ id: "t2", title: "OP2", url: "https://cdn.example.com/op.mp3", hasChunks: false });
   assert.equal(ptExt.url, "https://cdn.example.com/op.mp3");
+
+  assert.equal(getEmbedInfo("https://youtu.be/dQw4w9WgXcQ")?.kind, "youtube");
+  assert.equal(getEmbedInfo("https://soundcloud.com/user/track")?.kind, "soundcloud");
+  assert.equal(getEmbedInfo("/api/music/stream/t1"), null);
 });
 
 console.log(`\nكل اختبارات الموسيقى نجحت (${n})`);
