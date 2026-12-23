@@ -92,21 +92,22 @@ await t("social normalizer handles full URLs, bare domains, handles, and blocks 
   assert.equal(normalizeSocialUrl("youtube", "@scarf"), "https://www.youtube.com/@scarf");
   assert.equal(normalizeSocialUrl("instagram", "@scarf_ig"), "https://instagram.com/scarf_ig");
   assert.equal(normalizeSocialUrl("instagram", "instagram.com/scarf_ig"), "https://instagram.com/scarf_ig");
-  assert.equal(normalizeSocialUrl("telegram", "@scarf_tg"), "https://t.me/scarf_tg");
-  assert.equal(normalizeSocialUrl("telegram", "t.me/scarf_tg"), "https://t.me/scarf_tg");
+  assert.equal(normalizeSocialUrl("tiktok", "@scarf_tt"), "https://www.tiktok.com/@scarf_tt");
+  assert.equal(normalizeSocialUrl("tiktok", "tiktok.com/@scarf_tt"), "https://tiktok.com/@scarf_tt");
+  assert.equal(normalizeSocialUrl("tiktok", "scarf_tt"), "https://www.tiktok.com/@scarf_tt");
   assert.equal(normalizeSocialUrl("discord", "discord.gg/scarf"), "https://discord.gg/scarf");
   assert.equal(normalizeSocialUrl("discord", "scarf123"), "https://discord.gg/scarf123");
   assert.equal(normalizeSocialUrl("youtube", "javascript:alert(1)"), "");
   assert.equal(normalizeSocialUrl("instagram", "data:text/html,hi"), "");
-  assert.equal(normalizeSocialUrl("telegram", "vbscript:x"), "");
+  assert.equal(normalizeSocialUrl("tiktok", "vbscript:x"), "");
   assert.equal(normalizeSocialUrl("discord", "   "), "");
 
-  const links = parseSocialLinks(JSON.stringify({ youtube: "@scarf", instagram: "javascript:alert(1)", telegram: "t.me/scarf" }));
+  const links = parseSocialLinks(JSON.stringify({ youtube: "@scarf", instagram: "javascript:alert(1)", tiktok: "tiktok.com/@scarf" }));
   assert.equal(links.length, 2);
   assert.equal(links[0].key, "youtube");
   assert.equal(links[0].url, "https://www.youtube.com/@scarf");
-  assert.equal(links[1].key, "telegram");
-  assert.equal(links[1].url, "https://t.me/scarf");
+  assert.equal(links[1].key, "tiktok");
+  assert.equal(links[1].url, "https://tiktok.com/@scarf");
 
   const map = parseSocialMap(JSON.stringify({ youtube: "@scarf" }));
   assert.equal(map.youtube, "@scarf");

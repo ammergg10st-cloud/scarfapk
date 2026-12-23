@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getUser, can, needPerm, guard } from "@/lib/auth";
 import { notifyNewContent } from "@/lib/notify";
+import { logActivity } from "@/lib/activity";
 
 export const GET = guard(async () => {
   const u = await getUser();
@@ -14,7 +15,7 @@ export const GET = guard(async () => {
 });
 
 export const POST = guard(async (req) => {
-  await needPerm("manga:manage");
+  const me = await needPerm("manga:manage");
   const b = await req.json();
   if (!b.title?.trim()) return Response.json({ error: "اكتب اسم المانجا" }, { status: 400 });
   const m = await db.manga.create({
@@ -28,5 +29,6 @@ export const POST = guard(async (req) => {
     },
   });
   await notifyNewContent({ title: m.title, body: `${m.category} • مانجا جديدة على Scarf`, link: `/manga/${m.id}`, kind: "manga" });
+  await logActivity({ user: me, action: "create", entityType: "manga", entityId: m.id, title: m.title, details: m.category });
   return Response.json(m);
 });

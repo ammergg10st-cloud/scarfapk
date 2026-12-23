@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getUser, needUser, can, isAdmin, guard } from "@/lib/auth";
 import { notifyNewContent, markNotificationsRemoved } from "@/lib/notify";
+import { logActivity } from "@/lib/activity";
 
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
 
@@ -107,6 +108,7 @@ export const POST = guard(async (req) => {
     link: `/work/${work.id}`,
     kind: "work",
   });
+  await logActivity({ user: me, action: "create", entityType: "work", entityId: work.id, title, details: kind });
 
   return Response.json({ ...work, likeCount: 0, commentCount: 0, liked: false });
 });

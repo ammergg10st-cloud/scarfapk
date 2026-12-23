@@ -2,8 +2,9 @@ import { db } from "@/lib/db";
 import { needAdmin, needPerm, guard } from "@/lib/auth";
 import { removeVideo, publicEp } from "@/lib/stream";
 import { markNotificationsRemoved } from "@/lib/notify";
+import { logActivity } from "@/lib/activity";
 export const PATCH = guard(async (req, { params }) => {
-  await needPerm("episodes:edit");
+  const me = await needPerm("episodes:edit");
   const b = await req.json(), d = {};
   if ("title" in b) d.title = String(b.title).slice(0, 120);
   if ("description" in b) d.description = String(b.description).slice(0, 1000);
@@ -22,10 +23,12 @@ export const PATCH = guard(async (req, { params }) => {
     d.hqUrl = /^https?:\/\//i.test(h) ? h : "";
   }
   if (["failed", "uploading"].includes(b.uploadStatus)) { d.uploadStatus = b.uploadStatus; d.uploadError = String(b.uploadError || "").slice(0, 200); }
-  return Response.json(publicEp(await db.episode.update({ where: { id: params.id }, data: d })));
+  const updated = await db.episode.update({ where: { id: params.id }, data: d });
+  await logActivity({ user: me, action: "hidden" in b && Object.keys(d).length === 1 ? (b.hidden ? "hide" : "show") : "update", entityType: "episode", entityId: updated.id, title: `م${updated.season} ح${updated.num} ${updated.title || ""}`.trim() });
+  return Response.json(publicEp(updated));
 });
 export const DELETE = guard(async (_r, { params }) => {
-  await needAdmin();
+  const me = await needAdmin();
   const e = await db.episode.findUnique({ where: { id: params.id } });
   if (!e) return Response.json({ ok: true });
   let videoDeleted = true;
@@ -33,5 +36,6 @@ export const DELETE = guard(async (_r, { params }) => {
   if (!videoDeleted) return Response.json({ error: "تعذر حذف الفيديو من Cloudflare، لم تُحذف الحلقة. حاول مرة أخرى." }, { status: 502 });
   await db.episode.delete({ where: { id: params.id } });
   await markNotificationsRemoved([`/watch/${params.id}`]);
+  await logActivity({ user: me, action: "delete", entityType: "episode", entityId: params.id, title: `م${e.season} ح${e.num} ${e.title || ""}`.trim() });
   return Response.json({ ok: true });
 });

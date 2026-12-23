@@ -30,8 +30,8 @@ const imgToDataUrl = (file, maxW = 480) =>
     r.readAsDataURL(file);
   });
 
-async function uploadMedia(file, onP, allowInlineImage = false) {
-  const r = await J("/api/upload", "POST", { name: file.name, type: file.type });
+async function uploadMedia(file, onP, allowInlineImage = false, purpose = "") {
+  const r = await J("/api/upload", "POST", { name: file.name, type: file.type, purpose });
   if (r.error || !r.uploadUrl) {
     if (allowInlineImage && String(file.type || "").startsWith("image/")) {
       return await imgToDataUrl(file);
@@ -50,6 +50,31 @@ async function uploadMedia(file, onP, allowInlineImage = false) {
   return r.publicUrl;
 }
 
+const fileToDataUrl = (file) =>
+  new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(new Error("تعذر قراءة الملف"));
+    r.readAsDataURL(file);
+  });
+
+const dateInputVal = (v) => (v ? new Date(v).toISOString().slice(0, 10) : "");
+const isVidTrack = (url) => /^data:video\//i.test(url || "") || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url || "");
+
+const ACT_LBL = { create: "أضاف", update: "عدّل", hide: "أخفى", show: "أظهر", delete: "حذف" };
+const ENT_LBL = {
+  anime: "أنمي",
+  episode: "حلقة",
+  manga: "مانجا",
+  chapter: "فصل مانجا",
+  music: "صوت/موسيقى",
+  news: "خبر",
+  event: "حدث/مسابقة",
+  ad: "إعلان",
+  work: "عمل عضو",
+  discord: "ديسكورد",
+};
+
 export default function Admin({ me, initialTab = "" }) {
   const perms = me?.perms || [];
   const isSuper = !!me?.isAdmin || perms.includes("*");
@@ -63,6 +88,8 @@ export default function Admin({ me, initialTab = "" }) {
     has("news:manage") && ["news", "📣 الأخبار"],
     isSuper && ["events", "🏆 المسابقات والأحداث"],
     has("ads:manage") && ["ads", "💰 الإعلانات"],
+    isSuper && ["discord", "💬 ديسكورد التيم"],
+    isSuper && ["activity", "📜 سجل النشاط"],
     has("users:view") && ["users", "👥 المستخدمون"],
     has("payments:manage") && ["pay", "💳 الدفع"],
   ].filter(Boolean);
@@ -100,6 +127,12 @@ export default function Admin({ me, initialTab = "" }) {
   const [ev, setEv] = useState({ title: "", description: "", prize: "", kind: "contest", link: "", startsAt: "", endsAt: "" });
   const [evBanner, setEvBanner] = useState(null);
   const [editEv, setEditEv] = useState(null);
+  const [editEvBanner, setEditEvBanner] = useState(null);
+
+  const [discordCfg, setDiscordCfg] = useState({ enabled: false, url: "", label: "ديسكورد التيم", visibility: "team", allowedUserIds: [] });
+  const [discordSearch, setDiscordSearch] = useState("");
+  const [activity, setActivity] = useState({ logs: [], summary: [] });
+  const [actFilter, setActFilter] = useState("");
 
   const [ad, setAd] = useState({ title: "", url: "", slot: "home", file: null });
   const [editAd, setEditAd] = useState(null);
@@ -117,6 +150,8 @@ export default function Admin({ me, initialTab = "" }) {
     if (has("music:manage")) tasks.push(J("/api/music").then((r) => Array.isArray(r) && setTracks(r)));
     if (has("news:manage")) tasks.push(J("/api/news").then((r) => Array.isArray(r) && setNews(r)));
     if (isSuper) tasks.push(J("/api/events").then((r) => Array.isArray(r) && setEvents(r)));
+    if (isSuper) tasks.push(J("/api/settings/discord").then((r) => r && !r.error && setDiscordCfg({ enabled: !!r.enabled, url: r.url || "", label: r.label || "ديسكورد التيم", visibility: r.visibility || "team", allowedUserIds: Array.isArray(r.allowedUserIds) ? r.allowedUserIds : [] })));
+    if (isSuper) tasks.push(J("/api/admin/activity").then((r) => r && Array.isArray(r.logs) && setActivity(r)));
     if (has("ads:manage")) tasks.push(J("/api/ads").then((r) => Array.isArray(r) && setAds(r)));
     if (has("users:view")) tasks.push(J("/api/admin/users").then((r) => Array.isArray(r) && setUsers(r)));
     if (has("payments:manage")) tasks.push(J("/api/payments").then((r) => Array.isArray(r) && setPays(r)));
@@ -193,14 +228,27 @@ export default function Admin({ me, initialTab = "" }) {
 
   async function addTrack() {
     if (!tr.title.trim()) return say("اكتب عنوان المقطع", true);
-    if (!tr.file && !tr.url.trim()) return say("اختر ملفًا صوتيًا أو ضع رابطًا مباشرًا", true);
+    if (!tr.file && !tr.url.trim()) return say("اختر ملف MP3 / فيديو بصوت أو ضع رابطًا مباشرًا", true);
     try {
-      const url = tr.file ? await uploadMedia(tr.file, setProg, false) : tr.url.trim();
+      let url = tr.url.trim();
+      if (tr.file) {
+        try {
+          url = await uploadMedia(tr.file, setProg, false, "music");
+        } catch (upErr) {
+          if (tr.file.size <= 2_800_000) {
+            url = await fileToDataUrl(tr.file);
+          } else {
+            throw new Error(
+              "حجم الملف أكبر من 2.8MB ويحتاج تفعيل Cloudflare R2 على Vercel، أو اختر ملفًا أصغر / ضع رابطًا مباشرًا."
+            );
+          }
+        }
+      }
       const r = await J("/api/music", "POST", { title: tr.title, artist: tr.artist, url });
       if (r.error) return say(r.error, true);
       setTr({ title: "", artist: "", url: "", file: null });
       setProg(0);
-      say("✅ تمت إضافة المقطع");
+      say("✅ تمت إضافة المقطع بنجاح!");
       load();
     } catch (e) {
       setProg(0);
@@ -229,13 +277,39 @@ export default function Admin({ me, initialTab = "" }) {
       const mr = r.mailResult;
       const mailNote = mr?.configured
         ? `وتم إرسال الإيميل إلى ${mr.emailed || 0} عضو`
-        : "(تم الإشعار داخل التطبيق — أضف RESEND_API_KEY لإرسال الإيميل للكل)";
+        : "(تم الإشعار داخل التطبيق — أضف GMAIL_USER و GMAIL_APP_PASSWORD في Vercel لإرسال الإيميل للكل)";
       say(`✅ تم نشر الحدث/المسابقة! ${mailNote}`);
       load();
     } catch (e) {
       setProg(0);
       say(e.message || "فشل النشر", true);
     }
+  }
+
+  async function saveEditEvent(resendMail = false) {
+    if (!editEv?.title?.trim()) return say("اكتب عنوان الحدث", true);
+    try {
+      const payload = { ...editEv, resendMail };
+      if (editEvBanner) payload.banner = await uploadMedia(editEvBanner, setProg, true);
+      const r = await J("/api/events", "PATCH", payload);
+      if (r.error) return say(r.error, true);
+      setEditEv(null);
+      setEditEvBanner(null);
+      setProg(0);
+      say(resendMail ? "✅ تم حفظ التعديلات وإعادة إرسال الإشعار للأعضاء!" : "✅ تم حفظ تعديلات الحدث بنجاح!");
+      load();
+    } catch (e) {
+      setProg(0);
+      say(e.message || "تعذر حفظ التعديلات", true);
+    }
+  }
+
+  async function saveDiscordCfg() {
+    const r = await J("/api/settings/discord", "PUT", discordCfg);
+    if (r.error) return say(r.error, true);
+    setDiscordCfg(r);
+    say("✅ تم حفظ إعدادات أيقونة ديسكورد التيم! حدّث الصفحة لتراها فورًا.");
+    load();
   }
 
   async function addAd() {
@@ -459,19 +533,31 @@ export default function Admin({ me, initialTab = "" }) {
       {/* MUSIC TAB */}
       {tab === "music" && has("music:manage") && (
         <div className="box">
-          <h3>🎵 إدارة الموسيقى</h3>
+          <h3>🎵 إدارة الموسيقى والصوتيات (MP3 أو فيديو بصوت)</h3>
+          <p className="hint" style={{ margin: "0 0 8px" }}>
+            يمكنك رفع ملف <b>MP3 / WAV / OGG / M4A</b> أو <b>فيديو بصوت (MP4 / WebM / MOV)</b> — الملفات الصغيرة (حتى 2.8MB) تترفع فورًا بدون R2، والأكبر تحتاج Cloudflare R2 أو رابط مباشر.
+          </p>
           <div className="row">
             <input placeholder="العنوان" value={tr.title} onChange={(x) => setTr({ ...tr, title: x.target.value })} />
             <input placeholder="الفنان / الأنمي" value={tr.artist} onChange={(x) => setTr({ ...tr, artist: x.target.value })} />
-            <input style={{ flex: 1 }} placeholder="رابط صوت https://... (اختياري بدل الملف)" value={tr.url} onChange={(x) => setTr({ ...tr, url: x.target.value })} />
+            <input dir="ltr" style={{ flex: 1, textAlign: "left" }} placeholder="رابط صوت/فيديو https://... (اختياري بدل الملف)" value={tr.url} onChange={(x) => setTr({ ...tr, url: x.target.value })} />
           </div>
           <div className="row">
-            <input type="file" accept="audio/*" onChange={(x) => setTr({ ...tr, file: x.target.files[0] })} />
+            <label className="btn g s file-btn">
+              {tr.file ? `📎 ${tr.file.name}` : "📂 اختر MP3 أو فيديو بصوت"}
+              <input
+                type="file"
+                accept="audio/*,video/mp4,video/webm,video/quicktime,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov"
+                onChange={(x) => setTr({ ...tr, file: x.target.files?.[0] || null })}
+              />
+            </label>
+            {tr.file && <button className="btn g s" onClick={() => setTr({ ...tr, file: null })}>إزالة الملف</button>}
             <button className="btn c" onClick={addTrack}>➕ إضافة مقطع</button>
           </div>
           {tracks.map((t) => (
             <div className="row" key={t.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <b>{t.title}</b> <span className="hint">{t.artist}</span> {t.hidden && <span className="tag bad">مخفي</span>}
+              <span>{isVidTrack(t.url) ? "🎬" : "♪"}</span>
+              <b>{t.title}</b> <span className="hint">{t.artist}{isVidTrack(t.url) ? " • فيديو بصوت" : ""}</span> {t.hidden && <span className="tag bad">مخفي</span>}
               <button className="btn s g" onClick={() => setEditTrack({ id: t.id, title: t.title, artist: t.artist, url: t.url })}>✏ تعديل</button>
               <button className="btn s g" onClick={async () => { await J("/api/music", "PATCH", { id: t.id, hidden: !t.hidden }); load(); }}>
                 {t.hidden ? "👁 إظهار" : "🙈 إخفاء"}
@@ -485,8 +571,8 @@ export default function Admin({ me, initialTab = "" }) {
               <div className="row">
                 <input value={editTrack.title} onChange={(x) => setEditTrack({ ...editTrack, title: x.target.value })} />
                 <input value={editTrack.artist} onChange={(x) => setEditTrack({ ...editTrack, artist: x.target.value })} />
-                <input style={{ flex: 1 }} value={editTrack.url} onChange={(x) => setEditTrack({ ...editTrack, url: x.target.value })} />
-                <button className="btn c s" onClick={async () => { await J("/api/music", "PATCH", editTrack); setEditTrack(null); load(); }}>حفظ</button>
+                <input dir="ltr" style={{ flex: 1, textAlign: "left" }} value={editTrack.url.startsWith("data:") ? "" : editTrack.url} placeholder={editTrack.url.startsWith("data:") ? "(ملف مرفوع مباشرة — اتركه فارغًا للإبقاء عليه)" : "https://..."} onChange={(x) => setEditTrack({ ...editTrack, url: x.target.value })} />
+                <button className="btn c s" onClick={async () => { const r = await J("/api/music", "PATCH", editTrack); if (r.error) return say(r.error, true); setEditTrack(null); say("✅ تم التعديل"); load(); }}>حفظ</button>
                 <button className="btn g s" onClick={() => setEditTrack(null)}>إلغاء</button>
               </div>
             </div>
@@ -558,9 +644,32 @@ export default function Admin({ me, initialTab = "" }) {
               <div style={{ flex: 1, minWidth: 180 }}>
                 <b>{x.title}</b> {x.hidden && <span className="tag bad">مخفي</span>}
                 {x.prize && <span className="hint"> • 🎁 {x.prize}</span>}
+                {(x.startsAt || x.endsAt) && (
+                  <div className="hint" style={{ fontSize: 12 }}>
+                    📅 {x.startsAt ? dateInputVal(x.startsAt) : "—"} ← {x.endsAt ? dateInputVal(x.endsAt) : "—"}
+                  </div>
+                )}
               </div>
-              <button className="btn s g" onClick={() => setEditEv({ id: x.id, title: x.title, description: x.description, prize: x.prize, kind: x.kind, link: x.link || "" })}>✏ تعديل</button>
-              <button className="btn s g" onClick={async () => { await J("/api/events", "PATCH", { id: x.id, hidden: !x.hidden }); load(); }}>
+              <button
+                className="btn s g"
+                onClick={() => {
+                  setEditEvBanner(null);
+                  setEditEv({
+                    id: x.id,
+                    title: x.title,
+                    description: x.description || "",
+                    prize: x.prize || "",
+                    kind: x.kind || "event",
+                    link: x.link || "",
+                    banner: x.banner || "",
+                    startsAt: dateInputVal(x.startsAt),
+                    endsAt: dateInputVal(x.endsAt),
+                  });
+                }}
+              >
+                ✏ تعديل
+              </button>
+              <button className="btn s g" onClick={async () => { const r = await J("/api/events", "PATCH", { id: x.id, hidden: !x.hidden }); if (r.error) return say(r.error, true); load(); }}>
                 {x.hidden ? "👁 إظهار" : "🙈 إخفاء"}
               </button>
               <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/events?id=" + x.id, "حذف الحدث نهائيًا؟")}>🗑 حذف</button>
@@ -570,20 +679,29 @@ export default function Admin({ me, initialTab = "" }) {
 
           {editEv && (
             <div className="box" style={{ borderColor: "var(--cyan)" }}>
-              <h4>✏ تعديل الحدث</h4>
+              <h4>✏ تعديل الحدث / المسابقة</h4>
               <div className="row">
                 <select value={editEv.kind} onChange={(e) => setEditEv({ ...editEv, kind: e.target.value })}>
-                  <option value="contest">مسابقة</option>
-                  <option value="event">حدث</option>
+                  <option value="contest">🏆 مسابقة</option>
+                  <option value="event">🎉 حدث</option>
                 </select>
-                <input style={{ flex: 1 }} value={editEv.title} onChange={(e) => setEditEv({ ...editEv, title: e.target.value })} />
-                <input value={editEv.prize} placeholder="الجائزة" onChange={(e) => setEditEv({ ...editEv, prize: e.target.value })} />
+                <input style={{ flex: 1, minWidth: 180 }} value={editEv.title} onChange={(e) => setEditEv({ ...editEv, title: e.target.value })} />
+                <input value={editEv.prize} placeholder="🎁 الجائزة" onChange={(e) => setEditEv({ ...editEv, prize: e.target.value })} />
               </div>
-              <textarea style={{ width: "100%", margin: "6px 0" }} rows={3} value={editEv.description} onChange={(e) => setEditEv({ ...editEv, description: e.target.value })} />
+              <textarea style={{ width: "100%", margin: "6px 0" }} rows={3} placeholder="التفاصيل والقواعد…" value={editEv.description} onChange={(e) => setEditEv({ ...editEv, description: e.target.value })} />
               <div className="row">
-                <input style={{ flex: 1 }} placeholder="رابط المشاركة" value={editEv.link} onChange={(e) => setEditEv({ ...editEv, link: e.target.value })} />
-                <button className="btn c s" onClick={async () => { await J("/api/events", "PATCH", editEv); setEditEv(null); load(); }}>حفظ</button>
-                <button className="btn g s" onClick={() => setEditEv(null)}>إلغاء</button>
+                <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط المشاركة https://..." value={editEv.link} onChange={(e) => setEditEv({ ...editEv, link: e.target.value })} />
+                <label className="hint">يبدأ <input type="date" value={editEv.startsAt} onChange={(e) => setEditEv({ ...editEv, startsAt: e.target.value })} /></label>
+                <label className="hint">ينتهي <input type="date" value={editEv.endsAt} onChange={(e) => setEditEv({ ...editEv, endsAt: e.target.value })} /></label>
+              </div>
+              <div className="row">
+                <label className="hint">بانر جديد (اختياري) <input type="file" accept="image/*" onChange={(e) => setEditEvBanner(e.target.files?.[0] || null)} /></label>
+                {editEv.banner && <button type="button" className="btn g s" onClick={() => { setEditEvBanner(null); setEditEv({ ...editEv, banner: "" }); }}>حذف البانر</button>}
+              </div>
+              <div className="row">
+                <button className="btn c s" onClick={() => saveEditEvent(false)}>💾 حفظ التعديلات</button>
+                <button className="btn p s" onClick={() => saveEditEvent(true)}>🚀 حفظ وإعادة إرسال إشعار/إيميل</button>
+                <button className="btn g s" onClick={() => { setEditEv(null); setEditEvBanner(null); }}>إلغاء</button>
               </div>
             </div>
           )}
@@ -631,6 +749,160 @@ export default function Admin({ me, initialTab = "" }) {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* DISCORD TEAM ICON TAB */}
+      {tab === "discord" && isSuper && (
+        <div className="box">
+          <h3>💬 أيقونة ديسكورد التيم والتحكم في الظهور</h3>
+          <p className="hint" style={{ margin: "0 0 10px" }}>
+            تظهر الأيقونة في الشريط العلوي والقائمة الجانبية <b>فقط للأعضاء اللي تحددهم</b>، ومحدش غيرهم يقدر يشوف الرابط نهائيًا.
+          </p>
+          <label className="row" style={{ cursor: "pointer", margin: "8px 0" }}>
+            <input type="checkbox" checked={!!discordCfg.enabled} onChange={(e) => setDiscordCfg({ ...discordCfg, enabled: e.target.checked })} />
+            <b>تفعيل أيقونة ديسكورد التيم</b>
+          </label>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span className="hint">رابط قناة أو دعوة الديسكورد</span>
+              <input
+                dir="ltr"
+                style={{ textAlign: "left" }}
+                placeholder="https://discord.com/channels/... أو https://discord.gg/..."
+                value={discordCfg.url}
+                onChange={(e) => setDiscordCfg({ ...discordCfg, url: e.target.value })}
+              />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span className="hint">اسم الأيقونة</span>
+              <input
+                placeholder="ديسكورد التيم"
+                value={discordCfg.label}
+                onChange={(e) => setDiscordCfg({ ...discordCfg, label: e.target.value })}
+              />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span className="hint">مين يشوف الأيقونة؟</span>
+              <select
+                value={discordCfg.visibility}
+                onChange={(e) => setDiscordCfg({ ...discordCfg, visibility: e.target.value })}
+              >
+                <option value="team">🛡 التيم والطاقم فقط (أدمن + مساعد + رافعون)</option>
+                <option value="selected">✅ أعضاء محددون بالاختيار</option>
+                <option value="admin">👑 الأدمن الرئيسي فقط</option>
+                <option value="all">🌍 الجميع</option>
+              </select>
+            </label>
+          </div>
+
+          {discordCfg.visibility === "selected" && (
+            <div className="box" style={{ marginTop: 12 }}>
+              <div className="row" style={{ marginTop: 0 }}>
+                <b>اختيار الأعضاء المسموح لهم ({discordCfg.allowedUserIds.length})</b>
+                <input
+                  style={{ flex: 1, minWidth: 160 }}
+                  placeholder="🔍 ابحث بالاسم أو البريد…"
+                  value={discordSearch}
+                  onChange={(e) => setDiscordSearch(e.target.value)}
+                />
+              </div>
+              <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
+                {users
+                  .filter((u) => {
+                    const q = discordSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (u.name || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q);
+                  })
+                  .map((u) => {
+                    const checked = discordCfg.allowedUserIds.includes(u.id);
+                    return (
+                      <label key={u.id} className="row" style={{ margin: 0, padding: "5px 8px", borderRadius: 8, background: checked ? "#5865f226" : "transparent", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const next = checked
+                              ? discordCfg.allowedUserIds.filter((id) => id !== u.id)
+                              : [...discordCfg.allowedUserIds, u.id];
+                            setDiscordCfg({ ...discordCfg, allowedUserIds: next });
+                          }}
+                        />
+                        <b>{u.name}</b>
+                        <span className="tag" style={{ fontSize: 10 }}>{ROLE_LABELS[u.role] || u.role}</span>
+                        <span className="hint" style={{ fontSize: 12, direction: "ltr" }}>{u.email}</span>
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn c" onClick={saveDiscordCfg}>💾 حفظ إعدادات الديسكورد</button>
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVITY LOG TAB (Who published what) */}
+      {tab === "activity" && isSuper && (
+        <div className="box">
+          <div className="row" style={{ justifyContent: "space-between", marginTop: 0 }}>
+            <h3 style={{ margin: 0 }}>📜 سجل النشاط (مين نزّل إيه)</h3>
+            <button className="btn g s" onClick={load}>↻ تحديث</button>
+          </div>
+
+          {activity.summary?.length > 0 && (
+            <>
+              <h4 style={{ margin: "10px 0 6px" }}>ملخص النشر لكل عضو / مشرف</h4>
+              <div className="feat" style={{ marginTop: 0 }}>
+                {activity.summary.map((s) => (
+                  <div key={s.key}>
+                    <b style={{ color: "var(--cyan)" }}>{s.actorName}</b>
+                    <span>{ROLE_LABELS[s.actorRole] || s.actorRole || "عضو"} • {s.total} عملية نشر</span>
+                    <span style={{ fontSize: 11, color: "var(--mu)" }}>
+                      {Object.entries(s.counts || {})
+                        .map(([k, v]) => `${ENT_LBL[k] || k}: ${v}`)
+                        .join(" • ")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className="row" style={{ marginTop: 12 }}>
+            {[["", "الكل"], ["anime", "أنمي"], ["episode", "حلقات"], ["manga", "مانجا"], ["chapter", "فصول"], ["music", "صوت/موسيقى"], ["news", "أخبار"], ["event", "أحداث"], ["work", "أعمال"], ["discord", "ديسكورد"]].map(([k, l]) => (
+              <button key={k || "all"} className={"btn s " + (actFilter === k ? "c" : "g")} onClick={() => setActFilter(k)}>
+                {l}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            {(activity.logs || [])
+              .filter((x) => !actFilter || x.entityType === actFilter)
+              .map((x) => (
+                <div key={x.id} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "8px 0", fontSize: 13 }}>
+                  <span className={"tag" + (x.action === "delete" ? " bad" : x.action === "create" ? " ok" : "")}>
+                    {ACT_LBL[x.action] || x.action}
+                  </span>
+                  <span className="tag gold">{ENT_LBL[x.entityType] || x.entityType}</span>
+                  <b style={{ color: "var(--cyan)" }}>{x.actorName || "غير معروف"}</b>
+                  <span className="hint" style={{ fontSize: 11 }}>({ROLE_LABELS[x.actorRole] || x.actorRole || "عضو"})</span>
+                  <span style={{ flex: 1, minWidth: 160 }}>
+                    <b>{x.title}</b>
+                    {x.details ? <span className="hint"> — {x.details}</span> : null}
+                  </span>
+                  <span className="hint" style={{ fontSize: 11 }}>
+                    {new Date(x.createdAt).toLocaleString("ar-EG")}
+                  </span>
+                </div>
+              ))}
+            {!(activity.logs || []).filter((x) => !actFilter || x.entityType === actFilter).length && (
+              <p className="hint">لا توجد نشاطات مسجّلة في هذا القسم بعد — أي نشر أو تعديل أو حذف جديد سيظهر هنا تلقائيًا.</p>
+            )}
+          </div>
         </div>
       )}
 

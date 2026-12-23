@@ -239,3 +239,21 @@ model WorkComment {
   work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+model SiteSetting {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
+}
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String   @default("")
+  actorEmail String   @default("")
+  actorRole  String   @default("")
+  action     String
+  entityType String
+  entityId   String   @default("")
+  title      String   @default("")
+  details    String   @default("")
+  createdAt  DateTime @default(now())
+}

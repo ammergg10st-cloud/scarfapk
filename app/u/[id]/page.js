@@ -78,12 +78,12 @@ export default async function PublicProfilePage({ params }) {
             borderBottom: "1px solid var(--line)",
           }}
         />
-        <div style={{ padding: "0 20px 20px", marginTop: -50, position: "relative", zIndex: 2 }}>
-          <div className="row" style={{ alignItems: "flex-end", gap: 14 }}>
-            <div className="pav" style={{ width: 102, height: 102, border: frameObj.style, boxShadow: frameObj.shadow }}>
+        <div className="prof-head">
+          <div className="prof-av-row">
+            <div className="pav prof-av" style={{ width: 102, height: 102, border: frameObj.style, boxShadow: frameObj.shadow }}>
               {user.photo ? <img src={user.photo} alt={user.name} /> : (user.name || "S")[0].toUpperCase()}
             </div>
-            <div style={{ flex: 1, minWidth: 180, paddingBottom: 4 }}>
+            <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
                 <h1 style={{ margin: 0, fontSize: 24 }}>{user.name} {tier || info.isAdmin ? "👑" : ""}</h1>
                 <span className={"tag" + (info.isAdmin ? " gold" : info.canPanel ? " ok" : tier > 0 ? " gold" : "")}>

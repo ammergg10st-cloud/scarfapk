@@ -131,12 +131,12 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
           )}
         </div>
 
-        <div style={{ padding: "0 18px 18px", marginTop: -46, position: "relative", zIndex: 2 }}>
-          <div className="row" style={{ alignItems: "flex-end", gap: 14 }}>
-            <div className="pav" style={{ width: 98, height: 98, border: frameObj.style, boxShadow: frameObj.shadow }}>
+        <div className="prof-head">
+          <div className="prof-av-row">
+            <div className="pav prof-av" style={{ width: 98, height: 98, border: frameObj.style, boxShadow: frameObj.shadow }}>
               {f.photo ? <img src={f.photo} alt="" /> : (f.name || "S")[0].toUpperCase()}
             </div>
-            <div style={{ flex: 1, minWidth: 180, paddingBottom: 4 }}>
+            <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
                 <h2 style={{ margin: 0 }}>{f.name} {tier || isSuper ? "👑" : ""}</h2>
                 <span className={"tag" + (isSuper ? " gold" : isStaff ? " ok" : tier > 0 ? " gold" : "")}>
