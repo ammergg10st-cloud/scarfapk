@@ -93,8 +93,8 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
 
   for (const p of [pAdmin, pMini, pVid, pManga, pMax, pPlus, pUser]) {
     assert.equal(p.canBanner, true);
-    assert.equal(p.frames.length, 5);
-    assert.equal(p.themes.length, 6);
+    assert.equal(p.frames.length, 10);
+    assert.equal(p.themes.length, 20);
     assert.equal(p.socialKeys.length, 4);
   }
   assert.equal(pAdmin.canCustomTitle, true);

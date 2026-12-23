@@ -322,23 +322,48 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
         </label>
 
         {p.themes.length > 1 ? (
-          <label className="hint" style={{ display: "block", marginBottom: 12 }}>
-            🎨 ثيم الموقع ({p.themes.length} متاحة){" "}
-            <select
-              value={f.theme}
-              onChange={(e) => {
-                const next = e.target.value;
-                setF({ ...f, theme: next });
-                const vars = THEMES[next]?.vars || {};
-                for (const [k, v] of Object.entries(vars)) {
-                  document.body.style.setProperty(k, v);
-                }
-              }}
-              style={{ marginInlineStart: 8 }}
-            >
-              {p.themes.map((k) => <option key={k} value={k}>{THEMES[k]?.n || k}</option>)}
-            </select>
-          </label>
+          <div style={{ margin: "12px 0 14px" }}>
+            <div className="row" style={{ margin: "0 0 8px", justifyContent: "space-between" }}>
+              <label className="hint" style={{ fontWeight: 700, color: "var(--tx)" }}>
+                🎨 اختر ثيم وألوان الموقع ({p.themes.length} لون متاح)
+              </label>
+              <span className="tag ok" style={{ fontSize: 11 }}>{THEMES[f.theme]?.n || f.theme}</span>
+            </div>
+            <div className="theme-grid">
+              {p.themes.map((k) => {
+                const th = THEMES[k];
+                if (!th) return null;
+                const active = f.theme === k;
+                const v = th.vars;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={"theme-card" + (active ? " on" : "")}
+                    style={{
+                      background: `linear-gradient(135deg, ${v["--bg"]}, ${v["--card"]})`,
+                      borderColor: active ? v["--cyan"] : v["--line"],
+                      boxShadow: active ? `0 0 18px ${v["--cyan"]}55` : undefined,
+                    }}
+                    onClick={() => {
+                      setF({ ...f, theme: k });
+                      for (const [vk, vv] of Object.entries(v)) {
+                        document.body.style.setProperty(vk, vv);
+                      }
+                    }}
+                  >
+                    <span className="theme-dots" aria-hidden="true">
+                      <i style={{ background: v["--cyan"] }} />
+                      <i style={{ background: v["--pink"] }} />
+                      <i style={{ background: v["--accent2"] }} />
+                      <i style={{ background: v["--org"] }} />
+                    </span>
+                    <span className="theme-name">{th.n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : (
           <p className="hint">🔒 ثيمات الألوان والإطارات الإضافية تُفتح تدريجيًا مع الترقية في الرتبة أو باقات <Link href="/premium" style={{ color: "var(--cyan)" }}>Premium</Link>.</p>
         )}

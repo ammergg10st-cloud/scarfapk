@@ -654,6 +654,22 @@ nav.bn a.on{color:var(--cyan);font-weight:700}
   display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;
   background:#090924;border:1px solid var(--line);
 }
+.theme-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;
+}
+.theme-card{
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px;
+  border-radius:12px;border:2px solid var(--line);cursor:pointer;text-align:start;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+.theme-card:hover{transform:translateY(-2px) scale(1.02)}
+.theme-card.on{transform:scale(1.02)}
+.theme-dots{display:inline-flex;align-items:center;gap:5px}
+.theme-dots i{
+  display:inline-block;width:14px;height:14px;border-radius:50%;
+  border:1px solid #ffffff55;box-shadow:0 2px 6px #0006;
+}
+.theme-name{font-size:12px;font-weight:700;color:#fff;line-height:1.25}
 
 @media(max-width:800px){
   .sp-hero-inner{flex-direction:column;text-align:center;align-items:center;padding:18px 14px}
