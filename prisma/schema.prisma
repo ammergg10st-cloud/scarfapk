@@ -132,13 +132,26 @@ model Rating {
   @@id([userId, animeId])
 }
 model Track {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   title     String
-  artist    String   @default("")
+  artist    String       @default("")
+  album     String       @default("")
+  cover     String       @default("")
   url       String
-  cover     String   @default("")
-  hidden    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  mimeType  String       @default("")
+  sizeBytes Int          @default(0)
+  hasChunks Boolean      @default(false)
+  hidden    Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  chunks    TrackChunk[]
+}
+model TrackChunk {
+  id      String @id @default(cuid())
+  trackId String
+  track   Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  idx     Int
+  data    String
+  @@unique([trackId, idx])
 }
 model Ad {
   id        String   @id @default(cuid())

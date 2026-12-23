@@ -1,247 +1,302 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { formatTime, parseAudioSource } from "@/lib/media.mjs";
+import Link from "next/link";
 
-export default function MusicList({ tracks, admin }) {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [ps, setPs] = useState(() => (typeof window !== "undefined" ? window.__scarfPlayerState || null : null));
+function EqBars() {
+  return (
+    <span className="sp-eq" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
+  );
+}
+
+function CoverArt({ src, title, size = 48, round = false, isVideo = false }) {
+  const initials = (title || "♪").trim().slice(0, 1).toUpperCase();
+  return (
+    <div
+      className="sp-art"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: round ? "50%" : 10,
+        fontSize: Math.max(15, Math.round(size * 0.36)),
+      }}
+    >
+      {src ? (
+        <img src={src} alt={title || ""} loading="lazy" />
+      ) : (
+        <span>{isVideo ? "🎬" : initials || "♪"}</span>
+      )}
+    </div>
+  );
+}
+
+export default function MusicList({ tracks = [], admin = false }) {
+  const [q, setQ] = useState("");
+  const [selectedAlbum, setSelectedAlbum] = useState("");
+  const [playerState, setPlayerState] = useState({ trackId: null, playing: false });
 
   useEffect(() => {
-    const onState = (e) => setPs(e.detail);
-    window.addEventListener("scarf-player-state", onState);
-    if (typeof window !== "undefined" && window.__scarfPlayerState) {
-      setPs(window.__scarfPlayerState);
-    }
-    return () => window.removeEventListener("scarf-player-state", onState);
+    const h = (e) => {
+      if (e.detail) {
+        setPlayerState({
+          trackId: e.detail.trackId || null,
+          playing: Boolean(e.detail.playing),
+        });
+      }
+    };
+    window.addEventListener("scarf-player-state", h);
+    return () => window.removeEventListener("scarf-player-state", h);
   }, []);
 
-  const cmd = (detail) => window.dispatchEvent(new CustomEvent("scarf-player-cmd", { detail }));
+  const albums = useMemo(() => {
+    const map = new Map();
+    for (const t of tracks) {
+      const name = (t.album || "").trim();
+      if (!name) continue;
+      if (!map.has(name)) {
+        map.set(name, { name, cover: t.cover || "", artist: t.artist || "", count: 0 });
+      }
+      const entry = map.get(name);
+      entry.count++;
+      if (!entry.cover && t.cover) entry.cover = t.cover;
+      if (!entry.artist && t.artist) entry.artist = t.artist;
+    }
+    return [...map.values()];
+  }, [tracks]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const s = q.trim().toLowerCase();
     return tracks.filter((t) => {
-      const src = parseAudioSource(t.url);
-      if (filter === "audio" && src.kind !== "audio") return false;
-      if (filter === "video" && src.kind !== "video" && src.kind !== "iframe") return false;
-      if (!q) return true;
-      return (t.title || "").toLowerCase().includes(q) || (t.artist || "").toLowerCase().includes(q);
+      if (selectedAlbum && (t.album || "").trim() !== selectedAlbum) return false;
+      if (!s) return true;
+      return (
+        (t.title || "").toLowerCase().includes(s) ||
+        (t.artist || "").toLowerCase().includes(s) ||
+        (t.album || "").toLowerCase().includes(s)
+      );
     });
-  }, [tracks, search, filter]);
+  }, [tracks, q, selectedAlbum]);
 
-  const playFromList = (trackId) => {
-    const idx = filtered.findIndex((x) => x.id === trackId);
-    if (idx === -1) return;
-    if (ps?.track?.id === trackId && ps.sourceKind !== "iframe") {
-      cmd({ type: "toggle" });
-      return;
-    }
-    window.dispatchEvent(new CustomEvent("scarf-play", { detail: { tracks: filtered, i: idx } }));
+  const activeTrack =
+    tracks.find((t) => t.id === playerState.trackId) ||
+    filtered[0] ||
+    tracks[0] ||
+    null;
+
+  const playFrom = (list, i, shuffle = false) => {
+    if (!list.length) return;
+    window.dispatchEvent(new CustomEvent("scarf-play", { detail: { tracks: list, i, shuffle } }));
   };
 
-  const active = ps?.track || tracks[0] || null;
-  const activeSrc = parseAudioSource(active?.url);
-  const isCurrentActive = Boolean(active && ps?.track?.id === active.id);
-  const isPlaying = Boolean(isCurrentActive && ps?.playing);
-  const pct = isCurrentActive && ps?.duration > 0 ? Math.min(100, (ps.currentTime / ps.duration) * 100) : 0;
+  const togglePlay = (list, i) => {
+    const target = list[i];
+    if (!target) return;
+    if (playerState.trackId === target.id) {
+      window.dispatchEvent(new CustomEvent("scarf-player-toggle"));
+    } else {
+      playFrom(list, i, false);
+    }
+  };
+
+  const shufflePlay = () => {
+    if (!filtered.length) return;
+    const idx = Math.floor(Math.random() * filtered.length);
+    playFrom(filtered, idx, true);
+  };
+
+  async function removeTrack(t) {
+    if (!confirm(`حذف المقطع "${t.title}" نهائيًا؟`)) return;
+    const r = await fetch("/api/music?id=" + encodeURIComponent(t.id), { method: "DELETE" });
+    if (r.ok) location.reload();
+  }
 
   return (
-    <div>
-      {/* Spotify-style Hero Now Playing Card */}
-      {active ? (
-        <div className="sp-hero">
-          <div className={"sp-art" + (isPlaying ? " spin" : "")}>
-            {active.cover ? (
-              <img src={active.cover} alt={active.title} />
-            ) : (
-              <span className="sp-disc">{activeSrc.kind === "video" ? "🎬" : "💿"}</span>
-            )}
+    <div className="sp-page">
+      {/* Spotify-inspired Featured Hero */}
+      <div className="sp-hero">
+        {activeTrack?.cover && (
+          <div className="sp-hero-bg" style={{ backgroundImage: `url(${activeTrack.cover})` }} aria-hidden="true" />
+        )}
+        <div className="sp-hero-shade" aria-hidden="true" />
+        <div className="sp-hero-inner">
+          <div className="sp-hero-art">
+            <CoverArt src={activeTrack?.cover} title={activeTrack?.title} size={146} isVideo={activeTrack?.isVideo} />
           </div>
-          <div className="sp-meta">
-            <div className="row" style={{ margin: 0, gap: 6 }}>
-              <span className="tag ok">{isCurrentActive ? (isPlaying ? "● يعمل الآن" : "متوقف مؤقتًا") : "🎵 مقترح لك"}</span>
-              <span className="tag gold">{activeSrc.label || "MP3 / صوت"}</span>
-              {active.hidden && <span className="tag bad">مخفي</span>}
-            </div>
-            <h1>{active.title}</h1>
-            <span className="hint" style={{ fontSize: 15 }}>
-              {active.artist || "Scarf Anime Dubbing Studio"}
+          <div className="sp-hero-meta">
+            <span className="sp-pill">
+              {selectedAlbum ? `💿 ألبوم` : activeTrack?.id === playerState.trackId ? "🎧 يعمل الآن" : "🎵 مكتبة Scarf الموسيقية"}
             </span>
-
-            {isCurrentActive && ps?.error && <div className="sp-err">⚠ {ps.error}</div>}
-
-            {isCurrentActive && ps?.sourceKind !== "iframe" && (
-              <div className="sp-seek-wrap">
-                <span className="mp-time">{formatTime(ps?.currentTime || 0)}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={0.1}
-                  value={pct}
-                  onChange={(e) => cmd({ type: "seek", pct: Number(e.target.value) })}
-                />
-                <span className="mp-time">{formatTime(ps?.duration || 0)}</span>
-              </div>
-            )}
-
-            <div className="sp-ctrl-row">
+            <h1 className="sp-title">{selectedAlbum || activeTrack?.title || "موسيقى Scarf"}</h1>
+            <p className="sp-sub">
+              {selectedAlbum
+                ? `${filtered.length} مقطع في هذا الألبوم`
+                : activeTrack
+                ? `${activeTrack.artist || "Scarf Studio"}${activeTrack.album ? " • " + activeTrack.album : ""} • ${tracks.length} مقطع${albums.length ? ` • ${albums.length} ألبوم` : ""}`
+                : "أغاني وشارات الأنمي المفضلة لديك بجودة عالية"}
+            </p>
+            <div className="sp-hero-actions">
               <button
-                className="sp-big-play"
-                onClick={() => {
-                  if (isCurrentActive && ps?.sourceKind !== "iframe") {
-                    cmd({ type: "toggle" });
-                  } else {
-                    const idx = tracks.findIndex((x) => x.id === active.id);
-                    window.dispatchEvent(new CustomEvent("scarf-play", { detail: { tracks, i: idx >= 0 ? idx : 0 } }));
-                  }
-                }}
-                title={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+                type="button"
+                className="sp-play-big"
+                disabled={!filtered.length}
+                onClick={() => (playerState.trackId && filtered.some((x) => x.id === playerState.trackId) ? window.dispatchEvent(new CustomEvent("scarf-player-toggle")) : playFrom(filtered, 0))}
+                aria-label="تشغيل"
               >
-                {isPlaying ? "⏸" : "▶"}
+                {playerState.playing && filtered.some((x) => x.id === playerState.trackId) ? "❚❚" : "▶"}
               </button>
-              <button className="mp-ic" onClick={() => cmd({ type: "prev" })} title="السابق">⏮</button>
-              <button className="mp-ic" onClick={() => cmd({ type: "next" })} title="التالي">⏭</button>
-              <button className={"mp-ic" + (ps?.shuffle ? " on" : "")} onClick={() => cmd({ type: "shuffle" })} title="تشغيل عشوائي">🔀</button>
-              <button className={"mp-ic" + (ps?.repeat ? " on" : "")} onClick={() => cmd({ type: "repeat" })} title="تكرار">🔁</button>
-              {isPlaying && (
-                <span className="sp-eq" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
+              <button type="button" className="btn g s" disabled={!filtered.length} onClick={shufflePlay}>
+                🔀 عشوائي
+              </button>
+              {selectedAlbum && (
+                <button type="button" className="btn g s" onClick={() => setSelectedAlbum("")}>
+                  عرض الكل
+                </button>
+              )}
+              {admin && (
+                <Link href="/admin?tab=music" className="btn c s">
+                  ➕ إضافة صوت / ألبوم
+                </Link>
               )}
             </div>
           </div>
         </div>
-      ) : (
-        <div className="box" style={{ textAlign: "center", padding: "36px 18px" }}>
-          <div style={{ fontSize: 48 }}>🎧</div>
-          <h3 style={{ margin: "6px 0" }}>مكتبة Scarf الموسيقية فارغة حاليًا</h3>
-          <p className="hint" style={{ margin: 0 }}>
-            أضف أول أغنية أو ألبوم بصورة غلاف من لوحة الإدارة → تبويب الموسيقى.
-          </p>
-        </div>
-      )}
+      </div>
 
-      {/* Search & Filter Controls */}
-      {tracks.length > 0 && (
-        <div className="row" style={{ marginBottom: 14 }}>
-          <input
-            style={{ flex: 1, minWidth: 180 }}
-            placeholder="🔍 ابحث عن أغنية أو فنان / أنمي…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {[["all", `الكل (${tracks.length})`], ["audio", "🎵 صوت MP3"], ["video", "🎬 فيديو / روابط"]].map(([k, l]) => (
-            <button key={k} className={"btn s " + (filter === k ? "c" : "g")} onClick={() => setFilter(k)}>
-              {l}
+      {/* Search & Album Filter */}
+      <div className="sp-toolbar">
+        <input
+          className="sp-search"
+          placeholder="🔍 ابحث عن أغنية، فنان، أو ألبوم…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        {albums.length > 0 && (
+          <div className="sp-chips">
+            <button
+              type="button"
+              className={"sp-chip" + (!selectedAlbum ? " on" : "")}
+              onClick={() => setSelectedAlbum("")}
+            >
+              الكل ({tracks.length})
             </button>
-          ))}
-        </div>
+            {albums.map((al) => (
+              <button
+                type="button"
+                key={al.name}
+                className={"sp-chip" + (selectedAlbum === al.name ? " on" : "")}
+                onClick={() => setSelectedAlbum(selectedAlbum === al.name ? "" : al.name)}
+              >
+                💿 {al.name} ({al.count})
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Albums Shelf */}
+      {albums.length > 0 && !selectedAlbum && !q.trim() && (
+        <section className="sp-section">
+          <h3 className="sp-sec-title">💿 الألبومات</h3>
+          <div className="sp-album-grid">
+            {albums.map((al) => (
+              <button
+                key={al.name}
+                type="button"
+                className="sp-album-card"
+                onClick={() => setSelectedAlbum(al.name)}
+              >
+                <div className="sp-album-cov">
+                  {al.cover ? <img src={al.cover} alt={al.name} loading="lazy" /> : <span>💿</span>}
+                  <span className="sp-album-play" aria-hidden="true">▶</span>
+                </div>
+                <b className="sp-album-name">{al.name}</b>
+                <span className="hint" style={{ fontSize: 12 }}>
+                  {al.artist ? `${al.artist} • ` : ""}{al.count} مقطع
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
-      {/* Spotify Album Cover Grid */}
-      {filtered.length > 0 && (
-        <>
-          <div className="sec-h" style={{ marginTop: 8 }}>
-            <h2>💿 الألبومات والمقاطع</h2>
-            <span className="hint">{filtered.length} مقطع</span>
-          </div>
-          <div className="sp-grid">
-            {filtered.map((t) => {
-              const src = parseAudioSource(t.url);
-              const on = ps?.track?.id === t.id;
+      {/* Spotify-style Tracklist */}
+      <section className="sp-section">
+        <h3 className="sp-sec-title">
+          {selectedAlbum ? `🎵 أغاني ألبوم «${selectedAlbum}»` : "🎧 المقاطع الصوتية"} ({filtered.length})
+        </h3>
+        {filtered.length > 0 ? (
+          <div className="sp-list">
+            <div className="sp-list-head">
+              <span>#</span>
+              <span>العنوان</span>
+              <span className="sp-hide-sm">الألبوم</span>
+              <span className="sp-hide-sm">النوع</span>
+              <span></span>
+            </div>
+            {filtered.map((t, i) => {
+              const isCurrent = playerState.trackId === t.id;
+              const isPlaying = isCurrent && playerState.playing;
               return (
-                <div key={t.id} className={"sp-card" + (on ? " on" : "")} onClick={() => playFromList(t.id)}>
-                  <div className="sp-card-cov">
-                    {t.cover ? <img src={t.cover} alt={t.title} /> : src.kind === "video" ? "🎬" : "♪"}
+                <div
+                  key={t.id}
+                  className={"sp-row" + (isCurrent ? " active" : "")}
+                  onClick={() => togglePlay(filtered, i)}
+                >
+                  <span className="sp-idx">
+                    {isPlaying ? <EqBars /> : <span className="sp-num">{i + 1}</span>}
+                    <span className="sp-row-play">{isPlaying ? "❚❚" : "▶"}</span>
+                  </span>
+                  <div className="sp-track-main">
+                    <CoverArt src={t.cover} title={t.title} size={46} isVideo={t.isVideo} />
+                    <div className="sp-track-text">
+                      <b className="sp-track-title">
+                        {t.title}
+                        {t.hidden && <span className="tag bad" style={{ marginInlineStart: 6, fontSize: 10 }}>مخفي</span>}
+                      </b>
+                      <span className="sp-track-artist">{t.artist || "Scarf Studio"}</span>
+                    </div>
+                  </div>
+                  <span className="sp-hide-sm sp-meta">{t.album || "—"}</span>
+                  <span className="sp-hide-sm sp-meta">
+                    {t.isVideo ? "🎬 فيديو" : "🎵 MP3"}
+                    {t.sizeBytes > 0 ? ` • ${(t.sizeBytes / 1024 / 1024).toFixed(1)}MB` : ""}
+                  </span>
+                  <div className="sp-row-actions" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      className="sp-card-play"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playFromList(t.id);
-                      }}
+                      className={"btn s " + (isCurrent ? "c" : "g")}
+                      onClick={() => togglePlay(filtered, i)}
+                      aria-label={isPlaying ? "إيقاف" : "تشغيل"}
                     >
-                      {on && ps?.playing ? "⏸" : "▶"}
+                      {isPlaying ? "❚❚" : "▶"}
                     </button>
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <b style={{ display: "block", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {t.title}
-                    </b>
-                    <span className="hint" style={{ display: "block", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {t.artist || src.label}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {/* Numbered Spotify Tracklist */}
-      {filtered.length > 0 && (
-        <>
-          <div className="sec-h">
-            <h2>📜 قائمة التشغيل</h2>
-          </div>
-          <div className="sp-list">
-            {filtered.map((t, i) => {
-              const src = parseAudioSource(t.url);
-              const on = ps?.track?.id === t.id;
-              const playingThis = on && ps?.playing;
-              return (
-                <div key={t.id} className={"sp-row" + (on ? " on" : "")} onClick={() => playFromList(t.id)}>
-                  <div className="sp-num">
-                    {playingThis ? (
-                      <span className="sp-eq" aria-hidden="true"><i /><i /><i /></span>
-                    ) : (
-                      i + 1
+                    {admin && (
+                      <button type="button" className="btn s g" style={{ color: "#ff8da1" }} onClick={() => removeTrack(t)} title="حذف">
+                        🗑
+                      </button>
                     )}
                   </div>
-                  <div className="sp-thumb">
-                    {t.cover ? <img src={t.cover} alt={t.title} /> : src.kind === "video" ? "🎬" : "♪"}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <b style={{ display: "block", fontSize: 14, color: on ? "#1ed760" : "var(--tx)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {t.title} {t.hidden && <span className="tag bad" style={{ fontSize: 10 }}>مخفي</span>}
-                    </b>
-                    <span className="hint" style={{ display: "block", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {t.artist || "Scarf Studio"}
-                    </span>
-                  </div>
-                  <span className="tag" style={{ fontSize: 11 }}>{src.label || "MP3"}</span>
-                  {admin && (
-                    <button
-                      type="button"
-                      className="btn s g"
-                      style={{ color: "#ff8da1" }}
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        if (confirm("حذف المقطع؟")) {
-                          await fetch("/api/music?id=" + t.id, { method: "DELETE" });
-                          location.reload();
-                        }
-                      }}
-                    >
-                      🗑
-                    </button>
-                  )}
                 </div>
               );
             })}
           </div>
-        </>
-      )}
-
-      {tracks.length > 0 && !filtered.length && (
-        <div className="box" style={{ textAlign: "center" }}>
-          <p className="hint" style={{ margin: 0 }}>لا توجد نتائج مطابقة للبحث.</p>
-        </div>
-      )}
+        ) : (
+          <div className="box" style={{ textAlign: "center", padding: "32px 16px" }}>
+            <div style={{ fontSize: 40, marginBottom: 8 }}>🎧</div>
+            <p className="hint" style={{ margin: 0 }}>
+              {tracks.length ? "لا توجد نتائج تطابق بحثك." : "لا توجد مقاطع صوتية بعد."}
+            </p>
+            {admin && !tracks.length && (
+              <Link href="/admin?tab=music" className="btn c s" style={{ marginTop: 12 }}>
+                ➕ أضف أول أغنية أو ألبوم
+              </Link>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,187 +1,95 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { formatTime, parseAudioSource } from "@/lib/media.mjs";
+import { formatTime } from "@/lib/music.mjs";
 
 export default function MusicPlayer() {
   const audioRef = useRef(null);
   const videoRef = useRef(null);
-  const [q, setQ] = useState({ tracks: [], i: -1 });
+  const [q, setQ] = useState({ tracks: [], i: -1, shuffle: false });
   const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [curTime, setCurTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.9);
   const [muted, setMuted] = useState(false);
-  const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState(false);
+  const [repeat, setRepeat] = useState("off"); // off | all | one
   const [showVid, setShowVid] = useState(true);
-  const [err, setErr] = useState("");
+  const [errMsg, setErrMsg] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const t = q.tracks[q.i] || null;
-  const source = parseAudioSource(t?.url);
-  const isVideo = source.kind === "video";
-  const isIframe = source.kind === "iframe";
-
+  const t = q.tracks[q.i];
+  const isVideo = Boolean(t?.isVideo) || /^data:video\//i.test(t?.url || "") || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(t?.url || "");
   const activeEl = () => (isVideo ? videoRef.current : audioRef.current);
 
-  const emitState = (extra = {}) => {
-    const state = {
-      track: t,
-      index: q.i,
-      tracks: q.tracks,
-      playing,
-      currentTime,
-      duration,
-      volume,
-      muted,
-      shuffle,
-      repeat,
-      error: err,
-      sourceKind: source.kind,
-      sourceLabel: source.label,
-      ...extra,
-    };
-    if (typeof window !== "undefined") {
-      window.__scarfPlayerState = state;
-      window.dispatchEvent(new CustomEvent("scarf-player-state", { detail: state }));
-    }
+  const emitState = (trackId, isPlay) => {
+    window.dispatchEvent(new CustomEvent("scarf-player-state", { detail: { trackId, playing: isPlay } }));
   };
 
   useEffect(() => {
-    emitState();
-  }, [t?.id, t?.url, q.i, playing, currentTime, duration, volume, muted, shuffle, repeat, err, source.kind]);
-
-  const go = (delta) => {
-    if (!q.tracks.length) return;
-    if (shuffle && q.tracks.length > 1) {
-      let next = q.i;
-      while (next === q.i) next = Math.floor(Math.random() * q.tracks.length);
-      setQ((cur) => ({ ...cur, i: next }));
-      return;
-    }
-    const nextIdx = q.i + delta;
-    if (nextIdx >= 0 && nextIdx < q.tracks.length) {
-      setQ((cur) => ({ ...cur, i: nextIdx }));
-    } else if (repeat) {
-      setQ((cur) => ({ ...cur, i: delta > 0 ? 0 : cur.tracks.length - 1 }));
-    }
-  };
-
-  const togglePlay = () => {
-    if (!t || isIframe) return;
-    const el = activeEl();
-    if (!el) return;
-    setErr("");
-    if (el.paused) {
-      const p = el.play();
-      if (p?.catch) {
-        p.catch((e) => {
-          setPlaying(false);
-          setErr(
-            e?.name === "NotAllowedError"
-              ? "اضغط زر التشغيل مرة أخرى للسماح بالصوت في المتصفح."
-              : "تعذر تشغيل هذا المقطع — تأكد إن الرابط مباشر أو الملف سليم."
-          );
-        });
-      }
-    } else {
-      el.pause();
-    }
-  };
-
-  useEffect(() => {
-    const onPlayEvent = (e) => {
-      const detail = e.detail;
-      if (!detail || !Array.isArray(detail.tracks)) return;
-      setErr("");
-      setQ({ tracks: detail.tracks, i: detail.i });
+    const onPlay = (e) => {
+      const detail = e.detail || {};
+      if (!Array.isArray(detail.tracks) || !detail.tracks.length) return;
+      setErrMsg("");
+      setQ({
+        tracks: detail.tracks,
+        i: Math.max(0, Math.min(detail.i ?? 0, detail.tracks.length - 1)),
+        shuffle: Boolean(detail.shuffle),
+      });
     };
-    const onCmd = (e) => {
-      const cmd = e.detail || {};
-      if (cmd.type === "toggle") togglePlay();
-      if (cmd.type === "next") go(1);
-      if (cmd.type === "prev") go(-1);
-      if (cmd.type === "shuffle") setShuffle((v) => !v);
-      if (cmd.type === "repeat") setRepeat((v) => !v);
-      if (cmd.type === "mute") setMuted((v) => !v);
-      if (cmd.type === "volume") {
-        const v = Math.max(0, Math.min(1, Number(cmd.value)));
-        setVolume(v);
-        setMuted(v === 0);
-      }
-      if (cmd.type === "seek") {
-        const el = activeEl();
-        if (el && Number.isFinite(el.duration) && el.duration > 0) {
-          el.currentTime = (Math.max(0, Math.min(100, Number(cmd.pct))) / 100) * el.duration;
-        }
-      }
+    const onToggle = () => {
+      const el = activeEl();
+      if (!el) return;
+      if (el.paused) el.play().catch(() => setErrMsg("اضغط زر التشغيل مرة أخرى لبدء الصوت"));
+      else el.pause();
     };
-    window.addEventListener("scarf-play", onPlayEvent);
-    window.addEventListener("scarf-player-cmd", onCmd);
+    window.addEventListener("scarf-play", onPlay);
+    window.addEventListener("scarf-player-toggle", onToggle);
     return () => {
-      window.removeEventListener("scarf-play", onPlayEvent);
-      window.removeEventListener("scarf-player-cmd", onCmd);
+      window.removeEventListener("scarf-play", onPlay);
+      window.removeEventListener("scarf-player-toggle", onToggle);
     };
   });
 
   useEffect(() => {
-    const a = audioRef.current;
-    const v = videoRef.current;
-    if (a) a.volume = muted ? 0 : volume;
-    if (v) v.volume = muted ? 0 : volume;
+    if (audioRef.current) audioRef.current.volume = muted ? 0 : volume;
+    if (videoRef.current) videoRef.current.volume = muted ? 0 : volume;
   }, [volume, muted]);
 
   useEffect(() => {
     const a = audioRef.current;
     const v = videoRef.current;
-    if (a) a.pause();
-    if (v) v.pause();
-    setCurrentTime(0);
+    if (a) { a.pause(); a.removeAttribute("src"); a.load(); }
+    if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+    setCurTime(0);
     setDuration(0);
-    setErr("");
-    setPlaying(false);
+    setErrMsg("");
 
-    if (!t) return;
-    if (source.kind === "none") {
-      setErr("رابط المقطع غير مدعوم أو فارغ.");
+    if (!t?.url) {
+      setPlaying(false);
+      emitState(null, false);
       return;
     }
-    if (source.kind === "iframe") {
-      setPlaying(true);
-      return;
-    }
-    const el = source.kind === "video" ? v : a;
+
+    const el = isVideo ? v : a;
     if (!el) return;
-    el.src = source.src;
+    setLoading(true);
+    el.src = t.url;
     el.volume = muted ? 0 : volume;
     el.load();
     const p = el.play();
     if (p?.catch) {
-      p.catch((e) => {
-        if (e?.name === "NotAllowedError") {
-          setErr("اضغط زر التشغيل ▶ لتبدأ الأغنية (المتصفح يحتاج نقرة لتشغيل الصوت).");
+      p.catch((err) => {
+        setLoading(false);
+        if (err?.name === "NotAllowedError") {
+          setErrMsg("اضغط ▶ لتشغيل المقطع (المتصفح منع التشغيل التلقائي)");
         }
       });
     }
-  }, [t?.id, t?.url, source.kind, source.src]);
+    emitState(t.id, true);
+  }, [t?.id, t?.url, isVideo]);
 
-  const onTime = (e) => {
-    setCurrentTime(e.target.currentTime || 0);
-    if (Number.isFinite(e.target.duration)) setDuration(e.target.duration);
-  };
-
-  const onMediaErr = () => {
-    if (!t) return;
-    setPlaying(false);
-    setErr(
-      source.label === "Google Drive"
-        ? "تعذر تشغيل رابط Google Drive مباشرة (تأكد إن المشاركة: أي شخص لديه الرابط، أو ارفع الملف مباشرة/استخدم YouTube)."
-        : "تعذر تحميل ملف الصوت — قد يكون الرابط منتهي الصلاحية أو بصيغة غير مدعومة من المتصفح."
-    );
-  };
-
-  const onEnded = () => {
-    if (repeat && q.tracks.length === 1) {
+  const go = (d, fromEnded = false) => {
+    if (!q.tracks.length) return;
+    if (fromEnded && repeat === "one") {
       const el = activeEl();
       if (el) {
         el.currentTime = 0;
@@ -189,91 +97,162 @@ export default function MusicPlayer() {
       }
       return;
     }
-    go(1);
+    if (q.shuffle && q.tracks.length > 1) {
+      let nextIdx = q.i;
+      while (nextIdx === q.i) nextIdx = Math.floor(Math.random() * q.tracks.length);
+      setQ({ ...q, i: nextIdx });
+      return;
+    }
+    const target = q.i + d;
+    if (q.tracks[target]) {
+      setQ({ ...q, i: target });
+    } else if (repeat === "all" || (!fromEnded && d !== 0)) {
+      setQ({ ...q, i: d > 0 ? 0 : q.tracks.length - 1 });
+    }
   };
 
-  const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const onTime = (e) => {
+    setCurTime(e.target.currentTime || 0);
+    if (Number.isFinite(e.target.duration) && e.target.duration > 0) {
+      setDuration(e.target.duration);
+    }
+  };
+
+  const onError = () => {
+    setLoading(false);
+    setPlaying(false);
+    emitState(t?.id || null, false);
+    setErrMsg("تعذر تشغيل هذا الملف الصوتي — تأكد من سلامة الملف أو الرابط.");
+  };
+
+  const closePlayer = () => {
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current.removeAttribute("src"); }
+    if (videoRef.current) { videoRef.current.pause(); videoRef.current.removeAttribute("src"); }
+    setPlaying(false);
+    setErrMsg("");
+    setQ({ tracks: [], i: -1, shuffle: false });
+    emitState(null, false);
+  };
+
+  const pct = duration > 0 ? Math.min(100, (curTime / duration) * 100) : 0;
 
   return (
     <>
       <audio
         ref={audioRef}
         preload="metadata"
-        onPlay={() => { setPlaying(true); setErr(""); }}
-        onPause={() => setPlaying(false)}
-        onLoadedMetadata={onTime}
+        playsInline
+        onLoadStart={() => setLoading(true)}
+        onCanPlay={() => setLoading(false)}
+        onPlay={() => { setPlaying(true); setErrMsg(""); setLoading(false); emitState(t?.id || null, true); }}
+        onPause={() => { setPlaying(false); emitState(t?.id || null, false); }}
         onTimeUpdate={onTime}
-        onEnded={onEnded}
-        onError={onMediaErr}
+        onLoadedMetadata={onTime}
+        onEnded={() => go(1, true)}
+        onError={onError}
       />
       <video
         ref={videoRef}
-        playsInline
         preload="metadata"
+        playsInline
         controls={false}
-        onPlay={() => { setPlaying(true); setErr(""); }}
-        onPause={() => setPlaying(false)}
-        onLoadedMetadata={onTime}
+        onLoadStart={() => setLoading(true)}
+        onCanPlay={() => setLoading(false)}
+        onPlay={() => { setPlaying(true); setErrMsg(""); setLoading(false); emitState(t?.id || null, true); }}
+        onPause={() => { setPlaying(false); emitState(t?.id || null, false); }}
         onTimeUpdate={onTime}
-        onEnded={onEnded}
-        onError={onMediaErr}
-        className="mp-float-media"
+        onLoadedMetadata={onTime}
+        onEnded={() => go(1, true)}
+        onError={onError}
         style={{
           display: t && isVideo && showVid ? "block" : "none",
-          width: "min(280px, 78vw)",
-          maxHeight: 170,
+          position: "fixed",
+          bottom: 92,
+          insetInlineEnd: 14,
+          width: "min(290px, 80vw)",
+          maxHeight: 175,
+          zIndex: 42,
+          borderRadius: 14,
+          border: "1px solid var(--cyan)",
+          boxShadow: "0 14px 36px #000d",
+          background: "#000",
         }}
       />
-      {t && isIframe && showVid && (
-        <iframe
-          key={t.id + source.src}
-          src={source.src}
-          title={t.title}
-          allow="autoplay; encrypted-media; picture-in-picture"
-          allowFullScreen
-          className="mp-float-media"
-          style={{
-            width: "min(320px, 88vw)",
-            height: source.label === "SoundCloud" ? 130 : 185,
-          }}
-        />
-      )}
-
       {t && (
-        <div className="mp">
-          <Link href="/music" className="mp-art" title="فتح مشغل Scarf Spotify">
-            {t.cover ? <img src={t.cover} alt={t.title} /> : isVideo ? "🎬" : "♪"}
-          </Link>
-          <div className="mp-meta">
-            <b>{t.title}</b>
-            <span>{t.artist || source.label || "Scarf Music"}</span>
-          </div>
+        <div className="sp-player">
+          {errMsg && (
+            <div className="sp-err">
+              <span>{errMsg}</span>
+              <button type="button" onClick={() => setErrMsg("")} aria-label="إغلاق">✕</button>
+            </div>
+          )}
 
-          <div className="mp-ctrl">
-            <button className={"mp-ic" + (shuffle ? " on" : "")} onClick={() => setShuffle((v) => !v)} title="عشوائي">
-              🔀
-            </button>
-            <button className="mp-ic" onClick={() => go(-1)} title="السابق">⏮</button>
-            {!isIframe && (
-              <button className="mp-play" onClick={togglePlay} title={playing ? "إيقاف مؤقت" : "تشغيل"}>
-                {playing ? "⏸" : "▶"}
-              </button>
+          {/* Track Info */}
+          <div className="sp-p-left">
+            <div className="sp-art" style={{ width: 46, height: 46, borderRadius: 10 }}>
+              {t.cover ? <img src={t.cover} alt={t.title} /> : <span>{isVideo ? "🎬" : "♪"}</span>}
+            </div>
+            <div className="sp-p-text">
+              <b>{t.title}</b>
+              <span>{t.artist || t.album || "Scarf Studio"}</span>
+            </div>
+            {playing && (
+              <span className="sp-eq" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
             )}
-            <button className="mp-ic" onClick={() => go(1)} title="التالي">⏭</button>
-            <button className={"mp-ic" + (repeat ? " on" : "")} onClick={() => setRepeat((v) => !v)} title="تكرار">
-              🔁
-            </button>
           </div>
 
-          {!isIframe && (
-            <div className="mp-seek">
-              <span className="mp-time">{formatTime(currentTime)}</span>
+          {/* Center Controls + Progress */}
+          <div className="sp-p-center">
+            <div className="sp-p-btns">
+              <button
+                type="button"
+                className={"sp-ico" + (q.shuffle ? " on" : "")}
+                onClick={() => setQ((cur) => ({ ...cur, shuffle: !cur.shuffle }))}
+                title="تشغيل عشوائي"
+              >
+                🔀
+              </button>
+              <button type="button" className="sp-ico" onClick={() => go(-1)} title="السابق">⏮</button>
+              <button
+                type="button"
+                className="sp-play-btn"
+                onClick={() => {
+                  const el = activeEl();
+                  if (!el) return;
+                  if (playing) el.pause();
+                  else {
+                    setErrMsg("");
+                    el.play().catch(onError);
+                  }
+                }}
+                title={playing ? "إيقاف مؤقت" : "تشغيل"}
+              >
+                {loading ? "…" : playing ? "❚❚" : "▶"}
+              </button>
+              <button type="button" className="sp-ico" onClick={() => go(1)} title="التالي">⏭</button>
+              <button
+                type="button"
+                className={"sp-ico" + (repeat !== "off" ? " on" : "")}
+                onClick={() => setRepeat((r) => (r === "off" ? "all" : r === "all" ? "one" : "off"))}
+                title={repeat === "one" ? "تكرار المقطع" : repeat === "all" ? "تكرار القائمة" : "بدون تكرار"}
+              >
+                {repeat === "one" ? "🔂" : "🔁"}
+              </button>
+            </div>
+            <div className="sp-p-seek">
+              <span>{formatTime(curTime)}</span>
               <input
                 type="range"
                 min={0}
                 max={100}
                 step={0.1}
                 value={pct}
+                aria-label="شريط التقدم"
+                style={{ background: `linear-gradient(90deg,var(--cyan) ${pct}%,#ffffff26 ${pct}%)` }}
                 onChange={(e) => {
                   const el = activeEl();
                   if (el && Number.isFinite(el.duration) && el.duration > 0) {
@@ -281,19 +260,24 @@ export default function MusicPlayer() {
                   }
                 }}
               />
-              <span className="mp-time">{formatTime(duration)}</span>
+              <span>{formatTime(duration)}</span>
             </div>
-          )}
+          </div>
 
-          {(isVideo || isIframe) && (
-            <button className="btn g s" onClick={() => setShowVid((v) => !v)} title="إظهار/إخفاء المشغل">
-              {showVid ? "إخفاء" : "عرض"}
-            </button>
-          )}
-
-          {!isIframe && (
-            <div className="mp-vol">
-              <button className="mp-ic" onClick={() => setMuted((v) => !v)} title="كتم الصوت" style={{ width: 28, height: 28 }}>
+          {/* Right Controls */}
+          <div className="sp-p-right">
+            {isVideo && (
+              <button
+                type="button"
+                className="btn g s"
+                onClick={() => setShowVid((v) => !v)}
+                style={{ padding: "4px 8px", fontSize: 11 }}
+              >
+                {showVid ? "صوت" : "فيديو"}
+              </button>
+            )}
+            <div className="sp-vol">
+              <button type="button" className="sp-ico" onClick={() => setMuted((m) => !m)} title="كتم الصوت">
                 {muted || volume === 0 ? "🔇" : volume < 0.5 ? "🔉" : "🔊"}
               </button>
               <input
@@ -302,27 +286,15 @@ export default function MusicPlayer() {
                 max={1}
                 step={0.02}
                 value={muted ? 0 : volume}
+                aria-label="مستوى الصوت"
                 onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setVolume(v);
-                  setMuted(v === 0);
+                  setMuted(false);
+                  setVolume(Number(e.target.value));
                 }}
               />
             </div>
-          )}
-
-          <button
-            className="mp-ic"
-            onClick={() => {
-              if (audioRef.current) audioRef.current.pause();
-              if (videoRef.current) videoRef.current.pause();
-              setQ({ tracks: [], i: -1 });
-              setErr("");
-            }}
-            title="إغلاق المشغل"
-          >
-            ✕
-          </button>
+            <button type="button" className="sp-ico" onClick={closePlayer} title="إغلاق المشغل">✕</button>
+          </div>
         </div>
       )}
     </>
