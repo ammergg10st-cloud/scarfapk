@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useInstall } from "./InstallProvider";
 import NotifBell from "./NotifBell";
 import ScarfIcon from "./ScarfIcon";
@@ -23,6 +23,17 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
   const { triggerInstall, installed } = useInstall();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState(params.get("q") || "");
+  const [liveDiscord, setLiveDiscord] = useState(discord || null);
+
+  useEffect(() => {
+    setLiveDiscord(discord || null);
+  }, [discord?.url, discord?.label]);
+
+  useEffect(() => {
+    const onDiscord = (e) => setLiveDiscord(e.detail || null);
+    window.addEventListener("scarf-discord-updated", onDiscord);
+    return () => window.removeEventListener("scarf-discord-updated", onDiscord);
+  }, []);
 
   const cat = params.get("cat") || "";
   const type = params.get("type") || "";
@@ -62,14 +73,14 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           />
         </form>
         <div className="hact">
-          {discord?.url && (
+          {liveDiscord?.url && (
             <a
-              href={discord.url}
+              href={liveDiscord.url}
               target="_blank"
               rel="noopener noreferrer"
               className="discord-btn"
-              title={discord.label || "ديسكورد التيم"}
-              aria-label={discord.label || "ديسكورد التيم"}
+              title={liveDiscord.label || "ديسكورد التيم"}
+              aria-label={liveDiscord.label || "ديسكورد التيم"}
             >
               <DiscordSvg size={19} />
             </a>
@@ -168,9 +179,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <Link href="/members" className={pathname === "/members" || pathname.startsWith("/u/") ? "on" : ""} onClick={close}>
             👥 الأعضاء والمبدعون
           </Link>
-          {discord?.url && (
-            <a href={discord.url} target="_blank" rel="noopener noreferrer" onClick={close} style={{ color: "#98a4ff" }}>
-              <DiscordSvg size={16} /> <span>{discord.label || "ديسكورد التيم"}</span>
+          {liveDiscord?.url && (
+            <a href={liveDiscord.url} target="_blank" rel="noopener noreferrer" onClick={close} style={{ color: "#98a4ff" }}>
+              <DiscordSvg size={16} /> <span>{liveDiscord.label || "ديسكورد التيم"}</span>
             </a>
           )}
           <Link href="/premium#donate" onClick={close}>

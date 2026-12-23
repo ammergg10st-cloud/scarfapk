@@ -304,11 +304,26 @@ export default function Admin({ me, initialTab = "" }) {
     }
   }
 
-  async function saveDiscordCfg() {
-    const r = await J("/api/settings/discord", "PUT", discordCfg);
+  async function saveDiscordCfg(forceEnable = null) {
+    const nextCfg = forceEnable === null ? { ...discordCfg } : { ...discordCfg, enabled: forceEnable };
+    if (forceEnable === null && !nextCfg.enabled && nextCfg.url.trim()) {
+      nextCfg.enabled = true;
+    }
+    const r = await J("/api/settings/discord", "PUT", nextCfg);
     if (r.error) return say(r.error, true);
     setDiscordCfg(r);
-    say("✅ تم حفظ إعدادات أيقونة ديسكورد التيم! حدّث الصفحة لتراها فورًا.");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("scarf-discord-updated", {
+          detail: r.enabled && r.url ? { url: r.url, label: r.label || "ديسكورد التيم" } : null,
+        })
+      );
+    }
+    say(
+      r.enabled && r.url
+        ? "✅ تم تفعيل وإظهار أيقونة ديسكورد التيم فورًا فوق وفي القائمة!"
+        : "تم حفظ الإعدادات (الأيقونة مخفية الآن)."
+    );
     load();
   }
 
@@ -755,13 +770,18 @@ export default function Admin({ me, initialTab = "" }) {
       {/* DISCORD TEAM ICON TAB */}
       {tab === "discord" && isSuper && (
         <div className="box">
-          <h3>💬 أيقونة ديسكورد التيم والتحكم في الظهور</h3>
-          <p className="hint" style={{ margin: "0 0 10px" }}>
+          <div className="row" style={{ justifyContent: "space-between", marginTop: 0 }}>
+            <h3 style={{ margin: 0 }}>💬 أيقونة ديسكورد التيم والتحكم في الظهور</h3>
+            <span className={"tag" + (discordCfg.enabled && discordCfg.url ? " ok" : " bad")}>
+              {discordCfg.enabled && discordCfg.url ? "🟢 ظاهرة الآن" : "🔴 مخفية الآن"}
+            </span>
+          </div>
+          <p className="hint" style={{ margin: "6px 0 10px" }}>
             تظهر الأيقونة في الشريط العلوي والقائمة الجانبية <b>فقط للأعضاء اللي تحددهم</b>، ومحدش غيرهم يقدر يشوف الرابط نهائيًا.
           </p>
           <label className="row" style={{ cursor: "pointer", margin: "8px 0" }}>
             <input type="checkbox" checked={!!discordCfg.enabled} onChange={(e) => setDiscordCfg({ ...discordCfg, enabled: e.target.checked })} />
-            <b>تفعيل أيقونة ديسكورد التيم</b>
+            <b>تفعيل وإظهار أيقونة ديسكورد التيم</b>
           </label>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
             <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -771,7 +791,7 @@ export default function Admin({ me, initialTab = "" }) {
                 style={{ textAlign: "left" }}
                 placeholder="https://discord.com/channels/... أو https://discord.gg/..."
                 value={discordCfg.url}
-                onChange={(e) => setDiscordCfg({ ...discordCfg, url: e.target.value })}
+                onChange={(e) => setDiscordCfg({ ...discordCfg, url: e.target.value, enabled: e.target.value.trim() ? true : discordCfg.enabled })}
               />
             </label>
             <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -839,7 +859,15 @@ export default function Admin({ me, initialTab = "" }) {
           )}
 
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn c" onClick={saveDiscordCfg}>💾 حفظ إعدادات الديسكورد</button>
+            <button className="btn c" onClick={() => saveDiscordCfg(null)}>💾 حفظ وإظهار الأيقونة الآن</button>
+            {discordCfg.enabled && (
+              <button className="btn g" onClick={() => saveDiscordCfg(false)}>🙈 إخفاء الأيقونة</button>
+            )}
+            {discordCfg.url && (
+              <a href={discordCfg.url} target="_blank" rel="noopener noreferrer" className="btn g s">
+                🔗 تجربة الرابط
+              </a>
+            )}
           </div>
         </div>
       )}

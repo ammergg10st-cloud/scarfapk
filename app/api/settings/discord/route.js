@@ -1,5 +1,5 @@
 import { getUser, isAdmin, needAdmin, guard } from "@/lib/auth";
-import { canSeeDiscord } from "@/lib/discord.mjs";
+import { canSeeDiscord, normalizeDiscordUrl } from "@/lib/discord.mjs";
 import { getDiscordConfig, saveDiscordConfig } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 
@@ -18,7 +18,23 @@ export const GET = guard(async () => {
 export const PUT = guard(async (req) => {
   const me = await needAdmin();
   const b = await req.json();
-  const saved = await saveDiscordConfig(b);
+  const rawUrl = String(b.url || "").trim();
+  const cleanUrl = normalizeDiscordUrl(rawUrl);
+
+  if (b.enabled && !cleanUrl) {
+    return Response.json(
+      { error: "ضع رابط ديسكورد صحيح (مثل https://discord.gg/... أو https://discord.com/channels/...)" },
+      { status: 400 }
+    );
+  }
+  if (rawUrl && !cleanUrl) {
+    return Response.json(
+      { error: "رابط الديسكورد غير صالح — تأكد إنه يبدأ بـ https://discord.gg/ أو https://discord.com/" },
+      { status: 400 }
+    );
+  }
+
+  const saved = await saveDiscordConfig({ ...b, url: cleanUrl });
   await logActivity({
     user: me,
     action: "update",
