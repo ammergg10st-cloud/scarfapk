@@ -136,6 +136,7 @@ model Track {
   title     String
   artist    String   @default("")
   url       String
+  cover     String   @default("")
   hidden    Boolean  @default(false)
   createdAt DateTime @default(now())
 }

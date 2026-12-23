@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import EpisodeManager from "./EpisodeManager";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
+import { compressImage } from "@/lib/image";
 
 const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
 const J = (u, m = "GET", b) =>
@@ -118,8 +119,9 @@ export default function Admin({ me, initialTab = "" }) {
   const [editManga, setEditManga] = useState(null);
   const [ch, setCh] = useState({ mangaId: "", num: "", title: "", pages: "" });
 
-  const [tr, setTr] = useState({ title: "", artist: "", url: "", file: null });
+  const [tr, setTr] = useState({ title: "", artist: "", url: "", cover: "", file: null, coverFile: null });
   const [editTrack, setEditTrack] = useState(null);
+  const [editTrackCoverFile, setEditTrackCoverFile] = useState(null);
 
   const [nwText, setNwText] = useState("");
   const [editNews, setEditNews] = useState(null);
@@ -228,31 +230,62 @@ export default function Admin({ me, initialTab = "" }) {
 
   async function addTrack() {
     if (!tr.title.trim()) return say("اكتب عنوان المقطع", true);
-    if (!tr.file && !tr.url.trim()) return say("اختر ملف MP3 / فيديو بصوت أو ضع رابطًا مباشرًا", true);
+    if (!tr.file && !tr.url.trim()) return say("اختر ملف MP3 / فيديو بصوت أو ضع رابطًا مباشرًا (YouTube / SoundCloud / Drive / MP3)", true);
     try {
       let url = tr.url.trim();
       if (tr.file) {
         try {
           url = await uploadMedia(tr.file, setProg, false, "music");
         } catch (upErr) {
-          if (tr.file.size <= 2_800_000) {
+          if (tr.file.size <= 3_150_000) {
             url = await fileToDataUrl(tr.file);
           } else {
             throw new Error(
-              "حجم الملف أكبر من 2.8MB ويحتاج تفعيل Cloudflare R2 على Vercel، أو اختر ملفًا أصغر / ضع رابطًا مباشرًا."
+              "حجم الملف أكبر من 3.1MB (الحد المباشر لـ Vercel). للملفات الأكبر (10MB–200MB+) فعّل Cloudflare R2 المجاني (10GB) أو ضع رابط YouTube / SoundCloud / Drive / MP3."
             );
           }
         }
       }
-      const r = await J("/api/music", "POST", { title: tr.title, artist: tr.artist, url });
+      let coverUrl = tr.cover.trim();
+      if (tr.coverFile) {
+        try {
+          coverUrl = await uploadMedia(tr.coverFile, setProg, true);
+        } catch {
+          coverUrl = await compressImage(tr.coverFile, { maxW: 600, maxH: 600, maxBytes: 360000, crop: true });
+        }
+      }
+      const r = await J("/api/music", "POST", { title: tr.title, artist: tr.artist, url, cover: coverUrl });
       if (r.error) return say(r.error, true);
-      setTr({ title: "", artist: "", url: "", file: null });
+      setTr({ title: "", artist: "", url: "", cover: "", file: null, coverFile: null });
       setProg(0);
-      say("✅ تمت إضافة المقطع بنجاح!");
+      say("✅ تمت إضافة الأغنية/الألبوم بنجاح!");
       load();
     } catch (e) {
       setProg(0);
       say(e.message || "فشل الرفع", true);
+    }
+  }
+
+  async function saveEditTrack() {
+    try {
+      const payload = { ...editTrack };
+      if (editTrackCoverFile) {
+        try {
+          payload.cover = await uploadMedia(editTrackCoverFile, setProg, true);
+        } catch {
+          payload.cover = await compressImage(editTrackCoverFile, { maxW: 600, maxH: 600, maxBytes: 360000, crop: true });
+        }
+      }
+      const r = await J("/api/music", "PATCH", payload);
+      if (r.error) return say(r.error, true);
+      setEditTrack(null);
+      setEditTrackCoverFile(null);
+      setProg(0);
+      say("✅ تم تعديل المقطع وصورته بنجاح!");
+      load();
+    } catch (e) {
+      setProg(0);
+      say(e.message || "تعذر الحفظ", true);
     }
   }
 
@@ -548,18 +581,25 @@ export default function Admin({ me, initialTab = "" }) {
       {/* MUSIC TAB */}
       {tab === "music" && has("music:manage") && (
         <div className="box">
-          <h3>🎵 إدارة الموسيقى والصوتيات (MP3 أو فيديو بصوت)</h3>
+          <h3>🎵 إدارة الموسيقى والألبومات (MP3 / فيديو بصوت / YouTube / SoundCloud)</h3>
           <p className="hint" style={{ margin: "0 0 8px" }}>
-            يمكنك رفع ملف <b>MP3 / WAV / OGG / M4A</b> أو <b>فيديو بصوت (MP4 / WebM / MOV)</b> — الملفات الصغيرة (حتى 2.8MB) تترفع فورًا بدون R2، والأكبر تحتاج Cloudflare R2 أو رابط مباشر.
+            ارفع ملف <b>MP3 / WAV / OGG / M4A</b> أو <b>فيديو بصوت (MP4 / WebM / MOV)</b> — الحد المباشر على Vercel حتى <b>3.1MB</b>، وللملفات الأكبر (10MB–200MB+) فعّل <b>Cloudflare R2</b> المجاني (10GB) أو ضع رابط <b>YouTube / SoundCloud / Google Drive / Dropbox / MP3</b>.
           </p>
           <div className="row">
-            <input placeholder="العنوان" value={tr.title} onChange={(x) => setTr({ ...tr, title: x.target.value })} />
-            <input placeholder="الفنان / الأنمي" value={tr.artist} onChange={(x) => setTr({ ...tr, artist: x.target.value })} />
-            <input dir="ltr" style={{ flex: 1, textAlign: "left" }} placeholder="رابط صوت/فيديو https://... (اختياري بدل الملف)" value={tr.url} onChange={(x) => setTr({ ...tr, url: x.target.value })} />
+            <input placeholder="عنوان الأغنية / المقطع" value={tr.title} onChange={(x) => setTr({ ...tr, title: x.target.value })} />
+            <input placeholder="الفنان / الألبوم / الأنمي" value={tr.artist} onChange={(x) => setTr({ ...tr, artist: x.target.value })} />
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط MP3 / YouTube / SoundCloud / Drive (اختياري)" value={tr.url} onChange={(x) => setTr({ ...tr, url: x.target.value })} />
+          </div>
+          <div className="row">
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط صورة الألبوم / الغلاف https://... (اختياري)" value={tr.cover} onChange={(x) => setTr({ ...tr, cover: x.target.value })} />
+            <label className="btn g s file-btn">
+              {tr.coverFile ? `🖼 ${tr.coverFile.name}` : "🖼 رفع صورة غلاف الألبوم"}
+              <input type="file" accept="image/*" onChange={(x) => setTr({ ...tr, coverFile: x.target.files?.[0] || null })} />
+            </label>
           </div>
           <div className="row">
             <label className="btn g s file-btn">
-              {tr.file ? `📎 ${tr.file.name}` : "📂 اختر MP3 أو فيديو بصوت"}
+              {tr.file ? `📎 ${tr.file.name} (${(tr.file.size / 1024 / 1024).toFixed(2)} MB)` : "📂 اختر MP3 أو فيديو بصوت"}
               <input
                 type="file"
                 accept="audio/*,video/mp4,video/webm,video/quicktime,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov"
@@ -567,13 +607,21 @@ export default function Admin({ me, initialTab = "" }) {
               />
             </label>
             {tr.file && <button className="btn g s" onClick={() => setTr({ ...tr, file: null })}>إزالة الملف</button>}
-            <button className="btn c" onClick={addTrack}>➕ إضافة مقطع</button>
+            {tr.coverFile && <button className="btn g s" onClick={() => setTr({ ...tr, coverFile: null })}>إزالة الصورة</button>}
+            <button className="btn c" onClick={addTrack}>➕ إضافة للألبوم / المكتبة</button>
           </div>
+          <hr style={{ borderColor: "var(--line)", margin: "14px 0" }} />
           {tracks.map((t) => (
-            <div className="row" key={t.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <span>{isVidTrack(t.url) ? "🎬" : "♪"}</span>
-              <b>{t.title}</b> <span className="hint">{t.artist}{isVidTrack(t.url) ? " • فيديو بصوت" : ""}</span> {t.hidden && <span className="tag bad">مخفي</span>}
-              <button className="btn s g" onClick={() => setEditTrack({ id: t.id, title: t.title, artist: t.artist, url: t.url })}>✏ تعديل</button>
+            <div className="row" key={t.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
+              <div style={{ width: 42, height: 42, borderRadius: 8, overflow: "hidden", background: "linear-gradient(135deg,var(--accent2),var(--pink))", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                {t.cover ? <img src={t.cover} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : isVidTrack(t.url) ? "🎬" : "♪"}
+              </div>
+              <div style={{ flex: 1, minWidth: 160 }}>
+                <b>{t.title}</b> {t.hidden && <span className="tag bad">مخفي</span>}
+                <br />
+                <span className="hint">{t.artist}{isVidTrack(t.url) ? " • فيديو بصوت" : ""}</span>
+              </div>
+              <button className="btn s g" onClick={() => { setEditTrackCoverFile(null); setEditTrack({ id: t.id, title: t.title, artist: t.artist, url: t.url, cover: t.cover || "" }); }}>✏ تعديل</button>
               <button className="btn s g" onClick={async () => { await J("/api/music", "PATCH", { id: t.id, hidden: !t.hidden }); load(); }}>
                 {t.hidden ? "👁 إظهار" : "🙈 إخفاء"}
               </button>
@@ -582,13 +630,23 @@ export default function Admin({ me, initialTab = "" }) {
           ))}
           {editTrack && (
             <div className="box" style={{ borderColor: "var(--cyan)" }}>
-              <h4>✏ تعديل المقطع</h4>
+              <h4>✏ تعديل المقطع وصورة الألبوم</h4>
               <div className="row">
                 <input value={editTrack.title} onChange={(x) => setEditTrack({ ...editTrack, title: x.target.value })} />
                 <input value={editTrack.artist} onChange={(x) => setEditTrack({ ...editTrack, artist: x.target.value })} />
                 <input dir="ltr" style={{ flex: 1, textAlign: "left" }} value={editTrack.url.startsWith("data:") ? "" : editTrack.url} placeholder={editTrack.url.startsWith("data:") ? "(ملف مرفوع مباشرة — اتركه فارغًا للإبقاء عليه)" : "https://..."} onChange={(x) => setEditTrack({ ...editTrack, url: x.target.value })} />
-                <button className="btn c s" onClick={async () => { const r = await J("/api/music", "PATCH", editTrack); if (r.error) return say(r.error, true); setEditTrack(null); say("✅ تم التعديل"); load(); }}>حفظ</button>
-                <button className="btn g s" onClick={() => setEditTrack(null)}>إلغاء</button>
+              </div>
+              <div className="row">
+                <input dir="ltr" style={{ flex: 1, textAlign: "left" }} placeholder="رابط صورة الألبوم https://..." value={(editTrack.cover || "").startsWith("data:") ? "" : editTrack.cover || ""} onChange={(x) => setEditTrack({ ...editTrack, cover: x.target.value })} />
+                <label className="btn g s file-btn">
+                  {editTrackCoverFile ? `🖼 ${editTrackCoverFile.name}` : "🖼 رفع صورة غلاف جديدة"}
+                  <input type="file" accept="image/*" onChange={(x) => setEditTrackCoverFile(x.target.files?.[0] || null)} />
+                </label>
+                {editTrack.cover && <button type="button" className="btn g s" onClick={() => { setEditTrackCoverFile(null); setEditTrack({ ...editTrack, cover: "" }); }}>حذف الصورة</button>}
+              </div>
+              <div className="row">
+                <button className="btn c s" onClick={saveEditTrack}>💾 حفظ التعديلات</button>
+                <button className="btn g s" onClick={() => { setEditTrack(null); setEditTrackCoverFile(null); }}>إلغاء</button>
               </div>
             </div>
           )}

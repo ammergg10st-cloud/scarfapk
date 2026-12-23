@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { canSeeDiscord, isVideoMediaUrl, normalizeDiscordUrl, sanitizeDiscordConfig } from "../lib/discord.mjs";
+import { formatTime, parseAudioSource } from "../lib/media.mjs";
 
 let n = 0;
 const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
@@ -50,6 +51,19 @@ await t("isVideoMediaUrl distinguishes audio and video files", () => {
   assert.equal(isVideoMediaUrl("https://cdn.example.com/clip.mp4"), true);
   assert.equal(isVideoMediaUrl("https://cdn.example.com/clip.webm?v=1"), true);
   assert.equal(isVideoMediaUrl("data:video/mp4;base64,AAA"), true);
+});
+
+await t("parseAudioSource handles MP3, video, YouTube, SoundCloud, Drive, and Dropbox", () => {
+  assert.equal(parseAudioSource("https://cdn.example.com/a.mp3").kind, "audio");
+  assert.equal(parseAudioSource("data:audio/mpeg;base64,AAA").kind, "audio");
+  assert.equal(parseAudioSource("data:video/mp4;base64,AAA").kind, "video");
+  assert.equal(parseAudioSource("https://youtu.be/dQw4w9WgXcQ").label, "YouTube");
+  assert.equal(parseAudioSource("https://youtube.com/watch?v=dQw4w9WgXcQ").kind, "iframe");
+  assert.equal(parseAudioSource("https://soundcloud.com/artist/track").label, "SoundCloud");
+  assert.equal(parseAudioSource("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view").src, "https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOp");
+  assert.equal(parseAudioSource("https://www.dropbox.com/s/xyz/song.mp3?dl=0").src, "https://www.dropbox.com/s/xyz/song.mp3?raw=1");
+  assert.equal(formatTime(0), "0:00");
+  assert.equal(formatTime(125), "2:05");
 });
 
 console.log(`\nكل اختبارات الديسكورد نجحت (${n})`);
