@@ -82,7 +82,7 @@ t("USER has no staff permissions", () => {
   assert.equal(can(user, "episodes:upload", ENV), false);
 });
 
-t("Graduated profile perks strictly decrease from ADMIN -> MINI_ADMIN -> UPLOADERS -> USER", () => {
+t("All roles can customize core profile fields while higher ranks keep custom titles and higher limits", () => {
   const pAdmin = profilePerks(superAdmin, 0, ENV);
   const pMini = profilePerks(miniAdmin, 0, ENV);
   const pVid = profilePerks(videoUp, 0, ENV);
@@ -91,29 +91,20 @@ t("Graduated profile perks strictly decrease from ADMIN -> MINI_ADMIN -> UPLOADE
   const pPlus = profilePerks(user, 2, ENV);
   const pUser = profilePerks(user, 0, ENV);
 
-  assert.equal(pAdmin.canBanner, true);
-  assert.equal(pAdmin.frames.length, 5);
-  assert.equal(pAdmin.themes.length, 6);
-  assert.equal(pAdmin.socialKeys.length, 4);
-
-  assert.equal(pMini.canBanner, true);
-  assert.equal(pMini.frames.length, 4);
-  assert.equal(pMini.themes.length, 4);
-  assert.equal(pMini.socialKeys.length, 2);
-
-  assert.equal(pVid.canBanner, false);
-  assert.equal(pVid.frames.length, 3);
-  assert.equal(pVid.themes.length, 3);
-  assert.equal(pVid.socialKeys.length, 1);
-
-  assert.equal(pManga.canBanner, false);
-  assert.equal(pManga.frames.length, 3);
-  assert.equal(pManga.themes.length, 3);
-  assert.equal(pManga.socialKeys.length, 1);
-
-  assert.ok(pMax.frames.length > pPlus.frames.length);
-  assert.ok(pPlus.frames.length > pUser.frames.length);
-  assert.equal(pUser.themes.length, 1);
+  for (const p of [pAdmin, pMini, pVid, pManga, pMax, pPlus, pUser]) {
+    assert.equal(p.canBanner, true);
+    assert.equal(p.frames.length, 5);
+    assert.equal(p.themes.length, 6);
+    assert.equal(p.socialKeys.length, 4);
+  }
+  assert.equal(pAdmin.canCustomTitle, true);
+  assert.equal(pMini.canCustomTitle, true);
+  assert.equal(pUser.canCustomTitle, false);
+  assert.ok(pAdmin.bioMax > pMini.bioMax);
+  assert.ok(pMini.bioMax > pUser.bioMax);
+  assert.ok(pAdmin.statusMax > pMini.statusMax);
+  assert.ok(pMax.bioMax > pPlus.bioMax);
+  assert.ok(pPlus.bioMax > pUser.bioMax);
 });
 
 console.log(`\nكل اختبارات الصلاحيات نجحت (${n})`);

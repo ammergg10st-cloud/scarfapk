@@ -101,7 +101,7 @@ export default function WorksManager({ userId, initialWorks = [] }) {
         <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
           {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
-        <input placeholder="رابط خارجي (اختياري https://...)" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
+        <input dir="ltr" style={{ textAlign: "left" }} placeholder="رابط خارجي (https://...)" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
       </div>
 
       <textarea
@@ -127,8 +127,9 @@ export default function WorksManager({ userId, initialWorks = [] }) {
           />
         </label>
         <input
-          style={{ flex: 1, minWidth: 160 }}
-          placeholder="أو رابط صورة https://... (اختياري)"
+          dir="ltr"
+          style={{ flex: 1, minWidth: 160, textAlign: "left" }}
+          placeholder="أو رابط صورة (https://...)"
           value={f.image.startsWith("data:") ? "" : f.image}
           onChange={(e) => setF({ ...f, image: e.target.value })}
         />
@@ -159,18 +160,25 @@ export default function WorksManager({ userId, initialWorks = [] }) {
           {works.map((w) => (
             <div key={w.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
               {w.image && (
-                <img src={w.image} alt={w.title} style={{ width: "100%", height: 150, objectFit: "cover", display: "block" }} />
+                <Link href={`/work/${w.id}`} style={{ display: "block" }}>
+                  <img src={w.image} alt={w.title} style={{ width: "100%", height: 150, objectFit: "cover", display: "block" }} />
+                </Link>
               )}
               <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
                 <div className="row" style={{ margin: 0, justifyContent: "space-between" }}>
                   <span className="tag ok">{w.kind}</span>
                   {w.hidden && <span className="tag bad">مخفي</span>}
                 </div>
-                <b style={{ fontSize: 15 }}>{w.title}</b>
+                <Link href={`/work/${w.id}`}><b style={{ fontSize: 15 }}>{w.title}</b></Link>
                 {w.description && <p className="hint" style={{ margin: 0, fontSize: 12 }}>{w.description}</p>}
+                <div className="row" style={{ margin: "2px 0", gap: 6 }}>
+                  <span className="chip" style={{ fontSize: 11 }}>❤️ {w.likeCount ?? w._count?.likes ?? 0}</span>
+                  <span className="chip" style={{ fontSize: 11 }}>💬 {w.commentCount ?? w._count?.comments ?? 0}</span>
+                  <Link href={`/work/${w.id}`} className="btn c s" style={{ fontSize: 11, padding: "2px 10px", marginInlineStart: "auto" }}>👁 فتح</Link>
+                </div>
                 {w.link && (
                   <a href={w.link} target="_blank" rel="noopener noreferrer" className="hint" style={{ color: "var(--cyan)", fontSize: 12 }}>
-                    🔗 فتح الرابط
+                    🔗 فتح الرابط الخارجي
                   </a>
                 )}
                 <div className="row" style={{ marginTop: "auto", gap: 6 }}>

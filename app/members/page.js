@@ -4,6 +4,7 @@ import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks } from "@/lib/perks.mjs";
 import { FRAMES } from "@/lib/themes";
+import WorkActions from "@/components/WorkActions";
 
 export const dynamic = "force-dynamic";
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
@@ -52,6 +53,8 @@ export default async function MembersPage({ searchParams }) {
               premiumUntil: true,
             },
           },
+          _count: { select: { likes: true, comments: true } },
+          ...(me ? { likes: { where: { userId: me.id }, select: { userId: true } } } : {}),
         },
       })
       .catch(() => []),
@@ -80,7 +83,7 @@ export default async function MembersPage({ searchParams }) {
       <div className="sec-h" style={{ marginTop: 6 }}>
         <div>
           <h2 style={{ margin: 0 }}>👥 الأعضاء والمبدعون</h2>
-          <span className="hint">تصفح بروفايلات جميع أعضاء Scarf وشاهد أعمالهم وإبداعاتهم.</span>
+          <span className="hint">تصفح بروفايلات جميع أعضاء Scarf وشاهد أعمالهم وتفاعل بالإعجاب والتعليقات.</span>
         </div>
         {me ? (
           <Link href="/profile" className="btn c s">+ أضف عملك في بروفايلك</Link>
@@ -110,14 +113,13 @@ export default async function MembersPage({ searchParams }) {
             const info = permissionsFor(u);
             const tier = tierOf(u);
             const perks = profilePerks(u, tier);
-            const fk = perks.frames.includes(u.frameStyle) ? u.frameStyle : "default";
-            const frame = FRAMES[fk] || FRAMES.default;
+            const frame = FRAMES[u.frameStyle] || FRAMES.default;
             return (
               <Link key={u.id} href={`/u/${u.id}`} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
                 <div
                   style={{
-                    height: 76,
-                    background: perks.canBanner && u.banner
+                    height: 82,
+                    background: u.banner
                       ? `url(${u.banner}) center/cover no-repeat`
                       : info.isAdmin
                       ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))"
@@ -162,15 +164,23 @@ export default async function MembersPage({ searchParams }) {
           <div className="dl-grid">
             {works.map((w) => (
               <div key={w.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
-                {w.image && (
-                  <img src={w.image} alt={w.title} style={{ width: "100%", height: 175, objectFit: "cover", display: "block" }} />
-                )}
+                <Link href={`/work/${w.id}`} style={{ display: "block" }}>
+                  {w.image ? (
+                    <img src={w.image} alt={w.title} style={{ width: "100%", height: 185, objectFit: "cover", display: "block" }} />
+                  ) : (
+                    <div style={{ height: 130, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40, background: "linear-gradient(135deg,color-mix(in srgb,var(--accent2) 30%,var(--card)),var(--bg))" }}>
+                      🎨
+                    </div>
+                  )}
+                </Link>
                 <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
                   <div className="row" style={{ margin: 0, justifyContent: "space-between" }}>
                     <span className="tag ok">{w.kind}</span>
                     <span className="hint" style={{ fontSize: 11 }}>{new Date(w.createdAt).toLocaleDateString("ar-EG")}</span>
                   </div>
-                  <b style={{ fontSize: 16 }}>{w.title}</b>
+                  <Link href={`/work/${w.id}`}>
+                    <b style={{ fontSize: 16 }}>{w.title}</b>
+                  </Link>
                   {w.description && <p className="hint" style={{ margin: 0, fontSize: 12 }}>{w.description}</p>}
                   <Link href={`/u/${w.user.id}`} className="row" style={{ margin: "auto 0 0", paddingTop: 8, borderTop: "1px solid var(--line)" }}>
                     <span className="av" style={{ width: 28, height: 28, fontSize: 12, marginInlineStart: 0 }}>
@@ -178,11 +188,12 @@ export default async function MembersPage({ searchParams }) {
                     </span>
                     <span style={{ fontSize: 13, fontWeight: 700 }}>{w.user.name}</span>
                   </Link>
-                  {w.link && (
-                    <a href={w.link} target="_blank" rel="noopener noreferrer" className="btn g s" style={{ alignSelf: "flex-start" }}>
-                      🔗 فتح العمل
-                    </a>
-                  )}
+                  <WorkActions
+                    workId={w.id}
+                    initialLikes={w._count?.likes || 0}
+                    initialLiked={Array.isArray(w.likes) && w.likes.length > 0}
+                    initialComments={w._count?.comments || 0}
+                  />
                 </div>
               </div>
             ))}

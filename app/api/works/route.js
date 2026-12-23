@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getUser, needUser, can, isAdmin, guard } from "@/lib/auth";
-import { notifyNewContent } from "@/lib/notify";
+import { notifyNewContent, markNotificationsRemoved } from "@/lib/notify";
 
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
 
@@ -48,14 +48,20 @@ export const GET = guard(async (req) => {
           tier: true,
           premiumUntil: true,
           frameStyle: true,
-          email: true,
         },
       },
+      _count: {
+        select: { likes: true, comments: true },
+      },
+      ...(me ? { likes: { where: { userId: me.id }, select: { userId: true } } } : {}),
     },
   });
   return Response.json(
-    rows.map(({ user, ...w }) => ({
+    rows.map(({ user, _count, likes, ...w }) => ({
       ...w,
+      likeCount: _count?.likes || 0,
+      commentCount: _count?.comments || 0,
+      liked: Array.isArray(likes) ? likes.length > 0 : false,
       user: {
         id: user.id,
         name: user.name,
@@ -98,11 +104,11 @@ export const POST = guard(async (req) => {
   await notifyNewContent({
     title: `${me.name} نشر عملًا جديدًا: ${title}`,
     body: `${kind}${description ? " • " + description.slice(0, 100) : ""}`,
-    link: `/u/${me.id}`,
+    link: `/work/${work.id}`,
     kind: "work",
   });
 
-  return Response.json(work);
+  return Response.json({ ...work, likeCount: 0, commentCount: 0, liked: false });
 });
 
 export const PATCH = guard(async (req) => {
@@ -146,5 +152,6 @@ export const DELETE = guard(async (req) => {
     return Response.json({ error: "غير مسموح" }, { status: 403 });
   }
   await db.work.delete({ where: { id } });
+  await markNotificationsRemoved([`/work/${id}`]);
   return Response.json({ ok: true });
 });

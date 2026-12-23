@@ -271,10 +271,11 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
 
         {p.canBanner && (
           <div style={{ marginTop: 10 }}>
-            <label className="hint">أو ضع رابط صورة للغلاف (https://...)</label>
+            <label className="hint">أو ضع رابط صورة للغلاف (<span dir="ltr">https://...</span>)</label>
             <input
-              style={{ width: "100%", marginTop: 4 }}
-              placeholder="https://..."
+              dir="ltr"
+              style={{ width: "100%", marginTop: 4, textAlign: "left" }}
+              placeholder="https://example.com/banner.jpg"
               value={f.banner.startsWith("data:") ? "" : f.banner}
               onChange={(e) => setF({ ...f, banner: e.target.value })}
             />
@@ -289,10 +290,17 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
 
         {p.socialKeys.length > 0 && (
           <>
-            <h4 style={{ margin: "10px 0 6px" }}>🔗 روابط التواصل المتاحة لرتبتك ({p.socialKeys.length})</h4>
+            <h4 style={{ margin: "10px 0 6px" }}>🔗 روابط التواصل ({p.socialKeys.length})</h4>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8, marginBottom: 10 }}>
               {p.socialKeys.map((k) => (
-                <input key={k} placeholder={SOCIAL_META[k]} value={soc[k]} onChange={(e) => setSoc({ ...soc, [k]: e.target.value })} />
+                <input
+                  key={k}
+                  dir="ltr"
+                  style={{ textAlign: "left" }}
+                  placeholder={SOCIAL_META[k]}
+                  value={soc[k]}
+                  onChange={(e) => setSoc({ ...soc, [k]: e.target.value })}
+                />
               ))}
             </div>
           </>
@@ -305,7 +313,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
 
         {p.themes.length > 1 ? (
           <label className="hint" style={{ display: "block", marginBottom: 12 }}>
-            🎨 ثيم الموقع ({p.themes.length} متاحة لرتبتك){" "}
+            🎨 ثيم الموقع ({p.themes.length} متاحة){" "}
             <select
               value={f.theme}
               onChange={(e) => {

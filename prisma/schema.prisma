@@ -36,6 +36,8 @@ model User {
   progress     Progress[]
   payments     Payment[]
   works        Work[]
+  workLikes    WorkLike[]
+  workComments WorkComment[]
 }
 model Anime {
   id          String     @id @default(cuid())
@@ -207,14 +209,33 @@ model PushSubscription {
   createdAt DateTime @default(now())
 }
 model Work {
-  id          String   @id @default(cuid())
+  id          String        @id @default(cuid())
   userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
-  description String   @default("")
-  kind        String   @default("تصميم")
-  image       String   @default("")
-  link        String   @default("")
-  hidden      Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  description String        @default("")
+  kind        String        @default("تصميم")
+  image       String        @default("")
+  link        String        @default("")
+  hidden      Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  likes       WorkLike[]
+  comments    WorkComment[]
+}
+model WorkLike {
+  userId    String
+  workId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, workId])
+}
+model WorkComment {
+  id        String   @id @default(cuid())
+  workId    String
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

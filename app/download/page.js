@@ -1,7 +1,7 @@
 import DownloadClient from "@/components/DownloadClient";
 
-const DEFAULT_APK = "https://github.com/ammergg10st-cloud/scarfapk/releases/download/v2-android/Scarf.apk";
-const DEFAULT_EXE = "https://github.com/ammergg10st-cloud/scarfapk/releases/download/v2/Scarf.Setup.1.0.0.exe";
+const DEFAULT_APK = "https://github.com/ammergg10st-cloud/scarfapk/releases/download/v3-android/Scarf.apk";
+const DEFAULT_EXE = "https://github.com/ammergg10st-cloud/scarfapk/releases/download/v3/Scarf.Setup.1.0.1.exe";
 
 export default function Download() {
   return (

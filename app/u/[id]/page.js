@@ -4,20 +4,20 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks } from "@/lib/perks.mjs";
-import { FRAMES } from "@/lib/themes";
+import { FRAMES, THEMES } from "@/lib/themes";
+import WorkActions from "@/components/WorkActions";
 
 export const dynamic = "force-dynamic";
 
 function parseSocial(raw) {
   try {
     const j = JSON.parse(raw || "{}");
-    const items = [
+    return [
       ["YouTube", "▶", j.youtube],
       ["Discord", "💬", j.discord],
       ["Instagram", "📷", j.instagram],
       ["Telegram", "✈", j.telegram],
     ].filter(([, , url]) => typeof url === "string" && /^https?:\/\//i.test(url.trim()));
-    return items;
   } catch {
     return [];
   }
@@ -38,6 +38,7 @@ export default async function PublicProfilePage({ params }) {
       statusText: true,
       social: true,
       frameStyle: true,
+      theme: true,
       role: true,
       banned: true,
       tier: true,
@@ -56,14 +57,18 @@ export default async function PublicProfilePage({ params }) {
   const info = permissionsFor(user);
   const tier = tierOf(user);
   const perks = profilePerks(user, tier);
-  const frameKey = perks.frames.includes(user.frameStyle) ? user.frameStyle : "default";
-  const frameObj = FRAMES[frameKey] || FRAMES.default;
-  const socials = parseSocial(user.social).filter(([label]) => perks.socialKeys.includes(label.toLowerCase()));
+  const frameObj = FRAMES[user.frameStyle] || FRAMES.default;
+  const themeObj = THEMES[user.theme] || THEMES.default;
+  const socials = parseSocial(user.social);
 
   const works = await db.work
     .findMany({
       where: { userId: user.id, ...(isMe || canMod ? {} : { hidden: false }) },
       orderBy: { createdAt: "desc" },
+      include: {
+        _count: { select: { likes: true, comments: true } },
+        ...(me ? { likes: { where: { userId: me.id }, select: { userId: true } } } : {}),
+      },
     })
     .catch(() => []);
 
@@ -76,15 +81,13 @@ export default async function PublicProfilePage({ params }) {
       </div>
 
       {/* Hero Profile Banner */}
-      <div className="box" style={{ padding: 0, overflow: "hidden" }}>
+      <div className="box" style={{ padding: 0, overflow: "hidden", ...(themeObj?.vars || {}) }}>
         <div
           style={{
-            height: perks.canBanner && user.banner ? 200 : 130,
-            background: perks.canBanner && user.banner
+            height: 200,
+            background: user.banner
               ? `url(${user.banner}) center/cover no-repeat`
-              : info.isAdmin
-              ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--accent2) 45%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))"
-              : "linear-gradient(125deg,color-mix(in srgb,var(--card) 90%,var(--accent2)),var(--bg))",
+              : "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--accent2) 45%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))",
             borderBottom: "1px solid var(--line)",
           }}
         />
@@ -105,12 +108,16 @@ export default async function PublicProfilePage({ params }) {
                 <p className="hint" style={{ margin: "4px 0 0", color: "var(--cyan)" }}>● {user.statusText}</p>
               )}
               <p className="hint" style={{ margin: "2px 0 0", fontSize: 12 }}>
-                عضو منذ {new Date(user.createdAt).toLocaleDateString("ar-EG")}
+                عضو منذ {new Date(user.createdAt).toLocaleDateString("ar-EG")} • الثيم: {themeObj.n} • الإطار: {frameObj.n}
               </p>
             </div>
           </div>
 
-          {user.bio && <p style={{ margin: "14px 0 0", lineHeight: 1.7 }}>{user.bio}</p>}
+          {user.bio ? (
+            <p style={{ margin: "14px 0 0", lineHeight: 1.7 }}>{user.bio}</p>
+          ) : (
+            <p className="hint" style={{ margin: "12px 0 0" }}>لم يكتب هذا العضو نبذة بعد.</p>
+          )}
 
           {socials.length > 0 && (
             <div className="row" style={{ marginTop: 12 }}>
@@ -130,7 +137,9 @@ export default async function PublicProfilePage({ params }) {
 
           {(isMe || isAdmin(me)) && (
             <div className="box" style={{ marginTop: 14, marginBottom: 0, borderColor: "var(--line)" }}>
-              <b style={{ fontSize: 13, display: "block", marginBottom: 6 }}>📋 بيانات الحساب {isAdmin(me) && !isMe ? "(تظهر للأدمن الرئيسي فقط)" : "(تظهر لك فقط)"}</b>
+              <b style={{ fontSize: 13, display: "block", marginBottom: 6 }}>
+                📋 بيانات الحساب الخاصة {isAdmin(me) && !isMe ? "(تظهر للأدمن الرئيسي فقط)" : "(تظهر لك فقط)"}
+              </b>
               <div className="row" style={{ gap: 8, margin: 0 }}>
                 <span className="chip" style={{ direction: "ltr", fontSize: 12 }}>✉ {user.email}</span>
                 <span className="chip" style={{ fontSize: 12 }}>
@@ -154,22 +163,33 @@ export default async function PublicProfilePage({ params }) {
         <div className="dl-grid" style={{ marginTop: 0 }}>
           {works.map((w) => (
             <div key={w.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
-              {w.image && (
-                <img src={w.image} alt={w.title} style={{ width: "100%", height: 185, objectFit: "cover", display: "block" }} />
-              )}
+              <Link href={`/work/${w.id}`} style={{ display: "block" }}>
+                {w.image ? (
+                  <img src={w.image} alt={w.title} style={{ width: "100%", height: 190, objectFit: "cover", display: "block" }} />
+                ) : (
+                  <div style={{ height: 130, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40, background: "linear-gradient(135deg,color-mix(in srgb,var(--accent2) 30%,var(--card)),var(--bg))" }}>
+                    🎨
+                  </div>
+                )}
+              </Link>
               <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
                 <div className="row" style={{ margin: 0, justifyContent: "space-between" }}>
                   <span className="tag ok">{w.kind}</span>
                   <span className="hint" style={{ fontSize: 11 }}>{new Date(w.createdAt).toLocaleDateString("ar-EG")}</span>
                 </div>
-                <h3 style={{ margin: 0, fontSize: 17 }}>{w.title}</h3>
+                <Link href={`/work/${w.id}`}>
+                  <h3 style={{ margin: 0, fontSize: 17 }}>{w.title}</h3>
+                </Link>
                 {w.hidden && <span className="tag bad" style={{ alignSelf: "flex-start" }}>مخفي</span>}
                 {w.description && <p className="hint" style={{ margin: 0 }}>{w.description}</p>}
-                {w.link && (
-                  <a href={w.link} target="_blank" rel="noopener noreferrer" className="btn c s" style={{ marginTop: "auto", alignSelf: "flex-start" }}>
-                    🔗 مشاهدة العمل
-                  </a>
-                )}
+                <div style={{ marginTop: "auto" }}>
+                  <WorkActions
+                    workId={w.id}
+                    initialLikes={w._count?.likes || 0}
+                    initialLiked={Array.isArray(w.likes) && w.likes.length > 0}
+                    initialComments={w._count?.comments || 0}
+                  />
+                </div>
               </div>
             </div>
           ))}

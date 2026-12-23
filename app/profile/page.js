@@ -16,7 +16,11 @@ export default async function Profile() {
   const staff = isStaff(u) || isAdmin(u);
 
   const initialWorks = await db.work
-    .findMany({ where: { userId: u.id }, orderBy: { createdAt: "desc" } })
+    .findMany({
+      where: { userId: u.id },
+      orderBy: { createdAt: "desc" },
+      include: { _count: { select: { likes: true, comments: true } } },
+    })
     .catch(() => []);
 
   let stats = null;
