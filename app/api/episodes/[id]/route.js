@@ -9,6 +9,16 @@ export const PATCH = guard(async (req, { params }) => {
   if (+b.season > 0) d.season = +b.season;
   if (+b.num > 0) d.num = +b.num;
   if (b.publishAt) d.publishAt = new Date(b.publishAt);
+  if ("videoUrl" in b) {
+    const v = String(b.videoUrl || "").trim();
+    if (v && !/^https?:\/\//i.test(v)) return Response.json({ error: "رابط الفيديو يجب أن يبدأ بـ https:// أو http://" }, { status: 400 });
+    d.videoUrl = v;
+    if (v) { d.uploadStatus = "ready"; d.uploadError = ""; }
+  }
+  if ("hqUrl" in b) {
+    const h = String(b.hqUrl || "").trim();
+    d.hqUrl = /^https?:\/\//i.test(h) ? h : "";
+  }
   if (["failed", "uploading"].includes(b.uploadStatus)) { d.uploadStatus = b.uploadStatus; d.uploadError = String(b.uploadError || "").slice(0, 200); }
   return Response.json(publicEp(await db.episode.update({ where: { id: params.id }, data: d })));
 });
