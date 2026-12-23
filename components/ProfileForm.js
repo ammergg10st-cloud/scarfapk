@@ -252,7 +252,18 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats }) {
         {p.themes.length > 1 ? (
           <label className="hint" style={{ display: "block", marginBottom: 12 }}>
             🎨 ثيم الموقع ({p.themes.length} متاحة لرتبتك){" "}
-            <select value={f.theme} onChange={(e) => setF({ ...f, theme: e.target.value })} style={{ marginInlineStart: 8 }}>
+            <select
+              value={f.theme}
+              onChange={(e) => {
+                const next = e.target.value;
+                setF({ ...f, theme: next });
+                const vars = THEMES[next]?.vars || {};
+                for (const [k, v] of Object.entries(vars)) {
+                  document.body.style.setProperty(k, v);
+                }
+              }}
+              style={{ marginInlineStart: 8 }}
+            >
               {p.themes.map((k) => <option key={k} value={k}>{THEMES[k]?.n || k}</option>)}
             </select>
           </label>

@@ -14,15 +14,18 @@ export const metadata = {
 };
 export const viewport = { themeColor: "#07071a", viewportFit: "cover" };
 
+export const dynamic = "force-dynamic";
+
 export default async function Root({ children }) {
   const u = await getUser();
   const tier = tierOf(u);
   const perks = profilePerks(u, tier);
-  const vars = u && perks.themes.includes(u.theme) ? THEMES[u.theme]?.vars : undefined;
+  const themeKey = u && perks.themes.includes(u.theme) ? u.theme : "default";
+  const vars = THEMES[themeKey]?.vars || undefined;
   const info = permissionsFor(u);
   const safeUser = u ? { id: u.id, name: u.name, photo: u.photo, role: info.role, roleLabel: (perks.canCustomTitle && u.adminTitle) || info.label } : null;
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" data-theme={themeKey}>
       <body style={vars}>
         <InstallProvider>
           <AppShell user={safeUser} isAdmin={info.isAdmin} canPanel={info.canPanel} tier={tier}>
