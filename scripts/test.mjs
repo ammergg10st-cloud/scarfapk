@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { resolveUser } from "../lib/session.mjs";
-import { fixDbUrl, validVideo } from "../lib/pure.mjs";
+import { fixDbUrl, pickDbUrl, pickMigrationUrl, validVideo } from "../lib/pure.mjs";
 let n = 0; const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
 const ok = { id: "u1", banned: false }, verify = async (t) => { if (t !== "good") throw new Error("bad"); return "u1"; };
 await t("توكن سليم + قاعدة بيانات سليمة => المستخدم", async () => assert.deepEqual(await resolveUser({ token: "good", verifyToken: verify, findUser: async () => ok }), ok));
@@ -15,4 +15,10 @@ await t("رابط Neon pooler => يضيف pgbouncer وconnection_limit وconnect
 await t("رابط غير pooler => لا pgbouncer", async () => assert.doesNotMatch(fixDbUrl("postgresql://u:p@ep-x.neon.tech/db?sslmode=require"), /pgbouncer/));
 await t("لا يكرر المعاملات الموجودة", async () => assert.equal((fixDbUrl(pooled + "&pgbouncer=true").match(/pgbouncer/g) || []).length, 1));
 await t("فحص ملف الفيديو: mp4/webm مقبول، mkv مرفوض، فارغ مرفوض", async () => { assert.equal(validVideo({ name: "a.mp4", type: "video/mp4", size: 5 }), ""); assert.equal(validVideo({ name: "a.webm", type: "", size: 5 }), ""); assert.ok(validVideo({ name: "a.mkv", type: "video/x-matroska", size: 5 })); assert.ok(validVideo({ name: "a.mp4", type: "video/mp4", size: 0 })); });
+await t("pickDbUrl يفضّل SCARFF1_DATABASE_URL ثم DATABASE_URL ويتجاهل prisma+postgres://", async () => {
+  assert.equal(pickDbUrl({ SCARFF1_DATABASE_URL: "postgresql://neon", DATABASE_URL: "prisma+postgres://accel" }), "postgresql://neon");
+  assert.equal(pickDbUrl({ DATABASE_URL: "postgres://pg" }), "postgres://pg");
+  assert.equal(pickDbUrl({ DATABASE_URL: "prisma+postgres://accel", POSTGRES_URL: "postgres://direct" }), "postgres://direct");
+  assert.equal(pickMigrationUrl({ SCARFF1_DATABASE_URL_UNPOOLED: "postgresql://unpooled", SCARFF1_DATABASE_URL: "postgresql://pooled" }), "postgresql://unpooled");
+});
 console.log(`\nكل الاختبارات نجحت (${n})`);

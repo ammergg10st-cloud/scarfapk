@@ -5,6 +5,7 @@ import { pickAd } from "@/lib/ads";
 import AdBanner from "@/components/AdBanner";
 import Hero from "@/components/Hero";
 import Card from "@/components/Card";
+import { pickDbUrl } from "@/lib/pure.mjs";
 
 export const dynamic = "force-dynamic";
 const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
@@ -18,7 +19,7 @@ async function HomeInner({ searchParams }) {
   const view = searchParams.view || "";
   const filtered = !!(cat || q || type || sort || view);
 
-  const ins = (process.env.DATABASE_URL || "").startsWith("postgres") ? { mode: "insensitive" } : {};
+  const ins = (pickDbUrl(process.env) || "").startsWith("postgres") ? { mode: "insensitive" } : {};
   const where = {
     hidden: false,
     ...(cat ? { category: cat } : {}),
