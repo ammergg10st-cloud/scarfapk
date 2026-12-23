@@ -22,7 +22,7 @@ const squash = (f) =>
   });
 
 export default function ProfileForm({ user, tier }) {
-  const [f, setF] = useState({ name: user.name, bio: user.bio, photo: user.photo, theme: user.theme });
+  const [f, setF] = useState({ name: user.name, bio: user.bio, photo: user.photo, theme: user.theme, emailAlerts: user.emailAlerts !== false });
   const [msg, setMsg] = useState("");
 
   async function save() {
@@ -84,6 +84,18 @@ export default function ProfileForm({ user, tier }) {
         value={f.bio}
         onChange={(e) => setF({ ...f, bio: e.target.value })}
       />
+
+      <label className="row" style={{ gap: 8, margin: "10px 0", cursor: "pointer", fontSize: 14 }}>
+        <input
+          type="checkbox"
+          checked={!!f.emailAlerts}
+          onChange={(e) => setF({ ...f, emailAlerts: e.target.checked })}
+        />
+        <span>🔔 تلقي إشعارات على البريد الإلكتروني عند إضافة أنمي أو حلقة أو مانجا جديدة</span>
+      </label>
+      <p className="hint" style={{ marginTop: 0 }}>
+        حالة البريد ({user.email}): {user.emailVerified ? <span className="tag ok">✔ مؤكد</span> : <span className="tag bad">غير مؤكد</span>}
+      </p>
 
       {tier >= 3 ? (
         <label className="hint" style={{ display: "block", marginBottom: 12 }}>

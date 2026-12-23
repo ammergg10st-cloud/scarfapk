@@ -4,14 +4,19 @@ import { useState } from "react";
 export default function AuthForm() {
   const [mode, setMode] = useState("login");
   const [f, setF] = useState({ name: "", email: "", password: "", confirm: "" });
+  const [verifyEmail, setVerifyEmail] = useState("");
+  const [code, setCode] = useState("");
   const [err, setErr] = useState("");
+  const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+
   const su = mode === "signup";
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   async function go(e) {
     e?.preventDefault();
     setErr("");
+    setInfo("");
     if (su && f.password !== f.confirm) return setErr("كلمتا المرور غير متطابقتين");
     setBusy(true);
     const r = await fetch("/api/auth/" + mode, {
@@ -19,10 +24,79 @@ export default function AuthForm() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(f),
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     setBusy(false);
+
+    if (j.needsVerify && j.email) {
+      setVerifyEmail(j.email);
+      setInfo("أرسلنا رمز تحقق مكوّنًا من 6 أرقام إلى بريدك الإلكتروني.");
+      return;
+    }
     if (!r.ok) return setErr(j.error || "حدث خطأ");
     location.href = "/";
+  }
+
+  async function submitCode(e) {
+    e?.preventDefault();
+    setErr("");
+    setInfo("");
+    setBusy(true);
+    const r = await fetch("/api/auth/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: verifyEmail, code }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return setErr(j.error || "رمز غير صحيح");
+    location.href = "/";
+  }
+
+  async function resend() {
+    setErr("");
+    setInfo("");
+    const r = await fetch("/api/auth/resend", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: verifyEmail }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return setErr(j.error || "تعذر إعادة الإرسال");
+    setInfo("تم إرسال رمز جديد إلى بريدك الإلكتروني.");
+  }
+
+  if (verifyEmail) {
+    return (
+      <div className="lg-wrap">
+        <div className="orb a" />
+        <div className="orb b" />
+        <form className="lcard" onSubmit={submitCode}>
+          <div style={{ textAlign: "center", marginBottom: 14 }}>
+            <img src="/icons/icon-192.png" alt="Scarf" style={{ width: 60, borderRadius: "22%", boxShadow: "0 6px 22px #e0245e66" }} />
+            <h2 style={{ margin: "8px 0 4px" }}>تأكيد البريد الإلكتروني</h2>
+            <p className="hint" style={{ margin: 0, direction: "ltr" }}>{verifyEmail}</p>
+          </div>
+          <input
+            style={{ width: "100%", margin: "8px 0", textAlign: "center", fontSize: 24, letterSpacing: 8, direction: "ltr" }}
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="000000"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            required
+          />
+          {info && <p style={{ color: "#9be29f", fontSize: 13, margin: "6px 0" }}>{info}</p>}
+          {err && <p style={{ color: "#ff8a8a", fontSize: 13, margin: "6px 0" }}>{err}</p>}
+          <button className="btn p" type="submit" style={{ width: "100%", marginTop: 8 }} disabled={busy || code.length !== 6}>
+            {busy ? "جارٍ التحقق…" : "تأكيد الدخول"}
+          </button>
+          <div className="row" style={{ justifyContent: "center", marginTop: 10 }}>
+            <button type="button" className="btn g s" onClick={resend}>إعادة إرسال الرمز</button>
+            <button type="button" className="btn g s" onClick={() => { setVerifyEmail(""); setCode(""); setErr(""); setInfo(""); }}>رجوع</button>
+          </div>
+        </form>
+      </div>
+    );
   }
 
   return (

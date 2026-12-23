@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { needPerm, guard } from "@/lib/auth";
+import { notifyNewContent } from "@/lib/notify";
 // إنشاء بيانات الحلقة في Neon (الفيديو نفسه يُرفع مباشرة إلى Cloudflare Stream عبر /api/stream/init)
 export const POST = guard(async (req) => {
   await needPerm("episodes:upload");
@@ -8,5 +9,9 @@ export const POST = guard(async (req) => {
   if (!b.animeId || !(num > 0)) return Response.json({ error: "اختر الأنمي وأدخل رقم الحلقة" }, { status: 400 });
   if (await db.episode.findFirst({ where: { animeId: b.animeId, season, num } })) return Response.json({ error: `الحلقة ${num} من الموسم ${season} موجودة بالفعل` }, { status: 409 });
   const e = await db.episode.create({ data: { animeId: b.animeId, season, num, title: String(b.title || "").slice(0, 120), description: String(b.description || "").slice(0, 1000), publishAt: b.publishAt ? new Date(b.publishAt) : new Date(), uploadStatus: b.videoUrl ? "ready" : "pending", videoUrl: b.videoUrl || "" } });
+  if (b.videoUrl) {
+    const an = db.anime?.findUnique ? await db.anime.findUnique({ where: { id: b.animeId }, select: { title: true } }).catch(() => null) : null;
+    await notifyNewContent({ title: `${an?.title || "أنمي"} — الموسم ${season} الحلقة ${num}`, body: e.title || "تمت إضافة حلقة جديدة للمشاهدة!", link: `/watch/${e.id}`, kind: "episode" });
+  }
   return Response.json({ id: e.id });
 });

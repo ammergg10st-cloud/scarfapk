@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { needPerm, needAdmin, guard } from "@/lib/auth";
+import { notifyNewContent } from "@/lib/notify";
 
 export const POST = guard(async (req) => {
   await needPerm("manga:manage");
@@ -21,6 +22,8 @@ export const POST = guard(async (req) => {
       pages: JSON.stringify(pages),
     },
   });
+  const mg = await db.manga.findUnique({ where: { id: b.mangaId }, select: { title: true } }).catch(() => null);
+  await notifyNewContent({ title: `${mg?.title || "مانجا"} — الفصل ${num}`, body: ch.title || "تم نشر فصل جديد!", link: `/manga/${b.mangaId}?ch=${ch.id}`, kind: "chapter" });
   return Response.json(ch);
 });
 

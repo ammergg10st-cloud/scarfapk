@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getUser, can, needPerm, guard } from "@/lib/auth";
+import { notifyNewContent } from "@/lib/notify";
 
 export const GET = guard(async () => {
   const u = await getUser();
@@ -26,5 +27,6 @@ export const POST = guard(async (req) => {
       cover: typeof b.cover === "string" ? b.cover : "",
     },
   });
+  await notifyNewContent({ title: m.title, body: `${m.category} • مانجا جديدة على Scarf`, link: `/manga/${m.id}`, kind: "manga" });
   return Response.json(m);
 });

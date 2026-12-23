@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useInstall } from "./InstallProvider";
+import NotifBell from "./NotifBell";
 
 const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
 
@@ -52,6 +53,7 @@ function ShellInner({ user, isAdmin, canPanel, tier, children }) {
           />
         </form>
         <div className="hact">
+          <NotifBell signedIn={!!user} />
           <Link href="/premium#donate" className="don" title="ادعم Scarf" aria-label="تبرع">
             💖
           </Link>
