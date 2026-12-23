@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import {
+  activeLyricIndex,
+  formatLrcStamp,
   formatTime,
   getEmbedInfo,
   inferAudioMime,
   isVideoTrack,
+  lyricSeekTime,
   normalizeAudioUrl,
   parseByteRange,
+  parseLyricsLines,
   publicTrack,
 } from "../lib/music.mjs";
 
@@ -53,6 +57,24 @@ await t("formatTime, inferAudioMime, isVideoTrack, and publicTrack work cleanly"
   assert.equal(getEmbedInfo("https://youtu.be/dQw4w9WgXcQ")?.kind, "youtube");
   assert.equal(getEmbedInfo("https://soundcloud.com/user/track")?.kind, "soundcloud");
   assert.equal(getEmbedInfo("/api/music/stream/t1"), null);
+});
+
+await t("parseLyricsLines, activeLyricIndex, and lyricSeekTime handle LRC and plain auto-sync", () => {
+  const lrc = parseLyricsLines("[ti:Demo]\n[00:05.00] First line\n[00:12.50] الثاني\n[00:20] Third");
+  assert.equal(lrc.synced, true);
+  assert.equal(lrc.lines.length, 3);
+  assert.equal(activeLyricIndex(lrc, 0), 0);
+  assert.equal(activeLyricIndex(lrc, 6), 0);
+  assert.equal(activeLyricIndex(lrc, 13), 1);
+  assert.equal(activeLyricIndex(lrc, 25), 2);
+  assert.equal(lyricSeekTime(lrc, 1, 60), 12.5);
+  assert.equal(formatLrcStamp(65.5), "[01:05.50]");
+
+  const plain = parseLyricsLines("سطر 1\n\nسطر 2\nسطر 3\nسطر 4");
+  assert.equal(plain.synced, false);
+  assert.equal(activeLyricIndex(plain, 10, 100), 0);
+  assert.equal(activeLyricIndex(plain, 30, 100), 2); // idx 1 is blank gap
+  assert.equal(lyricSeekTime(plain, 2, 100), 25);
 });
 
 console.log(`\nكل اختبارات الموسيقى نجحت (${n})`);

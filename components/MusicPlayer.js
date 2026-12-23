@@ -22,8 +22,12 @@ export default function MusicPlayer() {
   const isVideo = !embed && (Boolean(t?.isVideo) || /^data:video\//i.test(t?.url || "") || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(t?.url || ""));
   const activeEl = () => (embed ? null : isVideo ? videoRef.current : audioRef.current);
 
-  const emitState = (trackId, isPlay) => {
-    window.dispatchEvent(new CustomEvent("scarf-player-state", { detail: { trackId, playing: isPlay } }));
+  const emitState = (trackId, isPlay, time = 0, dur = 0) => {
+    window.dispatchEvent(
+      new CustomEvent("scarf-player-state", {
+        detail: { trackId, playing: isPlay, curTime: time, duration: dur },
+      })
+    );
   };
 
   useEffect(() => {
@@ -43,11 +47,31 @@ export default function MusicPlayer() {
       if (el.paused) el.play().catch(() => setErrMsg("اضغط زر التشغيل مرة أخرى لبدء الصوت"));
       else el.pause();
     };
+    const onSeek = (e) => {
+      const el = activeEl();
+      const targetTime = Number(e.detail?.time);
+      if (!el || !Number.isFinite(targetTime)) return;
+      const clamped = Math.max(0, el.duration ? Math.min(el.duration, targetTime) : targetTime);
+      el.currentTime = clamped;
+      setCurTime(clamped);
+      emitState(t?.id || null, !el.paused, clamped, el.duration || duration || 0);
+      if (e.detail?.autoplay && el.paused) {
+        el.play().catch(() => {});
+      }
+    };
+    const onAskState = () => {
+      const el = activeEl();
+      emitState(t?.id || null, playing, el?.currentTime || curTime, el?.duration || duration);
+    };
     window.addEventListener("scarf-play", onPlay);
     window.addEventListener("scarf-player-toggle", onToggle);
+    window.addEventListener("scarf-player-seek", onSeek);
+    window.addEventListener("scarf-player-request-state", onAskState);
     return () => {
       window.removeEventListener("scarf-play", onPlay);
       window.removeEventListener("scarf-player-toggle", onToggle);
+      window.removeEventListener("scarf-player-seek", onSeek);
+      window.removeEventListener("scarf-player-request-state", onAskState);
     };
   });
 
@@ -121,10 +145,11 @@ export default function MusicPlayer() {
   };
 
   const onTime = (e) => {
-    setCurTime(e.target.currentTime || 0);
-    if (Number.isFinite(e.target.duration) && e.target.duration > 0) {
-      setDuration(e.target.duration);
-    }
+    const ct = e.target.currentTime || 0;
+    const dur = Number.isFinite(e.target.duration) && e.target.duration > 0 ? e.target.duration : 0;
+    setCurTime(ct);
+    if (dur > 0) setDuration(dur);
+    emitState(t?.id || null, !e.target.paused, ct, dur || duration);
   };
 
   const onError = () => {

@@ -1,7 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { getEmbedInfo } from "@/lib/music.mjs";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  activeLyricIndex,
+  formatLrcStamp,
+  formatTime,
+  getEmbedInfo,
+  lyricSeekTime,
+  parseLyricsLines,
+} from "@/lib/music.mjs";
 
 export default function TrackDetailClient({ track, queue, me, canManage, initialSaved, initialSaveCount, initialComments }) {
   const [saved, setSaved] = useState(Boolean(initialSaved));
@@ -9,27 +16,74 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
   const [comments, setComments] = useState(initialComments || []);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [playerState, setPlayerState] = useState({ trackId: null, playing: false });
+  const [playerState, setPlayerState] = useState({ trackId: null, playing: false, curTime: 0, duration: 0 });
 
   const [lyrics, setLyrics] = useState(track.lyrics || "");
   const [editingLyrics, setEditingLyrics] = useState(false);
   const [draftLyrics, setDraftLyrics] = useState(track.lyrics || "");
   const [lyricsMsg, setLyricsMsg] = useState("");
+  const [fullLyrics, setFullLyrics] = useState(false);
+  const [userScrolling, setUserScrolling] = useState(false);
+
+  const stageRef = useRef(null);
+  const lineRefs = useRef([]);
+  const draftRef = useRef(null);
+  const scrollTimerRef = useRef(null);
 
   const isCurrent = playerState.trackId === track.id;
   const isPlaying = isCurrent && playerState.playing;
   const embed = getEmbedInfo(track.url);
   const canDownload = !embed && (track.url?.startsWith("/api/music/stream/") || /^https?:\/\//i.test(track.url || ""));
 
+  const parsed = useMemo(() => parseLyricsLines(lyrics), [lyrics]);
+  const activeIdx = useMemo(() => {
+    if (!isCurrent) return -1;
+    return activeLyricIndex(parsed, playerState.curTime, playerState.duration);
+  }, [parsed, isCurrent, playerState.curTime, playerState.duration]);
+
   useEffect(() => {
     const h = (e) => {
       if (e.detail) {
-        setPlayerState({ trackId: e.detail.trackId || null, playing: Boolean(e.detail.playing) });
+        setPlayerState({
+          trackId: e.detail.trackId || null,
+          playing: Boolean(e.detail.playing),
+          curTime: Number(e.detail.curTime) || 0,
+          duration: Number(e.detail.duration) || 0,
+        });
       }
     };
     window.addEventListener("scarf-player-state", h);
+    window.dispatchEvent(new CustomEvent("scarf-player-request-state"));
     return () => window.removeEventListener("scarf-player-state", h);
   }, []);
+
+  // ESC closes fullscreen lyrics
+  useEffect(() => {
+    if (!fullLyrics) return;
+    const onKey = (e) => { if (e.key === "Escape") setFullLyrics(false); };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [fullLyrics]);
+
+  // Smoothly auto-scroll active lyric line to the vertical center (Spotify style!)
+  useEffect(() => {
+    if (activeIdx < 0 || editingLyrics || userScrolling) return;
+    const container = stageRef.current;
+    const el = lineRefs.current[activeIdx];
+    if (!container || !el) return;
+    const targetTop = el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2;
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+  }, [activeIdx, editingLyrics, fullLyrics, userScrolling]);
+
+  function onStageUserScroll() {
+    setUserScrolling(true);
+    clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => setUserScrolling(false), 3000);
+  }
 
   function onPlay() {
     if (isCurrent) {
@@ -40,11 +94,45 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
     }
   }
 
-  async function onSave() {
-    if (!me) {
-      location.href = "/login";
+  function onLineClick(idx) {
+    if (embed) return;
+    if (!isCurrent) {
+      const qIdx = Math.max(0, queue.findIndex((x) => x.id === track.id));
+      window.dispatchEvent(new CustomEvent("scarf-play", { detail: { tracks: queue, i: qIdx, shuffle: false } }));
+      if (parsed.synced) {
+        setTimeout(() => {
+          const time = lyricSeekTime(parsed, idx, playerState.duration);
+          window.dispatchEvent(new CustomEvent("scarf-player-seek", { detail: { time, autoplay: true } }));
+        }, 450);
+      }
       return;
     }
+    const time = lyricSeekTime(parsed, idx, playerState.duration);
+    setUserScrolling(false);
+    window.dispatchEvent(new CustomEvent("scarf-player-seek", { detail: { time, autoplay: true } }));
+  }
+
+  function insertTimestampAtCursor() {
+    const stamp = formatLrcStamp(isCurrent ? playerState.curTime : 0) + " ";
+    const ta = draftRef.current;
+    if (!ta) {
+      setDraftLyrics((cur) => cur + (cur.endsWith("\n") || !cur ? "" : "\n") + stamp);
+      return;
+    }
+    const pos = ta.selectionStart ?? draftLyrics.length;
+    const lineStart = draftLyrics.lastIndexOf("\n", Math.max(0, pos - 1)) + 1;
+    const next = draftLyrics.slice(0, lineStart) + stamp + draftLyrics.slice(lineStart);
+    setDraftLyrics(next);
+    setTimeout(() => {
+      ta.focus();
+      const nextLine = next.indexOf("\n", lineStart + stamp.length);
+      const jump = nextLine >= 0 ? nextLine + 1 : next.length;
+      ta.setSelectionRange(jump, jump);
+    }, 0);
+  }
+
+  async function onSave() {
+    if (!me) { location.href = "/login"; return; }
     const r = await fetch("/api/music/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -100,6 +188,123 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
     }
   }
 
+  const lyricsStage = (
+    <section className={"sp-lyrics-stage" + (fullLyrics ? " full" : "")}>
+      {track.cover && (
+        <div className="sp-ly-bg" style={{ backgroundImage: `url(${track.cover})` }} aria-hidden="true" />
+      )}
+      <div className="sp-ly-tint" aria-hidden="true" />
+
+      <div className="sp-ly-top">
+        <div className="row" style={{ margin: 0, gap: 8 }}>
+          <b style={{ fontSize: fullLyrics ? 16 : 15 }}>📜 {fullLyrics ? track.title : "كلمات الأغنية"}</b>
+          {parsed.lines.length > 0 && (
+            <span className="sp-ly-badge">
+              {parsed.synced ? "● متزامنة بالوقت" : "● تمرير تلقائي مع الأغنية"}
+            </span>
+          )}
+          {isCurrent && playerState.duration > 0 && (
+            <span className="hint" style={{ fontSize: 12, direction: "ltr" }}>
+              {formatTime(playerState.curTime)} / {formatTime(playerState.duration)}
+            </span>
+          )}
+        </div>
+
+        <div className="row" style={{ margin: 0, gap: 6 }}>
+          {fullLyrics && (
+            <button type="button" className="sp-play-btn" style={{ width: 34, height: 34, fontSize: 13 }} onClick={onPlay} title="تشغيل/إيقاف">
+              {isPlaying ? "❚❚" : "▶"}
+            </button>
+          )}
+          {canManage && !editingLyrics && !fullLyrics && (
+            <button type="button" className="btn c s" onClick={() => { setDraftLyrics(lyrics); setEditingLyrics(true); }}>
+              {lyrics.trim() ? "✏ تعديل الكلمات" : "➕ إضافة الكلمات"}
+            </button>
+          )}
+          {parsed.lines.length > 0 && !editingLyrics && (
+            <button
+              type="button"
+              className="btn g s"
+              onClick={() => setFullLyrics((v) => !v)}
+              title={fullLyrics ? "الخروج من ملء الشاشة" : "ملء الشاشة زي Spotify"}
+            >
+              {fullLyrics ? "✕ خروج" : "⛶ ملء الشاشة"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {lyricsMsg && <p style={{ position: "relative", zIndex: 2, color: "var(--cyan)", fontSize: 13, margin: "6px 16px 0" }}>{lyricsMsg}</p>}
+
+      {editingLyrics ? (
+        <div style={{ position: "relative", zIndex: 2, padding: 16 }}>
+          <div className="row" style={{ marginTop: 0, marginBottom: 8 }}>
+            <button type="button" className="btn p s" onClick={insertTimestampAtCursor}>
+              ⏱ أضف وقت اللحظة الحالية ({formatLrcStamp(isCurrent ? playerState.curTime : 0)})
+            </button>
+            <button type="button" className="btn g s" onClick={onPlay}>
+              {isPlaying ? "❚❚ إيقاف" : "▶ تشغيل للمزامنة"}
+            </button>
+          </div>
+          <p className="hint" style={{ margin: "0 0 6px", fontSize: 12 }}>
+            تقدر تكتب الكلمات عادي (وهتتحرك تلقائيًا مع وقت الأغنية!) أو تضغط زر <b>«⏱ أضف وقت اللحظة الحالية»</b> عشان تعمل مزامنة دقيقة بالملّي ثانية زي Spotify.
+          </p>
+          <textarea
+            ref={draftRef}
+            style={{ width: "100%", lineHeight: 1.9, fontSize: 15 }}
+            rows={11}
+            dir="auto"
+            placeholder={"مثال:\n[00:12.00] السطر الأول\n[00:16.50] السطر الثاني\nأو اكتب الكلمات مباشرةً بدون وقت…"}
+            value={draftLyrics}
+            onChange={(e) => setDraftLyrics(e.target.value)}
+          />
+          <div className="row">
+            <button type="button" className="btn c s" onClick={onSaveLyrics}>💾 حفظ الكلمات</button>
+            <button type="button" className="btn g s" onClick={() => setEditingLyrics(false)}>إلغاء</button>
+          </div>
+        </div>
+      ) : parsed.lines.length > 0 ? (
+        <div
+          ref={stageRef}
+          className="sp-ly-scroll"
+          onWheel={onStageUserScroll}
+          onTouchMove={onStageUserScroll}
+        >
+          <div className="sp-ly-pad" aria-hidden="true" />
+          {parsed.lines.map((line, i) => {
+            if (!line.text.trim()) {
+              return <div key={i} className="sp-ly-gap" aria-hidden="true" />;
+            }
+            const isActive = i === activeIdx;
+            const isPast = activeIdx >= 0 && i < activeIdx;
+            return (
+              <p
+                key={i}
+                ref={(el) => { lineRefs.current[i] = el; }}
+                dir="auto"
+                onClick={() => onLineClick(i)}
+                className={
+                  "sp-ly-line" +
+                  (isActive ? " active" : isPast ? " past" : activeIdx >= 0 ? " next" : "")
+                }
+                title={embed ? undefined : "اضغط للانتقال لهذا السطر"}
+              >
+                {line.text}
+              </p>
+            );
+          })}
+          <div className="sp-ly-pad" aria-hidden="true" />
+        </div>
+      ) : (
+        <div style={{ position: "relative", zIndex: 2, padding: "28px 16px", textAlign: "center" }}>
+          <p className="hint" style={{ margin: 0 }}>
+            لم تتم إضافة كلمات لهذه الأغنية بعد.{canManage ? " اضغط «➕ إضافة الكلمات» لإضافتها الآن." : ""}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div className="sp-page">
       <div className="row" style={{ marginTop: 0 }}>
@@ -142,6 +347,11 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
               >
                 {saved ? "💖 محفوظة" : "♡ حفظ الأغنية"} ({saveCount})
               </button>
+              {parsed.lines.length > 0 && (
+                <button type="button" className="btn c s" onClick={() => { if (!isCurrent) onPlay(); setFullLyrics(true); }}>
+                  ⛶ عرض الكلمات كاملة
+                </button>
+              )}
               {canDownload && (
                 <a href={track.url} download={track.title} target="_blank" rel="noopener noreferrer" className="btn g s">
                   ⬇ تنزيل
@@ -152,46 +362,8 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
         </div>
       </div>
 
-      {/* Lyrics Section */}
-      <section className="box sp-lyrics-box">
-        <div className="row" style={{ justifyContent: "space-between", marginTop: 0 }}>
-          <h3 style={{ margin: 0 }}>📜 كلمات الأغنية</h3>
-          {canManage && !editingLyrics && (
-            <button type="button" className="btn c s" onClick={() => { setDraftLyrics(lyrics); setEditingLyrics(true); }}>
-              {lyrics.trim() ? "✏ تعديل الكلمات" : "➕ إضافة الكلمات"}
-            </button>
-          )}
-        </div>
-        {lyricsMsg && <p style={{ color: "var(--cyan)", fontSize: 13, margin: "6px 0" }}>{lyricsMsg}</p>}
-
-        {editingLyrics ? (
-          <div>
-            <textarea
-              style={{ width: "100%", marginTop: 8, lineHeight: 1.9, fontSize: 15 }}
-              rows={10}
-              placeholder="اكتب أو الصق كلمات الأغنية هنا (كل سطر في سطر)…"
-              value={draftLyrics}
-              onChange={(e) => setDraftLyrics(e.target.value)}
-            />
-            <div className="row">
-              <button type="button" className="btn c s" onClick={onSaveLyrics}>💾 حفظ الكلمات</button>
-              <button type="button" className="btn g s" onClick={() => setEditingLyrics(false)}>إلغاء</button>
-            </div>
-          </div>
-        ) : lyrics.trim() ? (
-          <div className="sp-lyrics-body">
-            {lyrics.split("\n").map((line, i) => (
-              <p key={i} className={line.trim() ? "sp-lyric-line" : "sp-lyric-gap"}>
-                {line.trim() || "\u00A0"}
-              </p>
-            ))}
-          </div>
-        ) : (
-          <p className="hint" style={{ margin: "10px 0 0" }}>
-            لم تتم إضافة كلمات لهذه الأغنية بعد.{canManage ? " اضغط «➕ إضافة الكلمات» لإضافتها الآن." : ""}
-          </p>
-        )}
-      </section>
+      {/* Synced Scrolling Lyrics Stage */}
+      {lyricsStage}
 
       {/* Comments Section */}
       <section className="box">
