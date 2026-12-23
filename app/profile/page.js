@@ -1,10 +1,29 @@
 import { redirect } from "next/navigation";
-import { getUser, tierOf } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { getUser, isAdmin, isStaff, tierOf } from "@/lib/auth";
+import { permissionsFor } from "@/lib/roles.mjs";
 import ProfileForm from "@/components/ProfileForm";
+
 export const dynamic = "force-dynamic";
+
 export default async function Profile() {
   const u = await getUser();
   if (!u) redirect("/login");
+  const info = permissionsFor(u);
+  const staff = isStaff(u) || isAdmin(u);
+
+  let stats = null;
+  if (staff) {
+    const [anime, episodes, manga, users, pendingPay] = await Promise.all([
+      db.anime.count(),
+      db.episode.count(),
+      db.manga.count().catch(() => 0),
+      db.user.count(),
+      isAdmin(u) ? db.payment.count({ where: { status: "pending" } }) : Promise.resolve(0),
+    ]);
+    stats = { anime, episodes, manga, users, pendingPay };
+  }
+
   return (
     <ProfileForm
       user={{
@@ -12,11 +31,18 @@ export default async function Profile() {
         email: u.email,
         bio: u.bio,
         photo: u.photo,
+        banner: u.banner || "",
+        adminTitle: u.adminTitle || "",
+        statusText: u.statusText || "",
+        social: u.social || "",
+        frameStyle: u.frameStyle || "default",
         theme: u.theme,
         emailAlerts: u.emailAlerts !== false,
         emailVerified: u.emailVerified !== false,
       }}
       tier={tierOf(u)}
+      roleInfo={info}
+      stats={stats}
     />
   );
 }

@@ -10,9 +10,34 @@ const J = (u, m = "GET", b) =>
     return r.ok ? j : { error: j.error || "حدث خطأ" };
   });
 
-async function upload(file, onP) {
+const imgToDataUrl = (file, maxW = 480) =>
+  new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const i = new Image();
+      i.onload = () => {
+        const scale = Math.min(1, maxW / i.width);
+        const c = document.createElement("canvas");
+        c.width = Math.round(i.width * scale);
+        c.height = Math.round(i.height * scale);
+        c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+        res(c.toDataURL("image/jpeg", 0.8));
+      };
+      i.onerror = rej;
+      i.src = r.result;
+    };
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+
+async function uploadMedia(file, onP, allowInlineImage = false) {
   const r = await J("/api/upload", "POST", { name: file.name, type: file.type });
-  if (r.error || !r.uploadUrl) throw new Error(r.error || "upload");
+  if (r.error || !r.uploadUrl) {
+    if (allowInlineImage && String(file.type || "").startsWith("image/")) {
+      return await imgToDataUrl(file);
+    }
+    throw new Error(r.error || "فشل تجهيز الرفع");
+  }
   await new Promise((res, rej) => {
     const x = new XMLHttpRequest();
     x.open("PUT", r.uploadUrl);
@@ -25,160 +50,221 @@ async function upload(file, onP) {
   return r.publicUrl;
 }
 
-export default function Admin({ me }) {
+export default function Admin({ me, initialTab = "" }) {
   const perms = me?.perms || [];
   const isSuper = !!me?.isAdmin || perms.includes("*");
   const has = (p) => isSuper || perms.includes(p);
 
   const tabs = [
-    has("anime:create") && ["anime", "الأنمي"],
-    has("episodes:upload") && ["ep", "رفع حلقة"],
-    has("manga:manage") && ["manga", "المانجا"],
-    has("music:manage") && ["music", "الموسيقى"],
-    has("ads:manage") && ["ads", "الإعلانات"],
-    has("users:view") && ["users", "المستخدمون"],
-    has("payments:manage") && ["pay", "الدفع"],
+    has("anime:create") && ["anime", "➕ الأنمي"],
+    has("episodes:upload") && ["ep", "📤 رفع حلقة"],
+    has("manga:manage") && ["manga", "📚 المانجا"],
+    has("music:manage") && ["music", "🎵 الموسيقى"],
+    has("news:manage") && ["news", "📣 الأخبار"],
+    has("ads:manage") && ["ads", "💰 الإعلانات"],
+    has("users:view") && ["users", "👥 المستخدمون"],
+    has("payments:manage") && ["pay", "💳 الدفع"],
   ].filter(Boolean);
 
-  const [tab, setTab] = useState(tabs[0]?.[0] || "anime");
+  const startTab = tabs.some(([k]) => k === initialTab) ? initialTab : tabs[0]?.[0] || "anime";
+  const [tab, setTab] = useState(startTab);
   const [anime, setAnime] = useState([]);
   const [manga, setManga] = useState([]);
   const [users, setUsers] = useState([]);
   const [pays, setPays] = useState([]);
   const [tracks, setTracks] = useState([]);
+  const [news, setNews] = useState([]);
   const [ads, setAds] = useState([]);
   const [prog, setProg] = useState(0);
   const [msg, setMsg] = useState("");
+  const [isErr, setIsErr] = useState(false);
 
   const [a, setA] = useState({ title: "", orig: "", description: "", year: "", category: "أكشن", type: "series", status: "مستمر" });
   const [cover, setCover] = useState(null);
+  const [editAnime, setEditAnime] = useState(null);
+  const [editAnimeCover, setEditAnimeCover] = useState(null);
+
   const [mg, setMg] = useState({ title: "", orig: "", description: "", category: "أكشن", status: "مستمر" });
   const [mgCover, setMgCover] = useState(null);
+  const [editManga, setEditManga] = useState(null);
   const [ch, setCh] = useState({ mangaId: "", num: "", title: "", pages: "" });
-  const [tr, setTr] = useState({ title: "", artist: "", file: null });
+
+  const [tr, setTr] = useState({ title: "", artist: "", url: "", file: null });
+  const [editTrack, setEditTrack] = useState(null);
+
+  const [nwText, setNwText] = useState("");
+  const [editNews, setEditNews] = useState(null);
+
   const [ad, setAd] = useState({ title: "", url: "", slot: "home", file: null });
+  const [editAd, setEditAd] = useState(null);
+
+  const say = (t, err = false) => {
+    setMsg(t);
+    setIsErr(err);
+    setTimeout(() => setMsg(""), 4500);
+  };
 
   const load = async () => {
     const tasks = [];
     if (has("anime:create") || has("episodes:upload")) tasks.push(J("/api/anime").then((r) => Array.isArray(r) && setAnime(r)));
     if (has("manga:manage")) tasks.push(J("/api/manga").then((r) => Array.isArray(r) && setManga(r)));
     if (has("music:manage")) tasks.push(J("/api/music").then((r) => Array.isArray(r) && setTracks(r)));
+    if (has("news:manage")) tasks.push(J("/api/news").then((r) => Array.isArray(r) && setNews(r)));
     if (has("ads:manage")) tasks.push(J("/api/ads").then((r) => Array.isArray(r) && setAds(r)));
     if (has("users:view")) tasks.push(J("/api/admin/users").then((r) => Array.isArray(r) && setUsers(r)));
     if (has("payments:manage")) tasks.push(J("/api/payments").then((r) => Array.isArray(r) && setPays(r)));
     await Promise.all(tasks);
   };
 
-  useEffect(() => {
-    load();
-  }, []);
-
-  const ok = (t) => {
-    setMsg(t);
-    setTimeout(() => setMsg(""), 3500);
-  };
+  useEffect(() => { load(); }, []);
+  useEffect(() => { if (initialTab && tabs.some(([k]) => k === initialTab)) setTab(initialTab); }, [initialTab]);
 
   async function addAnime() {
+    if (!a.title.trim()) return say("اكتب اسم الأنمي أولًا", true);
     try {
-      const c = cover ? await upload(cover, setProg) : "";
+      const c = cover ? await uploadMedia(cover, setProg, true) : "";
       const r = await J("/api/anime", "POST", { ...a, cover: c });
-      if (r.error) return ok(r.error);
-      setA({ ...a, title: "", orig: "", description: "" });
+      if (r.error) return say(r.error, true);
+      setA({ ...a, title: "", orig: "", description: "", year: "" });
       setCover(null);
-      ok("تمت إضافة الأنمي");
+      setProg(0);
+      say("✅ تمت إضافة الأنمي بنجاح!");
       load();
     } catch (e) {
-      ok(e.message || "فشل الرفع");
+      setProg(0);
+      say(e.message || "فشل الرفع", true);
+    }
+  }
+
+  async function saveEditAnime() {
+    try {
+      const d = { ...editAnime };
+      if (editAnimeCover) d.cover = await uploadMedia(editAnimeCover, setProg, true);
+      const r = await J("/api/anime/" + d.id, "PATCH", d);
+      if (r.error) return say(r.error, true);
+      setEditAnime(null);
+      setEditAnimeCover(null);
+      setProg(0);
+      say("✅ تم تعديل الأنمي");
+      load();
+    } catch (e) {
+      say(e.message || "فشل الحفظ", true);
     }
   }
 
   async function addManga() {
+    if (!mg.title.trim()) return say("اكتب اسم المانجا أولًا", true);
     try {
-      const c = mgCover ? await upload(mgCover, setProg) : "";
+      const c = mgCover ? await uploadMedia(mgCover, setProg, true) : "";
       const r = await J("/api/manga", "POST", { ...mg, cover: c });
-      if (r.error) return ok(r.error);
+      if (r.error) return say(r.error, true);
       setMg({ ...mg, title: "", orig: "", description: "" });
       setMgCover(null);
-      ok("تمت إضافة المانجا");
+      setProg(0);
+      say("✅ تمت إضافة المانجا بنجاح!");
       load();
     } catch (e) {
-      ok(e.message || "فشل الرفع");
+      say(e.message || "فشل الرفع", true);
     }
+  }
+
+  async function saveEditManga() {
+    const r = await J("/api/manga/" + editManga.id, "PATCH", editManga);
+    if (r.error) return say(r.error, true);
+    setEditManga(null);
+    say("✅ تم تعديل المانجا");
+    load();
   }
 
   async function addChapter() {
     const r = await J("/api/manga/chapters", "POST", ch);
-    if (r.error) return ok(r.error);
+    if (r.error) return say(r.error, true);
     setCh({ ...ch, num: "", title: "", pages: "" });
-    ok("تم نشر الفصل");
+    say("✅ تم نشر الفصل");
     load();
   }
 
   async function addTrack() {
-    if (!tr.title || !tr.file) return ok("اكتب العنوان واختر ملفًا");
+    if (!tr.title.trim()) return say("اكتب عنوان المقطع", true);
+    if (!tr.file && !tr.url.trim()) return say("اختر ملفًا صوتيًا أو ضع رابطًا مباشرًا", true);
     try {
-      const url = await upload(tr.file, setProg);
+      const url = tr.file ? await uploadMedia(tr.file, setProg, false) : tr.url.trim();
       const r = await J("/api/music", "POST", { title: tr.title, artist: tr.artist, url });
-      if (r.error) return ok(r.error);
-      setTr({ title: "", artist: "", file: null });
-      ok("تمت الإضافة");
+      if (r.error) return say(r.error, true);
+      setTr({ title: "", artist: "", url: "", file: null });
+      setProg(0);
+      say("✅ تمت إضافة المقطع");
       load();
     } catch (e) {
-      ok(e.message || "فشل الرفع");
+      setProg(0);
+      say(e.message || "فشل الرفع", true);
     }
+  }
+
+  async function addNews() {
+    if (!nwText.trim()) return say("اكتب نص الخبر", true);
+    const r = await J("/api/news", "POST", { text: nwText });
+    if (r.error) return say(r.error, true);
+    setNwText("");
+    say("✅ تم نشر الخبر");
+    load();
   }
 
   async function addAd() {
     try {
-      const img = ad.file ? await upload(ad.file, setProg) : "";
+      const img = ad.file ? await uploadMedia(ad.file, setProg, true) : "";
       const r = await J("/api/ads", "POST", { title: ad.title, url: ad.url, slot: ad.slot, img });
-      if (r.error) return ok(r.error);
+      if (r.error) return say(r.error, true);
       setAd({ title: "", url: "", slot: "home", file: null });
-      ok("تمت إضافة الإعلان");
+      setProg(0);
+      say("✅ تمت إضافة الإعلان");
       load();
     } catch (e) {
-      ok(e.message || "فشل الرفع");
+      say(e.message || "فشل الرفع", true);
     }
   }
 
   const del = async (u, t) => {
     if (confirm(t)) {
       const r = await J(u, "DELETE");
-      if (r.error) return ok(r.error);
+      if (r.error) return say(r.error, true);
+      say("🗑 تم الحذف");
       load();
     }
   };
 
   return (
     <>
-      <div className="box" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+      <div className="box" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, borderColor: "var(--cyan)" }}>
         <div>
           <b style={{ fontSize: 18 }}>⚙ {isSuper ? "لوحة الإدارة الكاملة" : "لوحة الطاقم"}</b>
           <div className="hint">
             مرحبًا {me?.name} • رتبتك: <span className="tag gold">{me?.label}</span>
           </div>
         </div>
-        <span className="hint">
-          {isSuper
-            ? "لديك كل الصلاحيات (الأدمن الرئيسي محصور بإيميلك المحدد فقط)."
-            : "تظهر هنا فقط الأدوات المسموحة لرتبتك."}
-        </span>
+        <span className="hint">يمكنك تعديل أو إخفاء أو حذف أي محتوى رفعته في أي وقت.</span>
       </div>
 
-      <div className="row">
+      {/* Big Clear Icon Navigation Tiles */}
+      <div className="row" style={{ gap: 8 }}>
         {tabs.map(([k, l]) => (
-          <button key={k} className={"btn s " + (tab === k ? "p" : "g")} onClick={() => setTab(k)}>
+          <button key={k} className={"btn s " + (tab === k ? "c" : "g")} onClick={() => setTab(k)}>
             {l}
           </button>
         ))}
       </div>
 
-      {msg && <div className="box">{msg}</div>}
+      {msg && (
+        <div className="box" style={{ borderColor: isErr ? "#ff5c7a" : "var(--cyan)", color: isErr ? "#ff9eb0" : "#9df5ff" }}>
+          {msg}
+        </div>
+      )}
       {prog > 0 && prog < 100 && <div className="hint">جاري الرفع {prog}%</div>}
 
+      {/* ANIME TAB */}
       {tab === "anime" && has("anime:create") && (
         <div className="box">
-          <h3>إضافة أنمي</h3>
+          <h3>➕ إضافة أنمي جديد</h3>
           <div className="row">
             <input placeholder="الاسم العربي" value={a.title} onChange={(x) => setA({ ...a, title: x.target.value })} />
             <input placeholder="الاسم الأصلي" value={a.orig} onChange={(x) => setA({ ...a, orig: x.target.value })} />
@@ -190,31 +276,72 @@ export default function Admin({ me }) {
               <option value="series">مسلسل</option>
               <option value="movie">فيلم</option>
             </select>
+            <select value={a.status} onChange={(x) => setA({ ...a, status: x.target.value })}>
+              <option>مستمر</option>
+              <option>مكتمل</option>
+            </select>
           </div>
           <div className="row">
             <input style={{ flex: 1 }} placeholder="القصة والوصف" value={a.description} onChange={(x) => setA({ ...a, description: x.target.value })} />
-            <input type="file" accept="image/*" onChange={(x) => setCover(x.target.files[0])} />
-            <button className="btn p" onClick={addAnime}>إضافة</button>
+            <label className="hint">الغلاف <input type="file" accept="image/*" onChange={(x) => setCover(x.target.files[0])} /></label>
+            <button className="btn c" onClick={addAnime}>➕ إضافة الأنمي</button>
           </div>
+
+          <hr style={{ borderColor: "var(--line)", margin: "16px 0" }} />
+          <h4>الأنميات المضافة ({anime.length})</h4>
           {anime.map((x) => (
-            <div className="row" key={x.id} style={{ borderBottom: "1px solid var(--line)", paddingBottom: 6 }}>
-              <b>{x.title}</b>
-              <span className="hint">{x.category} • {x.episodes?.length || 0} حلقة {x.hidden ? "• مخفي" : ""}</span>
+            <div className="row" key={x.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
+              {x.cover ? <img src={x.cover} alt="" style={{ width: 42, height: 56, objectFit: "cover", borderRadius: 6 }} /> : <span>🧣</span>}
+              <div style={{ flex: 1, minWidth: 160 }}>
+                <b>{x.title}</b> {x.hidden && <span className="tag bad">مخفي</span>}
+                <br />
+                <span className="hint">{x.category} • {x.type === "movie" ? "فيلم" : "مسلسل"} • {x.episodes?.length || 0} حلقة</span>
+              </div>
               {has("anime:edit") && (
-                <button className="btn s g" onClick={async () => { const r = await J("/api/anime/" + x.id, "PATCH", { hidden: !x.hidden }); if (r.error) return ok(r.error); load(); }}>
-                  {x.hidden ? "إظهار" : "إخفاء"}
-                </button>
+                <>
+                  <button className="btn s g" onClick={() => setEditAnime({ id: x.id, title: x.title, orig: x.orig, description: x.description, year: x.year || "", category: x.category, type: x.type, status: x.status })}>✏ تعديل</button>
+                  <button className="btn s g" onClick={async () => { const r = await J("/api/anime/" + x.id, "PATCH", { hidden: !x.hidden }); if (r.error) return say(r.error, true); load(); }}>
+                    {x.hidden ? "👁 إظهار" : "🙈 إخفاء"}
+                  </button>
+                </>
               )}
               {has("anime:delete") && (
-                <button className="btn s g" onClick={() => del("/api/anime/" + x.id, "حذف الأنمي وكل حلقاته؟")}>حذف</button>
+                <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/anime/" + x.id, "حذف الأنمي وكل حلقاته؟")}>🗑 حذف</button>
               )}
             </div>
           ))}
+          {!anime.length && <p className="hint">لا توجد أنميات بعد — أضف أول أنمي من الأعلى.</p>}
+
+          {editAnime && (
+            <div className="box" style={{ borderColor: "var(--cyan)" }}>
+              <h4>✏ تعديل الأنمي</h4>
+              <div className="row">
+                <input placeholder="الاسم العربي" value={editAnime.title} onChange={(x) => setEditAnime({ ...editAnime, title: x.target.value })} />
+                <input placeholder="الاسم الأصلي" value={editAnime.orig} onChange={(x) => setEditAnime({ ...editAnime, orig: x.target.value })} />
+                <input placeholder="السنة" size="5" value={editAnime.year} onChange={(x) => setEditAnime({ ...editAnime, year: x.target.value })} />
+                <select value={editAnime.category} onChange={(x) => setEditAnime({ ...editAnime, category: x.target.value })}>
+                  {CATS.map((c) => <option key={c}>{c}</option>)}
+                </select>
+                <select value={editAnime.status} onChange={(x) => setEditAnime({ ...editAnime, status: x.target.value })}>
+                  <option>مستمر</option>
+                  <option>مكتمل</option>
+                </select>
+              </div>
+              <textarea style={{ width: "100%", margin: "6px 0" }} rows={2} placeholder="الوصف" value={editAnime.description} onChange={(x) => setEditAnime({ ...editAnime, description: x.target.value })} />
+              <div className="row">
+                <label className="hint">غلاف جديد (اختياري) <input type="file" accept="image/*" onChange={(x) => setEditAnimeCover(x.target.files[0])} /></label>
+                <button className="btn c s" onClick={saveEditAnime}>حفظ</button>
+                <button className="btn g s" onClick={() => { setEditAnime(null); setEditAnimeCover(null); }}>إلغاء</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
+      {/* EPISODES TAB */}
       {tab === "ep" && has("episodes:upload") && <EpisodeManager anime={anime} reload={load} />}
 
+      {/* MANGA TAB */}
       {tab === "manga" && has("manga:manage") && (
         <div className="box">
           <h3>📚 إدارة المانجا</h3>
@@ -231,8 +358,8 @@ export default function Admin({ me }) {
           </div>
           <div className="row">
             <input style={{ flex: 1 }} placeholder="القصة والوصف" value={mg.description} onChange={(x) => setMg({ ...mg, description: x.target.value })} />
-            <input type="file" accept="image/*" onChange={(x) => setMgCover(x.target.files[0])} />
-            <button className="btn p" onClick={addManga}>إضافة مانجا</button>
+            <label className="hint">الغلاف <input type="file" accept="image/*" onChange={(x) => setMgCover(x.target.files[0])} /></label>
+            <button className="btn c" onClick={addManga}>➕ إضافة مانجا</button>
           </div>
 
           <hr style={{ borderColor: "var(--line)", margin: "16px 0" }} />
@@ -245,26 +372,21 @@ export default function Admin({ me }) {
             <input placeholder="رقم الفصل" type="number" style={{ width: 110 }} value={ch.num} onChange={(x) => setCh({ ...ch, num: x.target.value })} />
             <input placeholder="عنوان الفصل (اختياري)" value={ch.title} onChange={(x) => setCh({ ...ch, title: x.target.value })} />
           </div>
-          <textarea
-            style={{ width: "100%", margin: "6px 0" }}
-            rows={4}
-            placeholder="روابط صور الصفحات (رابط في كل سطر: https://...)"
-            value={ch.pages}
-            onChange={(x) => setCh({ ...ch, pages: x.target.value })}
-          />
-          <button className="btn p s" onClick={addChapter}>نشر الفصل</button>
+          <textarea style={{ width: "100%", margin: "6px 0" }} rows={4} placeholder="روابط صور الصفحات (رابط في كل سطر: https://...)" value={ch.pages} onChange={(x) => setCh({ ...ch, pages: x.target.value })} />
+          <button className="btn c s" onClick={addChapter}>نشر الفصل</button>
 
           <hr style={{ borderColor: "var(--line)", margin: "16px 0" }} />
           {manga.map((m) => (
             <div key={m.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
               <div className="row">
-                <b>{m.title}</b>
-                <span className="hint">{m.category} • {m.chapters?.length || 0} فصل {m.hidden ? "• مخفي" : ""}</span>
+                <b>{m.title}</b> {m.hidden && <span className="tag bad">مخفي</span>}
+                <span className="hint">{m.category} • {m.chapters?.length || 0} فصل</span>
+                <button className="btn s g" onClick={() => setEditManga({ id: m.id, title: m.title, orig: m.orig, description: m.description, category: m.category, status: m.status })}>✏ تعديل</button>
                 <button className="btn s g" onClick={async () => { await J("/api/manga/" + m.id, "PATCH", { hidden: !m.hidden }); load(); }}>
-                  {m.hidden ? "إظهار" : "إخفاء"}
+                  {m.hidden ? "👁 إظهار" : "🙈 إخفاء"}
                 </button>
                 {has("manga:delete") && (
-                  <button className="btn s g" onClick={() => del("/api/manga/" + m.id, "حذف المانجا وكل فصولها؟")}>حذف</button>
+                  <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/manga/" + m.id, "حذف المانجا وكل فصولها؟")}>🗑 حذف</button>
                 )}
               </div>
               {m.chapters?.length > 0 && (
@@ -273,7 +395,7 @@ export default function Admin({ me }) {
                     <span key={c.id} className="chip">
                       فصل {c.num}
                       {has("manga:delete") && (
-                        <button style={{ background: "none", border: 0, cursor: "pointer", color: "#ff8a8a" }} onClick={() => del("/api/manga/chapters?id=" + c.id, "حذف الفصل؟")}>×</button>
+                        <button style={{ background: "none", border: 0, cursor: "pointer", color: "#ff8da1" }} onClick={() => del("/api/manga/chapters?id=" + c.id, "حذف الفصل؟")}>×</button>
                       )}
                     </span>
                   ))}
@@ -281,27 +403,103 @@ export default function Admin({ me }) {
               )}
             </div>
           ))}
+
+          {editManga && (
+            <div className="box" style={{ borderColor: "var(--cyan)" }}>
+              <h4>✏ تعديل المانجا</h4>
+              <div className="row">
+                <input value={editManga.title} onChange={(x) => setEditManga({ ...editManga, title: x.target.value })} />
+                <input value={editManga.orig} onChange={(x) => setEditManga({ ...editManga, orig: x.target.value })} />
+                <select value={editManga.category} onChange={(x) => setEditManga({ ...editManga, category: x.target.value })}>
+                  {CATS.map((c) => <option key={c}>{c}</option>)}
+                </select>
+                <select value={editManga.status} onChange={(x) => setEditManga({ ...editManga, status: x.target.value })}>
+                  <option>مستمر</option>
+                  <option>مكتمل</option>
+                </select>
+              </div>
+              <textarea style={{ width: "100%", margin: "6px 0" }} rows={2} value={editManga.description} onChange={(x) => setEditManga({ ...editManga, description: x.target.value })} />
+              <div className="row">
+                <button className="btn c s" onClick={saveEditManga}>حفظ</button>
+                <button className="btn g s" onClick={() => setEditManga(null)}>إلغاء</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
+      {/* MUSIC TAB */}
       {tab === "music" && has("music:manage") && (
         <div className="box">
-          <h3>🎵 الموسيقى</h3>
+          <h3>🎵 إدارة الموسيقى</h3>
           <div className="row">
             <input placeholder="العنوان" value={tr.title} onChange={(x) => setTr({ ...tr, title: x.target.value })} />
             <input placeholder="الفنان / الأنمي" value={tr.artist} onChange={(x) => setTr({ ...tr, artist: x.target.value })} />
+            <input style={{ flex: 1 }} placeholder="رابط صوت https://... (اختياري بدل الملف)" value={tr.url} onChange={(x) => setTr({ ...tr, url: x.target.value })} />
+          </div>
+          <div className="row">
             <input type="file" accept="audio/*" onChange={(x) => setTr({ ...tr, file: x.target.files[0] })} />
-            <button className="btn p" onClick={addTrack}>رفع</button>
+            <button className="btn c" onClick={addTrack}>➕ إضافة مقطع</button>
           </div>
           {tracks.map((t) => (
-            <div className="row" key={t.id}>
-              {t.title} <span className="hint">{t.artist}</span>
-              <button className="btn s g" onClick={() => del("/api/music?id=" + t.id, "حذف المقطع؟")}>حذف</button>
+            <div className="row" key={t.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
+              <b>{t.title}</b> <span className="hint">{t.artist}</span> {t.hidden && <span className="tag bad">مخفي</span>}
+              <button className="btn s g" onClick={() => setEditTrack({ id: t.id, title: t.title, artist: t.artist, url: t.url })}>✏ تعديل</button>
+              <button className="btn s g" onClick={async () => { await J("/api/music", "PATCH", { id: t.id, hidden: !t.hidden }); load(); }}>
+                {t.hidden ? "👁 إظهار" : "🙈 إخفاء"}
+              </button>
+              <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/music?id=" + t.id, "حذف المقطع؟")}>🗑 حذف</button>
             </div>
           ))}
+          {editTrack && (
+            <div className="box" style={{ borderColor: "var(--cyan)" }}>
+              <h4>✏ تعديل المقطع</h4>
+              <div className="row">
+                <input value={editTrack.title} onChange={(x) => setEditTrack({ ...editTrack, title: x.target.value })} />
+                <input value={editTrack.artist} onChange={(x) => setEditTrack({ ...editTrack, artist: x.target.value })} />
+                <input style={{ flex: 1 }} value={editTrack.url} onChange={(x) => setEditTrack({ ...editTrack, url: x.target.value })} />
+                <button className="btn c s" onClick={async () => { await J("/api/music", "PATCH", editTrack); setEditTrack(null); load(); }}>حفظ</button>
+                <button className="btn g s" onClick={() => setEditTrack(null)}>إلغاء</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
+      {/* NEWS TAB */}
+      {tab === "news" && has("news:manage") && (
+        <div className="box">
+          <h3>📣 إدارة الأخبار</h3>
+          <div className="row">
+            <input style={{ flex: 1 }} placeholder="اكتب خبرًا جديدًا للأعضاء…" value={nwText} onChange={(e) => setNwText(e.target.value)} />
+            <button className="btn c" onClick={addNews}>نشر الخبر</button>
+          </div>
+          {news.map((n) => (
+            <div className="row" key={n.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                {n.text} {n.hidden && <span className="tag bad">مخفي</span>}
+              </div>
+              <button className="btn s g" onClick={() => setEditNews({ id: n.id, text: n.text })}>✏ تعديل</button>
+              <button className="btn s g" onClick={async () => { await J("/api/news", "PATCH", { id: n.id, hidden: !n.hidden }); load(); }}>
+                {n.hidden ? "👁 إظهار" : "🙈 إخفاء"}
+              </button>
+              <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/news?id=" + n.id, "حذف الخبر؟")}>🗑 حذف</button>
+            </div>
+          ))}
+          {editNews && (
+            <div className="box" style={{ borderColor: "var(--cyan)" }}>
+              <h4>✏ تعديل الخبر</h4>
+              <textarea style={{ width: "100%", margin: "6px 0" }} rows={3} value={editNews.text} onChange={(e) => setEditNews({ ...editNews, text: e.target.value })} />
+              <div className="row">
+                <button className="btn c s" onClick={async () => { await J("/api/news", "PATCH", editNews); setEditNews(null); load(); }}>حفظ</button>
+                <button className="btn g s" onClick={() => setEditNews(null)}>إلغاء</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ADS TAB */}
       {tab === "ads" && has("ads:manage") && (
         <div className="box">
           <h3>💰 الإعلانات</h3>
@@ -313,28 +511,44 @@ export default function Admin({ me }) {
               <option value="player">قبل المشاهدة (5 ثوانٍ)</option>
             </select>
             <input type="file" accept="image/*" onChange={(x) => setAd({ ...ad, file: x.target.files[0] })} />
-            <button className="btn p" onClick={addAd}>إضافة</button>
+            <button className="btn c" onClick={addAd}>إضافة</button>
           </div>
           {ads.map((x) => (
-            <div className="row" key={x.id}>
+            <div className="row" key={x.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <b>{x.title}</b>
               <span className="tag">{x.slot}</span>
-              <span className="hint">مشاهدات {x.views} • نقرات {x.clicks} {x.active ? "" : "• موقوف"}</span>
+              <span className="hint">مشاهدات {x.views} • نقرات {x.clicks} {x.active ? "" : "• مخفي"}</span>
+              <button className="btn s g" onClick={() => setEditAd({ id: x.id, title: x.title, url: x.url, slot: x.slot })}>✏ تعديل</button>
               <button className="btn s g" onClick={async () => { await J("/api/ads", "PATCH", { id: x.id, active: !x.active }); load(); }}>
-                {x.active ? "إيقاف" : "تفعيل"}
+                {x.active ? "🙈 إخفاء" : "👁 إظهار"}
               </button>
-              <button className="btn s g" onClick={() => del("/api/ads?id=" + x.id, "حذف الإعلان؟")}>حذف</button>
+              <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/ads?id=" + x.id, "حذف الإعلان؟")}>🗑 حذف</button>
             </div>
           ))}
-          <p className="hint">أعضاء Premium لا يرون الإعلانات.</p>
+          {editAd && (
+            <div className="box" style={{ borderColor: "var(--cyan)" }}>
+              <h4>✏ تعديل الإعلان</h4>
+              <div className="row">
+                <input value={editAd.title} onChange={(x) => setEditAd({ ...editAd, title: x.target.value })} />
+                <input style={{ flex: 1 }} value={editAd.url} onChange={(x) => setEditAd({ ...editAd, url: x.target.value })} />
+                <select value={editAd.slot} onChange={(x) => setEditAd({ ...editAd, slot: x.target.value })}>
+                  <option value="home">الرئيسية والأنمي</option>
+                  <option value="player">قبل المشاهدة (5 ثوانٍ)</option>
+                </select>
+                <button className="btn c s" onClick={async () => { await J("/api/ads", "PATCH", editAd); setEditAd(null); load(); }}>حفظ</button>
+                <button className="btn g s" onClick={() => setEditAd(null)}>إلغاء</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
+      {/* USERS TAB */}
       {tab === "users" && has("users:view") && (
         <div className="box">
-          <h3>المستخدمون والرتب ({users.length})</h3>
+          <h3>👥 المستخدمون والرتب ({users.length})</h3>
           {!isSuper && (
-            <p className="hint">بصفتك أدمن مساعد يمكنك حظر/فك حظر الأعضاء العاديين فقط. تغيير الرتب وPremium والحذف للأدمن الرئيسي فقط.</p>
+            <p className="hint">بصفتك أدمن مساعد يمكنك حظر/فك حظر الأعضاء العاديين فقط.</p>
           )}
           {users.map((u) => {
             const lockedAdmin = u.role === "ADMIN" || u.isLockedAdmin;
@@ -356,23 +570,20 @@ export default function Admin({ me }) {
                     value={ASSIGNABLE_ROLES.includes(u.role) ? u.role : "USER"}
                     onChange={async (ev) => {
                       const r = await J("/api/admin/users", "PATCH", { id: u.id, role: ev.target.value });
-                      if (r.error) return ok(r.error);
-                      ok(`تم تغيير رتبة ${u.name} إلى ${ROLE_LABELS[ev.target.value]}`);
+                      if (r.error) return say(r.error, true);
+                      say(`تم تغيير رتبة ${u.name} إلى ${ROLE_LABELS[ev.target.value]}`);
                       load();
                     }}
                   >
-                    {ASSIGNABLE_ROLES.map((rk) => (
-                      <option key={rk} value={rk}>{ROLE_LABELS[rk]}</option>
-                    ))}
+                    {ASSIGNABLE_ROLES.map((rk) => <option key={rk} value={rk}>{ROLE_LABELS[rk]}</option>)}
                   </select>
                 )}
 
-                {canBanThis &&
-                  (u.banned ? (
-                    <button className="btn s" onClick={async () => { await J("/api/admin/users", "PATCH", { id: u.id, banned: false }); load(); }}>رفع الحظر</button>
-                  ) : (
-                    <button className="btn s g" onClick={async () => { const r = prompt("سبب الحظر؟"); if (r !== null) { await J("/api/admin/users", "PATCH", { id: u.id, banned: true, banReason: r }); load(); } }}>حظر</button>
-                  ))}
+                {canBanThis && (u.banned ? (
+                  <button className="btn s" onClick={async () => { await J("/api/admin/users", "PATCH", { id: u.id, banned: false }); load(); }}>رفع الحظر</button>
+                ) : (
+                  <button className="btn s g" onClick={async () => { const r = prompt("سبب الحظر؟"); if (r !== null) { await J("/api/admin/users", "PATCH", { id: u.id, banned: true, banReason: r }); load(); } }}>حظر</button>
+                ))}
 
                 {isSuper && [7, 15, 30].map((d) => (
                   <button key={d} className="btn s g" onClick={async () => { await J("/api/admin/users", "PATCH", { id: u.id, days: d, tier: u.tier || 1 }); load(); }}>+{d} يوم</button>
@@ -381,7 +592,7 @@ export default function Admin({ me }) {
                   <button className="btn s g" onClick={async () => { await J("/api/admin/users", "PATCH", { id: u.id, clearPremium: true }); load(); }}>إلغاء Premium</button>
                 )}
                 {isSuper && !lockedAdmin && u.id !== me.id && (
-                  <button className="btn s g" onClick={() => del("/api/admin/users?id=" + u.id, "حذف الحساب؟")}>حذف</button>
+                  <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/admin/users?id=" + u.id, "حذف الحساب؟")}>🗑 حذف</button>
                 )}
               </div>
             );
@@ -389,11 +600,12 @@ export default function Admin({ me }) {
         </div>
       )}
 
+      {/* PAYMENTS TAB */}
       {tab === "pay" && has("payments:manage") && (
         <div className="box">
-          <h3>طلبات الدفع والتبرعات</h3>
+          <h3>💳 طلبات الدفع والتبرعات</h3>
           {pays.map((p) => (
-            <div className="row" key={p.id}>
+            <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <b>{p.user.name}</b>
               <span className="tag">{p.kind === "premium" ? "Premium " + p.plan : "تبرع"} {p.amount} ج</span>
               <span className="hint">{p.phone} • {p.ref} • {p.status}</span>

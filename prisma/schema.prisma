@@ -11,8 +11,13 @@ model User {
   name         String
   passHash     String
   photo        String     @default("")
-  bio          String     @default("")
-  role         String     @default("USER")
+  bio             String     @default("")
+  banner          String     @default("")
+  adminTitle      String     @default("")
+  statusText      String     @default("")
+  social          String     @default("")
+  frameStyle      String     @default("default")
+  role            String     @default("USER")
   banned       Boolean    @default(false)
   banReason    String     @default("")
   tier         Int        @default(0)
@@ -65,7 +70,8 @@ model Episode {
   thumbnailUrl String     @default("")
   hlsUrl       String     @default("")
   duration     Float?
-  publishAt DateTime   @default(now())
+  hidden       Boolean    @default(false)
+  publishAt    DateTime   @default(now())
   createdAt DateTime   @default(now())
   progress  Progress[]
 }
@@ -102,6 +108,7 @@ model Payment {
 model News {
   id        String   @id @default(cuid())
   text      String
+  hidden    Boolean  @default(false)
   createdAt DateTime @default(now())
 }
 model Comment {
@@ -126,6 +133,7 @@ model Track {
   title     String
   artist    String   @default("")
   url       String
+  hidden    Boolean  @default(false)
   createdAt DateTime @default(now())
 }
 model Ad {

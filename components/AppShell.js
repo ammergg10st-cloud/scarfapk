@@ -125,9 +125,21 @@ function ShellInner({ user, isAdmin, canPanel, tier, children }) {
             👤 ملفي
           </Link>
           {(isAdmin || canPanel) && (
-            <Link href="/admin" className={pathname === "/admin" ? "on" : ""} onClick={close}>
-              ⚙ {isAdmin ? "الإدارة" : "لوحة الطاقم"}
-            </Link>
+            <>
+              <h4 style={{ color: "var(--org)" }}>أدوات النشر والإدارة</h4>
+              <Link href="/admin?tab=anime" className={pathname === "/admin" && params.get("tab") === "anime" ? "on" : ""} onClick={close}>
+                ➕ إضافة أنمي
+              </Link>
+              <Link href="/admin?tab=ep" className={pathname === "/admin" && params.get("tab") === "ep" ? "on" : ""} onClick={close}>
+                📤 رفع حلقة
+              </Link>
+              <Link href="/admin?tab=manga" className={pathname === "/admin" && params.get("tab") === "manga" ? "on" : ""} onClick={close}>
+                📚 إدارة المانجا
+              </Link>
+              <Link href="/admin" className={pathname === "/admin" && !params.get("tab") ? "on" : ""} onClick={close}>
+                ⚙ {isAdmin ? "لوحة الإدارة الكاملة" : "لوحة الطاقم"}
+              </Link>
+            </>
           )}
           <Link href="/premium" className={pathname === "/premium" ? "on" : ""} onClick={close}>
             👑 Premium

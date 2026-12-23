@@ -13,8 +13,14 @@ export const POST = guard(async (req) => {
 });
 export const PATCH = guard(async (req) => {
   await needAdmin();
-  const { id, active } = await req.json();
-  return Response.json(await db.ad.update({ where: { id }, data: { active: !!active } }));
+  const b = await req.json();
+  const d = {};
+  if ("active" in b) d.active = !!b.active;
+  if (typeof b.title === "string" && b.title.trim()) d.title = b.title.trim().slice(0, 200);
+  if (typeof b.url === "string" && /^https:\/\//.test(b.url.trim())) d.url = b.url.trim();
+  if (["home", "side", "player"].includes(b.slot)) d.slot = b.slot;
+  if (typeof b.img === "string") d.img = b.img;
+  return Response.json(await db.ad.update({ where: { id: b.id }, data: d }));
 });
 export const DELETE = guard(async (req) => {
   await needAdmin();

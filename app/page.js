@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { getUser, isAdmin } from "@/lib/auth";
+import { getUser, isAdmin, isStaff, can } from "@/lib/auth";
 import { pickAd } from "@/lib/ads";
 import AdBanner from "@/components/AdBanner";
 import Hero from "@/components/Hero";
@@ -35,13 +35,13 @@ async function HomeInner({ searchParams }) {
       take: 24,
     }),
     db.episode.findMany({
-      where: { publishAt: { lte: now }, uploadStatus: "ready", anime: { hidden: false } },
+      where: { hidden: false, publishAt: { lte: now }, uploadStatus: "ready", anime: { hidden: false } },
       orderBy: { publishAt: "desc" },
       take: 12,
       include: { anime: true },
     }),
     db.episode.findMany({
-      where: { publishAt: { gt: now }, anime: { hidden: false } },
+      where: { hidden: false, publishAt: { gt: now }, anime: { hidden: false } },
       orderBy: { publishAt: "asc" },
       take: 5,
       include: { anime: true },
@@ -116,6 +116,18 @@ async function HomeInner({ searchParams }) {
   return (
     <>
       {!filtered && <Hero firstAnimeId={anime[0]?.id} />}
+
+      {isStaff(u) && (
+        <div className="box" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", borderColor: "var(--cyan)" }}>
+          <b style={{ fontSize: 14 }}>⚡ أدوات النشر السريعة</b>
+          <div className="row" style={{ margin: 0 }}>
+            {can(u, "anime:create") && <Link href="/admin?tab=anime" className="btn c s">➕ إضافة أنمي</Link>}
+            {can(u, "episodes:upload") && <Link href="/admin?tab=ep" className="btn p s">📤 رفع حلقة</Link>}
+            {can(u, "manga:manage") && <Link href="/admin?tab=manga" className="btn g s">📚 إضافة مانجا</Link>}
+            <Link href="/admin" className="btn g s">⚙ إدارة المحتوى</Link>
+          </div>
+        </div>
+      )}
 
       <div className="cols">
         <div>

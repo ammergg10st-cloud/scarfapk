@@ -11,11 +11,11 @@ export default async function Watch({ params }) {
   if (!u) redirect("/login");
   const canHidden = can(u, "anime:read_hidden");
   let e = await db.episode.findUnique({ where: { id: params.id }, include: { anime: { include: { episodes: { orderBy: [{ season: "asc" }, { num: "asc" }] } } } } });
-  if (!e || (e.anime.hidden && !canHidden) || (e.publishAt > new Date() && !canHidden)) notFound();
+  if (!e || (e.anime.hidden && !canHidden) || (e.hidden && !canHidden) || (e.publishAt > new Date() && !canHidden)) notFound();
   if (e.streamUid && ["uploading", "processing"].includes(e.uploadStatus)) { try { const s = await syncEpisode(e); e = { ...e, ...s }; } catch {} }
   const playable = e.uploadStatus === "ready" && (e.hlsUrl || e.videoUrl);
   if (!playable && !canHidden) return (<div className="box" style={{ textAlign: "center" }}><h3>الحلقة قيد التجهيز</h3><p className="hint">{e.uploadStatus === "failed" ? "حدثت مشكلة في هذه الحلقة. تواصل مع الإدارة." : "ستكون متاحة خلال دقائق."}</p><Link className="btn g" href={`/anime/${e.animeId}`}>← رجوع</Link></div>);
-  const L = e.anime.episodes.filter((x) => (x.publishAt <= new Date() && x.uploadStatus === "ready") || x.id === e.id), i = L.findIndex((x) => x.id === e.id);
+  const L = e.anime.episodes.filter((x) => (!x.hidden && x.publishAt <= new Date() && x.uploadStatus === "ready") || x.id === e.id), i = L.findIndex((x) => x.id === e.id);
   const pr = await db.progress.findUnique({ where: { userId_episodeId: { userId: u.id, episodeId: e.id } } });
   const ad = await pickAd("player", u);
   return (<>
