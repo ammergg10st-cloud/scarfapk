@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, isStaff, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys } from "@/lib/perks.mjs";
-import { UNIQUE_FRAME_KEYS } from "@/lib/themes";
+import { UNIQUE_FRAME_KEYS, BANNER_DECOS } from "@/lib/themes";
 import ProfileForm from "@/components/ProfileForm";
 
 export const dynamic = "force-dynamic";
@@ -78,9 +78,17 @@ export default async function Profile() {
     .filter((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > nowTs)
     .map((r) => ({ frameKey: r.frameKey, expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null }));
   const ownedPaidKeys = activePaidKeys(decoRows);
+  const ownedBannerKeys = activeDecos
+    .filter((r) => r.frameKey.startsWith("banner:"))
+    .map((r) => r.frameKey.slice(7));
   const safeFrame = isAdmin(u) || perks.frames.includes(u.frameStyle) || ownedPaidKeys.includes(u.frameStyle)
     ? u.frameStyle || "default"
     : "default";
+  const bMeta = u.bannerDeco ? BANNER_DECOS[u.bannerDeco] : null;
+  const safeBannerDeco =
+    !bMeta || isAdmin(u) || (!bMeta.ownerOnly && (!bMeta.paid || ownedBannerKeys.includes(u.bannerDeco)))
+      ? u.bannerDeco || ""
+      : "";
 
   let stats = null;
   if (staff) {
@@ -103,7 +111,7 @@ export default async function Profile() {
         bio: u.bio,
         photo: u.photo,
         banner: u.banner || "",
-        bannerDeco: u.bannerDeco || "",
+        bannerDeco: safeBannerDeco,
         adminTitle: u.adminTitle || "",
         statusText: u.statusText || "",
         social: u.social || "",

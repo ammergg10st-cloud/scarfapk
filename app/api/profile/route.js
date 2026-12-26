@@ -52,8 +52,24 @@ export const PATCH = guard(async (req) => {
 
   if (perks.canBanner && "bannerDeco" in b && typeof b.bannerDeco === "string") {
     const key = b.bannerDeco.trim();
-    if (key === "" || key === "none") d.bannerDeco = "";
-    else if (BANNER_DECOS[key]) d.bannerDeco = key;
+    if (key === "" || key === "none") {
+      d.bannerDeco = "";
+    } else if (BANNER_DECOS[key]) {
+      const meta = BANNER_DECOS[key];
+      if (meta.ownerOnly && !isAdmin(u)) {
+        return Response.json({ error: "هذا البانر مخصص للأدمن الرئيسي فقط!" }, { status: 403 });
+      }
+      if (meta.paid && !isAdmin(u)) {
+        const own = await db.userDecoration
+          .findFirst({ where: { userId: u.id, frameKey: `banner:${key}` }, select: { expiresAt: true } })
+          .catch(() => null);
+        const active = own && (!own.expiresAt || new Date(own.expiresAt).getTime() > Date.now());
+        if (!active) {
+          return Response.json({ error: "هذه الزينة مدفوعة (25 ج.م) أو غير مفعّلة لحسابك" }, { status: 403 });
+        }
+      }
+      d.bannerDeco = key;
+    }
   }
   if (perks.canCustomTitle && typeof b.adminTitle === "string") {
     d.adminTitle = b.adminTitle.trim().slice(0, 60);

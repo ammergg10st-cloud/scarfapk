@@ -62,12 +62,18 @@ export default function AvatarDecorationPicker({
   }
 
   const unlocked = new Set(unlockedKeys || FREE_FRAME_KEYS);
-  for (const k of ownedMap.keys()) unlocked.add(k);
+  for (const k of ownedMap.keys()) {
+    if (!FRAMES[k]?.ownerOnly || isAdmin) unlocked.add(k);
+  }
   if (isAdmin) {
     for (const k of PAID_FRAME_KEYS) unlocked.add(k);
+    for (const [k, v] of Object.entries(FRAMES)) {
+      if (v?.ownerOnly) unlocked.add(k);
+    }
   }
 
   const previewFrame = FRAMES[previewKey] || FRAMES.default;
+  const isOwnerOnlyPreview = Boolean(previewFrame.ownerOnly);
   const isPaidPreview = Boolean(previewFrame.paid);
   const isUniquePreview = Boolean(previewFrame.unique);
   const previewUniqueState = isUniquePreview ? takenUnique?.[previewKey] || null : null;
@@ -75,7 +81,7 @@ export default function AvatarDecorationPicker({
   const previewPendingByOther = Boolean(!isAdmin && previewUniqueState?.pending && !previewUniqueState?.pendingByMe);
   const previewPendingByMe = Boolean(!isAdmin && previewUniqueState?.pending && previewUniqueState?.pendingByMe);
   const previewBlockedUnique = previewTakenByOther || previewPendingByOther;
-  const previewLocked = Boolean((previewFrame.premium || previewFrame.paid) && !unlocked.has(previewKey));
+  const previewLocked = Boolean((previewFrame.premium || previewFrame.paid || previewFrame.ownerOnly) && !unlocked.has(previewKey));
   const previewExpiry = ownedMap.has(previewKey) ? ownedMap.get(previewKey) : undefined;
   const requiredTier = Number(previewFrame.minTier || 1);
   const requiredTierName = TIER_NAMES[requiredTier] || "Premium";
@@ -139,6 +145,10 @@ export default function AvatarDecorationPicker({
             <button type="button" className="deco-save-btn" onClick={applySelection}>
               اختيار
             </button>
+          ) : isOwnerOnlyPreview ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#f5d0fe", cursor: "not-allowed" }}>
+              للمالك فقط
+            </span>
           ) : isPaidPreview && previewBlockedUnique ? (
             <span className="deco-save-btn" style={{ background: "#2d2638", color: "#fca5a5", cursor: "not-allowed" }}>
               1/1 محجوز
@@ -184,7 +194,11 @@ export default function AvatarDecorationPicker({
               1/1 حصري لشخص واحد
             </span>
           )}
-          {previewLocked && isPaidPreview && previewTakenByOther ? (
+          {previewLocked && isOwnerOnlyPreview ? (
+            <span className="tag" style={{ fontSize: 11, background: "#3b1750", color: "#f5d0fe", borderColor: "#c084fc88" }}>
+              👑 حصري للمالك / الأدمن الرئيسي فقط
+            </span>
+          ) : previewLocked && isPaidPreview && previewTakenByOther ? (
             <span className="tag" style={{ fontSize: 11, background: "#3b1721", color: "#fca5a5", borderColor: "#ef444488" }}>
               ⛔ تم استخدامه/امتلاكه بالفعل (1/1)
             </span>
@@ -275,7 +289,13 @@ export default function AvatarDecorationPicker({
                       {isUq && (
                         <span className="deco-unique-pill">1/1</span>
                       )}
-                      {soldOut ? (
+                      {f.ownerOnly ? (
+                        isAdmin ? (
+                          <span className="deco-unique-pill">👑 خاص</span>
+                        ) : (
+                          <span className="deco-price-badge sold">للمالك</span>
+                        )
+                      ) : soldOut ? (
                         <span className="deco-price-badge sold">مباع</span>
                       ) : pendingOther ? (
                         <span className="deco-price-badge sold">محجوز</span>
@@ -416,6 +436,10 @@ export default function AvatarDecorationPicker({
               </div>
               {payMsg && <p style={{ margin: 0, fontSize: 12, color: "var(--cyan)", textAlign: "center" }}>{payMsg}</p>}
             </div>
+          ) : previewLocked && isOwnerOnlyPreview ? (
+            <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.8, cursor: "not-allowed", color: "#f5d0fe" }}>
+              👑 هذا الإطار حصري للمالك / الأدمن الرئيسي فقط
+            </button>
           ) : previewLocked && isPaidPreview && previewBlockedUnique ? (
             <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.72, cursor: "not-allowed", color: "#fca5a5" }}>
               {previewTakenByOther

@@ -5,7 +5,7 @@ import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
 import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
-import { FRAMES, PAID_FRAME_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
 import CategoryPicker from "./CategoryPicker";
 import ImagePreview from "./ImagePreview";
 
@@ -1592,7 +1592,17 @@ export default function Admin({ me, initialTab = "" }) {
                   </button>
                 )}
                 {isSuper && !lockedAdmin && u.id !== me.id && (
-                  <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/admin/users?id=" + u.id, "حذف الحساب؟")}>🗑 حذف</button>
+                  <button
+                    className="btn s g"
+                    style={{ color: "#ff8da1" }}
+                    onClick={() => {
+                      const ok1 = confirm(`⚠️ تحذير: هل أنت متأكد من حذف حساب «${u.name}» (${u.email})؟`);
+                      if (!ok1) return;
+                      del("/api/admin/users?id=" + u.id, `تأكيد أخير: سيتم حذف «${u.email}» نهائيًا ولا يمكن التراجع!`);
+                    }}
+                  >
+                    🗑 حذف
+                  </button>
                 )}
               </div>
             );
@@ -1624,6 +1634,11 @@ export default function Admin({ me, initialTab = "" }) {
                       </option>
                     );
                   })}
+                  {PAID_BANNER_KEYS.map((k) => (
+                    <option key={`banner:${k}`} value={`banner:${k}`}>
+                      🖼️ {BANNER_DECOS[k]?.n || k} (بانر)
+                    </option>
+                  ))}
                 </select>
                 <label className="row" style={{ margin: 0, gap: 5, fontSize: 13 }}>
                   <input
@@ -1677,7 +1692,9 @@ export default function Admin({ me, initialTab = "" }) {
                   <div className="row" style={{ margin: 0, gap: 6 }}>
                     {userDecos.map((d) => (
                       <span key={d.frameKey} className="tag gold" style={{ gap: 6 }}>
-                        {FRAMES[d.frameKey]?.n || d.frameKey}
+                        {d.frameKey.startsWith("banner:")
+                          ? `🖼️ ${BANNER_DECOS[d.frameKey.slice(7)]?.n || d.frameKey}`
+                          : FRAMES[d.frameKey]?.n || d.frameKey}
                         <small style={{ opacity: 0.85 }}>
                           ({d.expiresAt ? new Date(d.expiresAt).toLocaleDateString("ar-EG") : "دائم"})
                         </small>
@@ -1728,7 +1745,9 @@ export default function Admin({ me, initialTab = "" }) {
             <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <b>{p.user.name}</b>
               <span className="tag">
-                {p.kind === "decoration"
+                {p.kind === "banner_deco"
+                  ? `بانر: ${BANNER_DECOS[String(p.ref || "").match(/^BDECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "حصري"}`
+                  : p.kind === "decoration"
                   ? `إطار: ${FRAMES[String(p.ref || "").match(/^DECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "JoJo"}`
                   : p.kind === "premium"
                   ? p.plan === 250

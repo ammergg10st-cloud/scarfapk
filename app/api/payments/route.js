@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { needUser, needAdmin, guard } from "@/lib/auth";
-import { FRAMES, PAID_FRAME_KEYS, PAID_FRAME_PRICE, UNIQUE_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, OWNER_ONLY_BANNER_KEYS, PAID_FRAME_PRICE, UNIQUE_FRAME_KEYS } from "@/lib/themes";
 import { notifyAdmins, notifyUser } from "@/lib/notify";
 
 const PLAN_CONFIG = {
@@ -30,8 +30,40 @@ export const POST = guard(async (req) => {
   if (!/^\d{11,12}$/.test(phone)) return Response.json({ error: "رقم الهاتف لازم يكون 11 أو 12 رقم" }, { status: 400 });
   if (!b.ref?.trim()) return Response.json({ error: "اكتب رقم العملية" }, { status: 400 });
 
+  if (b.kind === "banner_deco") {
+    const bannerKey = String(b.bannerKey || "").trim();
+    if (OWNER_ONLY_BANNER_KEYS.includes(bannerKey)) {
+      return Response.json({ error: "هذا البانر مخصص للمالك/الأدمن الرئيسي فقط ولا يمكن شراؤه!" }, { status: 403 });
+    }
+    if (!PAID_BANNER_KEYS.includes(bannerKey)) {
+      return Response.json({ error: "زينة بانر غير صالحة" }, { status: 400 });
+    }
+    const cleanRef = b.ref.trim().slice(0, 40);
+    const p = await db.payment.create({
+      data: {
+        userId: u.id,
+        kind: "banner_deco",
+        plan: PAID_FRAME_PRICE,
+        amount: PAID_FRAME_PRICE,
+        phone,
+        ref: `BDECO:${bannerKey}|${cleanRef}`,
+        receipt: typeof b.receipt === "string" && b.receipt.startsWith(process.env.R2_PUBLIC_URL || "~") ? b.receipt : "",
+      },
+    });
+    await notifyAdmins({
+      title: `🖼️ طلب شراء بانر: ${BANNER_DECOS[bannerKey]?.n || bannerKey}`,
+      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}`,
+      link: "/admin?tab=pay",
+      kind: "sub_admin",
+    });
+    return Response.json({ ok: true, id: p.id });
+  }
+
   if (b.kind === "decoration") {
     const frameKey = String(b.frameKey || "").trim();
+    if (OWNER_ONLY_FRAME_KEYS.includes(frameKey)) {
+      return Response.json({ error: "هذا الإطار مخصص للمالك/الأدمن الرئيسي فقط ولا يمكن شراؤه!" }, { status: 403 });
+    }
     if (!PAID_FRAME_KEYS.includes(frameKey)) {
       return Response.json({ error: "إطار غير صالح" }, { status: 400 });
     }
@@ -130,6 +162,23 @@ export const PATCH = guard(async (req) => {
         where: { id: p.userId },
         data: { tier: cfg.tier, premiumUntil: new Date(+base + cfg.days * 864e5) },
       });
+    } else if (p.kind === "banner_deco") {
+      const m = String(p.ref || "").match(/^BDECO:([a-z0-9_]+)\|(.*)$/i);
+      const bannerKey = m?.[1] || "";
+      if (bannerKey && PAID_BANNER_KEYS.includes(bannerKey)) {
+        await db.userDecoration.upsert({
+          where: { userId_frameKey: { userId: p.userId, frameKey: `banner:${bannerKey}` } },
+          create: { userId: p.userId, frameKey: `banner:${bannerKey}`, expiresAt: null, grantedBy: me.name || "Admin" },
+          update: { expiresAt: null, grantedBy: me.name || "Admin" },
+        });
+        await notifyUser({
+          userId: p.userId,
+          title: `🎉 تم تفعيل ${BANNER_DECOS[bannerKey]?.n || bannerKey}`,
+          body: "شكرًا لشرائك! زينة البانر الآن ملكك بشكل دائم — ادخل بروفايلك لتطبيقها.",
+          link: "/profile",
+          kind: "deco_gift",
+        });
+      }
     } else if (p.kind === "decoration") {
       const info = parseDecoRef(p.ref);
       if (info && PAID_FRAME_KEYS.includes(info.frameKey)) {

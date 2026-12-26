@@ -139,11 +139,6 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
               >
                 ✨ تحديد البانر
               </button>
-              {f.banner && (
-                <button type="button" className="btn g s" style={{ background: "#07071acc" }} onClick={() => setF({ ...f, banner: "" })}>
-                  حذف الغلاف
-                </button>
-              )}
             </div>
           )}
         </div>
@@ -194,7 +189,16 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
                 onChange={onPickPhoto}
               />
             </label>
-            <button type="button" className="btn s g" onClick={() => setF({ ...f, photo: "" })}>حذف الصورة</button>
+            <button
+              type="button"
+              className="btn s g"
+              onClick={() => {
+                if (!f.photo) return;
+                if (confirm("هل أنت متأكد من حذف صورتك الشخصية؟")) setF({ ...f, photo: "" });
+              }}
+            >
+              حذف الصورة
+            </button>
             <button type="button" className="btn s p" onClick={() => setDecoOpen(true)}>✨ زينة وإطار الصورة</button>
             <Link href={`/u/${user.id}`} className="btn c s">👁 بروفايلي العام</Link>
             <Link href="/members" className="btn g s">👥 الأعضاء والمبدعون</Link>
@@ -426,6 +430,9 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
         name={f.name}
         frameKey={f.frameStyle}
         currentKey={f.bannerDeco || "none"}
+        activeDecorations={activeDecorations}
+        isAdmin={isSuper}
+        payNumber={payNumber}
         onSelect={(nextKey) => {
           setF((cur) => ({ ...cur, bannerDeco: nextKey }));
           const nm = nextKey ? BANNER_DECOS[nextKey]?.n || nextKey : "بدون زينة";

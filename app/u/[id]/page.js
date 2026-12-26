@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys, isFrameAllowed } from "@/lib/perks.mjs";
-import { FRAMES, THEMES } from "@/lib/themes";
+import { FRAMES, THEMES, BANNER_DECOS } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
@@ -50,6 +50,14 @@ export default async function PublicProfilePage({ params }) {
     .findMany({ where: { userId: user.id }, select: { frameKey: true, expiresAt: true } })
     .catch(() => []);
   const ownedPaid = activePaidKeys(decoRows);
+  const ownedBanners = decoRows
+    .filter((r) => typeof r.frameKey === "string" && r.frameKey.startsWith("banner:") && (!r.expiresAt || new Date(r.expiresAt).getTime() > Date.now()))
+    .map((r) => r.frameKey.slice(7));
+  const bMeta = user.bannerDeco ? BANNER_DECOS[user.bannerDeco] : null;
+  const displayBannerDeco =
+    !bMeta || info.isAdmin || (!bMeta.ownerOnly && (!bMeta.paid || ownedBanners.includes(user.bannerDeco)))
+      ? user.bannerDeco || ""
+      : "";
   const displayFrameKey = isFrameAllowed(user.frameStyle, user, tier, ownedPaid) ? user.frameStyle : "default";
   const frameObj = FRAMES[displayFrameKey] || FRAMES.default;
   const themeObj = THEMES[user.theme] || THEMES.default;
@@ -87,7 +95,7 @@ export default async function PublicProfilePage({ params }) {
             borderBottom: "1px solid var(--line)",
           }}
         >
-          <BannerOverlay decoKey={user.bannerDeco} />
+          <BannerOverlay decoKey={displayBannerDeco} />
         </div>
         <div className="prof-head">
           <div className="prof-av-row">

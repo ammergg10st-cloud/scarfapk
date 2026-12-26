@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { can, effectiveRole, isAllowedAdminEmail, ROLES, ASSIGNABLE_ROLES } from "../lib/roles.mjs";
-import { activePaidKeys, isFrameAllowed, profilePerks, UNIQUE_DECO_KEYS } from "../lib/perks.mjs";
+import { activePaidKeys, isFrameAllowed, profilePerks, OWNER_ONLY_DECO_KEYS } from "../lib/perks.mjs";
 
 const ENV = "mhanedeman@gmail.com";
 let n = 0;
@@ -109,7 +109,7 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
   assert.equal(pAdmin.frames.includes("jjk_gojo"), true);
   assert.equal(pAdmin.frames.includes("jjk_maki"), true);
   assert.equal(pAdmin.frames.includes("jjk_yuji"), true);
-  assert.equal(UNIQUE_DECO_KEYS.includes("jjk_toji"), true);
+  assert.equal(OWNER_ONLY_DECO_KEYS.includes("jjk_toji"), true);
   assert.equal(pLite.frames.length, 13); // 10 free + 3 Lite
   assert.equal(pPlus.frames.length, 17); // +4 Plus
   assert.equal(pMax.frames.length, 22);  // +5 Max
@@ -140,7 +140,7 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
   assert.equal(isFrameAllowed("jojo_bruno", user, 0, owned, ENV), true);
   assert.equal(isFrameAllowed("jojo_kira", user, 0, owned, ENV), false);
   assert.equal(isFrameAllowed("jjk_toji", user, 0, owned, ENV), false);
-  assert.equal(isFrameAllowed("jjk_toji", user, 0, ["jjk_toji"], ENV), true);
+  assert.equal(isFrameAllowed("jjk_toji", user, 0, ["jjk_toji"], ENV), false); // Owner/Super Admin ONLY!
   assert.equal(isFrameAllowed("jojo_jotaro", superAdmin, 0, [], ENV), true);
   assert.equal(isFrameAllowed("jjk_toji", superAdmin, 0, [], ENV), true);
   assert.equal(pAdmin.canCustomTitle, true);

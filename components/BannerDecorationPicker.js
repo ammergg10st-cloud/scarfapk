@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BANNER_DECOS, BANNER_DECO_KEYS } from "@/lib/themes";
+import { BANNER_DECOS, BANNER_DECO_KEYS, PAID_FRAME_PRICE } from "@/lib/themes";
 import AvatarFrame from "./AvatarFrame";
 import BannerOverlay from "./BannerOverlay";
 
@@ -13,10 +13,17 @@ export default function BannerDecorationPicker({
   name = "S",
   frameKey = "default",
   currentKey = "none",
+  activeDecorations = [],
+  isAdmin = false,
+  payNumber = "01556582484",
   onSelect,
 }) {
   const [previewKey, setPreviewKey] = useState(currentKey || "none");
   const [mounted, setMounted] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [payForm, setPayForm] = useState({ phone: "", ref: "" });
+  const [payMsg, setPayMsg] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -25,6 +32,8 @@ export default function BannerDecorationPicker({
   useEffect(() => {
     if (open) {
       setPreviewKey(currentKey && BANNER_DECOS[currentKey] ? currentKey : "none");
+      setBuying(false);
+      setPayMsg("");
     }
   }, [open, currentKey]);
 
@@ -39,11 +48,63 @@ export default function BannerDecorationPicker({
 
   if (!mounted || !open) return null;
 
+  const ownedBanners = new Map();
+  for (const d of activeDecorations || []) {
+    if (typeof d?.frameKey === "string" && d.frameKey.startsWith("banner:")) {
+      ownedBanners.set(d.frameKey.slice(7), d.expiresAt || null);
+    }
+  }
+
   const previewItem = BANNER_DECOS[previewKey] || BANNER_DECOS.none;
+  const isOwnerOnly = Boolean(previewItem.ownerOnly);
+  const isPaid = Boolean(previewItem.paid);
+  const isUnlocked =
+    previewKey === "none" ||
+    isAdmin ||
+    (!isOwnerOnly && (!isPaid || ownedBanners.has(previewKey)));
+  const previewExpiry = ownedBanners.get(previewKey);
+
   const apply = () => {
+    if (!isUnlocked) return;
     onSelect?.(previewKey === "none" ? "" : previewKey);
     onClose?.();
   };
+
+  async function copyNumber() {
+    try {
+      await navigator.clipboard.writeText(payNumber);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  }
+
+  async function submitPurchase() {
+    setPayMsg("");
+    const phone = payForm.phone.replace(/\D/g, "");
+    if (!/^\d{11,12}$/.test(phone)) return setPayMsg("رقم الهاتف لازم يكون 11 أو 12 رقم");
+    if (!payForm.ref.trim()) return setPayMsg("اكتب رقم عملية التحويل");
+    const r = await fetch("/api/payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "banner_deco",
+        bannerKey: previewKey,
+        phone,
+        ref: payForm.ref.trim(),
+      }),
+    });
+    if (r.status === 401) {
+      location.href = "/login";
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      setPayMsg("✅ تم إرسال طلب شراء زينة البانر! هتفتحلك دائمًا بعد تأكيد التحويل.");
+      setPayForm({ phone: "", ref: "" });
+    } else {
+      setPayMsg(j.error || "تعذر إرسال الطلب");
+    }
+  }
 
   return createPortal(
     <div
@@ -60,9 +121,19 @@ export default function BannerDecorationPicker({
             ✕
           </button>
           <h3>✨ تحديد زينة البانر</h3>
-          <button type="button" className="deco-save-btn" onClick={apply}>
-            اختيار
-          </button>
+          {isUnlocked ? (
+            <button type="button" className="deco-save-btn" onClick={apply}>
+              اختيار
+            </button>
+          ) : isOwnerOnly ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#f5d0fe", cursor: "not-allowed" }}>
+              للمالك فقط
+            </span>
+          ) : (
+            <button type="button" className="deco-save-btn vip" onClick={() => setBuying(true)}>
+              {PAID_FRAME_PRICE} ج.م
+            </button>
+          )}
         </div>
 
         {/* Live Discord-style banner preview */}
@@ -82,9 +153,27 @@ export default function BannerDecorationPicker({
           </div>
           <div className="deco-preview-label" style={{ borderBottom: 0, paddingBottom: 0 }}>
             <b>{previewItem.n}</b>
-            <span className="hint" style={{ fontSize: 12 }}>
-              {previewKey === "none" ? "بدون زينة فوق الغلاف" : "معاينة حية فوق غلافك الحالي"}
-            </span>
+            {isOwnerOnly && !isAdmin ? (
+              <span className="tag" style={{ fontSize: 11, background: "#3b1750", color: "#f5d0fe", borderColor: "#c084fc88" }}>
+                👑 حصري للمالك / الأدمن الرئيسي فقط
+              </span>
+            ) : isOwnerOnly && isAdmin ? (
+              <span className="tag ok" style={{ fontSize: 11 }}>👑 حصري لك (المالك)</span>
+            ) : isPaid && !isUnlocked ? (
+              <span className="tag gold" style={{ fontSize: 11 }}>💎 مدفوع • {PAID_FRAME_PRICE} ج.م</span>
+            ) : isPaid && isAdmin ? (
+              <span className="tag ok" style={{ fontSize: 11 }}>👑 مجاني للأدمن</span>
+            ) : isPaid && previewExpiry ? (
+              <span className="tag gold" style={{ fontSize: 11 }}>
+                ⏳ تجربة حتى {new Date(previewExpiry).toLocaleString("ar-EG")}
+              </span>
+            ) : isPaid ? (
+              <span className="tag ok" style={{ fontSize: 11 }}>✨ مملوك دائمًا</span>
+            ) : (
+              <span className="hint" style={{ fontSize: 12 }}>
+                {previewKey === "none" ? "بدون زينة فوق الغلاف" : "معاينة حية فوق غلافك الحالي"}
+              </span>
+            )}
           </div>
         </div>
 
@@ -94,7 +183,7 @@ export default function BannerDecorationPicker({
             <button
               type="button"
               className={"banner-deco-tile" + (previewKey === "none" ? " on" : "")}
-              onClick={() => setPreviewKey("none")}
+              onClick={() => { setPreviewKey("none"); setBuying(false); setPayMsg(""); }}
             >
               <div className="banner-deco-thumb none-thumb">
                 <span>⊘</span>
@@ -104,14 +193,27 @@ export default function BannerDecorationPicker({
             {BANNER_DECO_KEYS.filter((k) => k !== "none").map((k) => {
               const item = BANNER_DECOS[k];
               if (!item) return null;
+              const locked = !isAdmin && ((item.ownerOnly) || (item.paid && !ownedBanners.has(k)));
               return (
                 <button
                   key={k}
                   type="button"
-                  className={"banner-deco-tile" + (previewKey === k ? " on" : "")}
-                  onClick={() => setPreviewKey(k)}
+                  className={
+                    "banner-deco-tile" +
+                    (previewKey === k ? " on" : "") +
+                    (item.ownerOnly ? " deco-tile-unique" : "")
+                  }
+                  style={{ position: "relative" }}
+                  onClick={() => { setPreviewKey(k); setBuying(false); setPayMsg(""); }}
                   title={item.n}
                 >
+                  {item.ownerOnly ? (
+                    <span className={isAdmin ? "deco-unique-pill" : "deco-price-badge sold"}>
+                      {isAdmin ? "👑 خاص" : "للمالك"}
+                    </span>
+                  ) : item.paid && locked ? (
+                    <span className="deco-price-badge">{PAID_FRAME_PRICE}ج</span>
+                  ) : null}
                   <div
                     className="banner-deco-thumb"
                     style={{
@@ -130,9 +232,53 @@ export default function BannerDecorationPicker({
         </div>
 
         <div className="deco-footer">
-          <button type="button" className="btn c" style={{ width: "100%" }} onClick={apply}>
-            ✨ استخدام «{previewItem.n}» فوق البانر
-          </button>
+          {buying && !isUnlocked && isPaid && !isOwnerOnly ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="row" style={{ margin: 0, justifyContent: "space-between", background: "#090924", padding: "8px 12px", borderRadius: 12, border: "1px solid #facc1566" }}>
+                <div>
+                  <span className="hint" style={{ fontSize: 11, display: "block" }}>حوّل {PAID_FRAME_PRICE} ج.م على رقم فودافون كاش:</span>
+                  <b style={{ color: "#facc15", fontSize: 16, direction: "ltr" }}>{payNumber}</b>
+                </div>
+                <button type="button" className="btn g s" onClick={copyNumber}>
+                  {copied ? "✔ تم النسخ" : "نسخ"}
+                </button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                <input
+                  placeholder="رقم هاتفك"
+                  inputMode="numeric"
+                  style={{ padding: "7px 10px", fontSize: 13 }}
+                  value={payForm.phone}
+                  onChange={(e) => setPayForm({ ...payForm, phone: e.target.value.replace(/\D/g, "").slice(0, 12) })}
+                />
+                <input
+                  placeholder="رقم العملية"
+                  style={{ padding: "7px 10px", fontSize: 13 }}
+                  value={payForm.ref}
+                  onChange={(e) => setPayForm({ ...payForm, ref: e.target.value })}
+                />
+              </div>
+              <div className="row" style={{ margin: 0 }}>
+                <button type="button" className="btn" style={{ flex: 1 }} onClick={submitPurchase}>
+                  ✅ إرسال طلب شراء ({PAID_FRAME_PRICE} ج.م)
+                </button>
+                <button type="button" className="btn g s" onClick={() => setBuying(false)}>إلغاء</button>
+              </div>
+              {payMsg && <p style={{ margin: 0, fontSize: 12, color: "var(--cyan)", textAlign: "center" }}>{payMsg}</p>}
+            </div>
+          ) : !isUnlocked && isOwnerOnly ? (
+            <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.8, cursor: "not-allowed", color: "#f5d0fe" }}>
+              👑 هذا البانر حصري للمالك / الأدمن الرئيسي فقط
+            </button>
+          ) : !isUnlocked && isPaid ? (
+            <button type="button" className="btn" style={{ width: "100%", background: "linear-gradient(135deg,#facc15,#f97316)", color: "#1c1200" }} onClick={() => setBuying(true)}>
+              💎 شراء «{previewItem.n}» دائمًا — {PAID_FRAME_PRICE} ج.م
+            </button>
+          ) : (
+            <button type="button" className="btn c" style={{ width: "100%" }} onClick={apply}>
+              ✨ استخدام «{previewItem.n}» فوق البانر
+            </button>
+          )}
         </div>
       </div>
     </div>,

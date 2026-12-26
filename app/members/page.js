@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys, isFrameAllowed } from "@/lib/perks.mjs";
-import { FRAMES } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
@@ -120,6 +120,14 @@ export default async function MembersPage({ searchParams }) {
             const tier = tierOf(u);
             const perks = profilePerks(u, tier);
             const ownedPaid = activePaidKeys(u.decorations || []);
+            const ownedBanners = (u.decorations || [])
+              .filter((r) => typeof r.frameKey === "string" && r.frameKey.startsWith("banner:") && (!r.expiresAt || new Date(r.expiresAt).getTime() > Date.now()))
+              .map((r) => r.frameKey.slice(7));
+            const bMeta = u.bannerDeco ? BANNER_DECOS[u.bannerDeco] : null;
+            const displayBannerDeco =
+              !bMeta || info.isAdmin || (!bMeta.ownerOnly && (!bMeta.paid || ownedBanners.includes(u.bannerDeco)))
+                ? u.bannerDeco || ""
+                : "";
             const displayFrameKey = isFrameAllowed(u.frameStyle, u, tier, ownedPaid) ? u.frameStyle : "default";
             const frame = FRAMES[displayFrameKey] || FRAMES.default;
             const socials = parseSocialLinks(u.social);
@@ -139,7 +147,7 @@ export default async function MembersPage({ searchParams }) {
                       borderBottom: "1px solid var(--line)",
                     }}
                   >
-                    <BannerOverlay decoKey={u.bannerDeco} />
+                    <BannerOverlay decoKey={displayBannerDeco} />
                   </div>
                   <div style={{ padding: "0 14px 8px", display: "flex", flexDirection: "column", gap: 6, flex: 1, position: "relative", zIndex: 2 }}>
                     <div style={{ marginTop: -31 }}>

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { needAdmin, guard } from "@/lib/auth";
-import { FRAMES, PAID_FRAME_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
 import { notifyUser } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
 
@@ -46,11 +46,16 @@ export const POST = guard(async (req) => {
   const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
   if (!target) return Response.json({ error: "المستخدم غير موجود" }, { status: 404 });
 
+  const rawKey = String(b.frameKey || "").trim();
+  if (OWNER_ONLY_FRAME_KEYS.includes(rawKey)) {
+    return Response.json({ error: "هذا الإطار مخصص للأدمن الرئيسي فقط ولا يمكن منحه لأي مستخدم." }, { status: 403 });
+  }
+  const allowedBannerGrantKeys = PAID_BANNER_KEYS.map((k) => `banner:${k}`);
   const requestedKeys =
-    b.frameKey === "ALL"
+    rawKey === "ALL"
       ? PAID_FRAME_KEYS
-      : PAID_FRAME_KEYS.includes(b.frameKey)
-      ? [b.frameKey]
+      : PAID_FRAME_KEYS.includes(rawKey) || allowedBannerGrantKeys.includes(rawKey)
+      ? [rawKey]
       : [];
   if (!requestedKeys.length) return Response.json({ error: "اختر إطارًا صالحًا" }, { status: 400 });
 
@@ -112,6 +117,8 @@ export const POST = guard(async (req) => {
   const label =
     keys.length > 1
       ? `مجموعة الإطارات الحصرية (${keys.length} إطار)`
+      : keys[0].startsWith("banner:")
+      ? BANNER_DECOS[keys[0].slice(7)]?.n || keys[0]
       : FRAMES[keys[0]]?.n || keys[0];
 
   await Promise.all([
