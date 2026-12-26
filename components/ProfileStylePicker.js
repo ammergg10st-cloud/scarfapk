@@ -89,6 +89,17 @@ export default function ProfileStylePicker({
     onClose?.();
   }
 
+  function randomize() {
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    setDraft({
+      nameEffect: pick(NAME_EFFECTS.filter((x) => x.key !== "default")).key,
+      nameFont: pick(NAME_FONTS).key,
+      avatarGlow: pick(AVATAR_GLOWS.filter((x) => x.key !== "none")).key,
+      bannerFx: pick(BANNER_FX.filter((x) => x.key !== "none")).key,
+      accentColor: pick(ACCENT_PRESETS),
+    });
+  }
+
   return createPortal(
     <div
       className="deco-modal-bg"
@@ -135,6 +146,7 @@ export default function ProfileStylePicker({
                   <span>{activeFont.label}</span>
                   {draft.avatarGlow !== "none" && <span>{activeGlow.label}</span>}
                   {draft.bannerFx !== "none" && <span>{activeBfx.label}</span>}
+                  <button type="button" className="pst-rand-btn" onClick={randomize}>🎲 عشوائي</button>
                 </div>
               </div>
             </div>
