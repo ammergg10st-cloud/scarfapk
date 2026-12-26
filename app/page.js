@@ -306,7 +306,7 @@ async function HomeInner({ searchParams }) {
           <AdBanner ad={ad && { id: ad.id, title: ad.title, url: ad.url, img: ad.img }} />
 
           <div className="sec-h">
-            <h2>{sort === "latest" ? `🆕 ${t.latestAdded}` : t.latestAdded}</h2>
+            <h2>{sort === "latest" ? `🆕 ${t.latestAdded}` : `🏷 ${t.categories}`}</h2>
           </div>
           <div className="chips">
             <Link className={"btn s " + (!cat ? "p" : "g")} href="/">
@@ -318,14 +318,16 @@ async function HomeInner({ searchParams }) {
               </Link>
             ))}
           </div>
-          <PosterRail
-            items={epRailItems}
-            lang={lang}
-            autoShuffle={sort !== "latest"}
-            rowsOf={6}
-            tintPage
-            emptyText={lang === "en" ? "No episodes added yet." : "لا توجد حلقات مضافة بعد."}
-          />
+          {sort === "latest" && (
+            <PosterRail
+              items={epRailItems}
+              lang={lang}
+              autoShuffle={false}
+              rowsOf={6}
+              tintPage
+              emptyText={lang === "en" ? "No episodes added yet." : "لا توجد حلقات مضافة بعد."}
+            />
+          )}
         </div>
 
         <aside className="rt">
