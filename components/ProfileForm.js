@@ -8,7 +8,7 @@ import WorksManager from "./WorksManager";
 import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
 
-export default function ProfileForm({ user, tier, roleInfo, perks, stats, initialWorks = [] }) {
+export default function ProfileForm({ user, tier, roleInfo, perks, stats, activeDecorations = [], payNumber = "01556582484", initialWorks = [] }) {
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
   const isSuper = !!roleInfo?.isAdmin;
   const p = perks || {
@@ -394,8 +394,10 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
         name={f.name}
         currentKey={f.frameStyle}
         unlockedKeys={p.frames}
-        isSubscriber={tier >= 1}
+        activeDecorations={activeDecorations}
+        isAdmin={isSuper}
         tier={tier}
+        payNumber={payNumber}
         onSelect={(nextKey) => {
           setF((cur) => ({ ...cur, frameStyle: nextKey }));
           say(`✅ تم اختيار «${FRAMES[nextKey]?.n || nextKey}» — اضغط «حفظ كل التغييرات» لتثبيته!`);

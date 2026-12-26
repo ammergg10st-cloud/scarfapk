@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { can, effectiveRole, isAllowedAdminEmail, ROLES, ASSIGNABLE_ROLES } from "../lib/roles.mjs";
-import { profilePerks } from "../lib/perks.mjs";
+import { activePaidKeys, isFrameAllowed, profilePerks } from "../lib/perks.mjs";
 
 const ENV = "mhanedeman@gmail.com";
 let n = 0;
@@ -93,16 +93,21 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
   const pLite = profilePerks(user, 1, ENV);
   const pUser = profilePerks(user, 0, ENV);
 
-  for (const p of [pAdmin, pMini, pVid, pManga, pUser]) {
+  for (const p of [pMini, pVid, pManga, pUser]) {
     assert.equal(p.canBanner, true);
     assert.equal(p.frames.length, 10);
     assert.equal(p.themes.length, 20);
     assert.equal(p.socialKeys.length, 4);
   }
+  // Super Admin gets ALL 10 free + 17 Premium + 10 paid JoJo frames FREE (37 total)!
+  assert.equal(pAdmin.frames.length, 37);
+  assert.equal(pAdmin.frames.includes("jojo_jotaro"), true);
+  assert.equal(pAdmin.frames.includes("jojo_dio"), true);
   assert.equal(pLite.frames.length, 13); // 10 free + 3 Lite
   assert.equal(pPlus.frames.length, 17); // +4 Plus
   assert.equal(pMax.frames.length, 22);  // +5 Max
   assert.equal(pVip.frames.length, 27);  // +5 Annual VIP (all 17 PNG decorations!)
+  assert.equal(pVip.frames.includes("jojo_jotaro"), false); // Paid JoJo frames NOT free even for VIP
   assert.equal(pLite.frames.includes("deco_sakura"), true);
   assert.equal(pLite.frames.includes("deco_fangs"), false);
   assert.equal(pPlus.frames.includes("deco_fangs"), true);
@@ -112,6 +117,20 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
   assert.equal(pVip.frames.includes("deco_katana"), true);
   assert.equal(pVip.frames.includes("deco_knight"), true);
   assert.equal(pUser.frames.includes("deco_sakura"), false);
+
+  // Paid JoJo trial / permanent unlock logic
+  const future = new Date(Date.now() + 86400e3).toISOString();
+  const past = new Date(Date.now() - 86400e3).toISOString();
+  const owned = activePaidKeys([
+    { frameKey: "jojo_dio", expiresAt: future },
+    { frameKey: "jojo_kira", expiresAt: past },
+    { frameKey: "jojo_bruno", expiresAt: null },
+  ]);
+  assert.deepEqual(owned, ["jojo_dio", "jojo_bruno"]);
+  assert.equal(isFrameAllowed("jojo_dio", user, 0, owned, ENV), true);
+  assert.equal(isFrameAllowed("jojo_bruno", user, 0, owned, ENV), true);
+  assert.equal(isFrameAllowed("jojo_kira", user, 0, owned, ENV), false);
+  assert.equal(isFrameAllowed("jojo_jotaro", superAdmin, 0, [], ENV), true);
   assert.equal(pAdmin.canCustomTitle, true);
   assert.equal(pMini.canCustomTitle, true);
   assert.equal(pUser.canCustomTitle, false);

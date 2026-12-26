@@ -41,6 +41,17 @@ model User {
   trackSaves   TrackSave[]
   trackComments TrackComment[]
   albumSaves   AlbumSave[]
+  decorations  UserDecoration[]
+}
+model UserDecoration {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  frameKey  String
+  expiresAt DateTime?
+  grantedBy String    @default("")
+  createdAt DateTime  @default(now())
+  @@unique([userId, frameKey])
 }
 model Anime {
   id          String     @id @default(cuid())

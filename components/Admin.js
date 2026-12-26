@@ -5,6 +5,7 @@ import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
 import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
+import { FRAMES, PAID_FRAME_KEYS } from "@/lib/themes";
 import CategoryPicker from "./CategoryPicker";
 import ImagePreview from "./ImagePreview";
 
@@ -235,6 +236,8 @@ export default function Admin({ me, initialTab = "" }) {
   const [editEvBanner, setEditEvBanner] = useState(null);
 
   const [discordCfg, setDiscordCfg] = useState({ enabled: false, url: "", label: "ديسكورد التيم", visibility: "team", allowedUserIds: [] });
+  const [decoGrant, setDecoGrant] = useState(null); // { userId, userName, frameKey, amount, unit, permanent }
+  const [userDecos, setUserDecos] = useState([]);
   const [discordSearch, setDiscordSearch] = useState("");
   const [activity, setActivity] = useState({ logs: [], summary: [] });
   const [actFilter, setActFilter] = useState("");
@@ -1571,12 +1574,124 @@ export default function Admin({ me, initialTab = "" }) {
                 {isSuper && u.tier > 0 && (
                   <button className="btn s g" onClick={async () => { const r = await J("/api/admin/users", "PATCH", { id: u.id, clearPremium: true }); if (r?.error) return say(r.error, true); say(`تم إلغاء Premium لـ ${u.name}`); load(); }}>إلغاء Premium</button>
                 )}
+                {isSuper && (
+                  <button
+                    className="btn s c"
+                    onClick={async () => {
+                      setDecoGrant({ userId: u.id, userName: u.name, frameKey: "jojo_jotaro", amount: 3, unit: "days", permanent: false });
+                      const list = await J(`/api/admin/decorations?userId=${encodeURIComponent(u.id)}`);
+                      setUserDecos(Array.isArray(list) ? list : []);
+                    }}
+                  >
+                    🎨 إطارات JoJo
+                  </button>
+                )}
                 {isSuper && !lockedAdmin && u.id !== me.id && (
                   <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/admin/users?id=" + u.id, "حذف الحساب؟")}>🗑 حذف</button>
                 )}
               </div>
             );
           })}
+
+          {isSuper && decoGrant && (
+            <div className="box" style={{ borderColor: "#facc15", marginTop: 14 }}>
+              <div className="row" style={{ margin: "0 0 8px", justifyContent: "space-between" }}>
+                <h4 style={{ margin: 0, color: "#facc15" }}>🎁 إعطاء إطارات JoJo لـ {decoGrant.userName}</h4>
+                <button type="button" className="btn g s" onClick={() => setDecoGrant(null)}>✕ إغلاق</button>
+              </div>
+              <div className="row">
+                <select
+                  value={decoGrant.frameKey}
+                  onChange={(e) => setDecoGrant({ ...decoGrant, frameKey: e.target.value })}
+                >
+                  <option value="ALL">⭐ جميع إطارات JoJo (10 إطارات)</option>
+                  {PAID_FRAME_KEYS.map((k) => (
+                    <option key={k} value={k}>{FRAMES[k]?.n || k}</option>
+                  ))}
+                </select>
+                <label className="row" style={{ margin: 0, gap: 5, fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(decoGrant.permanent)}
+                    onChange={(e) => setDecoGrant({ ...decoGrant, permanent: e.target.checked })}
+                  />
+                  دائم (مدى الحياة)
+                </label>
+                {!decoGrant.permanent && (
+                  <>
+                    <input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      style={{ width: 90 }}
+                      value={decoGrant.amount}
+                      onChange={(e) => setDecoGrant({ ...decoGrant, amount: Number(e.target.value) || 1 })}
+                    />
+                    <select
+                      value={decoGrant.unit}
+                      onChange={(e) => setDecoGrant({ ...decoGrant, unit: e.target.value })}
+                    >
+                      <option value="days">أيام</option>
+                      <option value="hours">ساعات</option>
+                    </select>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    const r = await J("/api/admin/decorations", "POST", decoGrant);
+                    if (r?.error) return say(r.error, true);
+                    say(`✅ تم فتح الإطار لـ ${decoGrant.userName} (${r.durationLabel})`);
+                    const list = await J(`/api/admin/decorations?userId=${encodeURIComponent(decoGrant.userId)}`);
+                    setUserDecos(Array.isArray(list) ? list : []);
+                  }}
+                >
+                  🎁 تفعيل الآن
+                </button>
+              </div>
+              {userDecos.length > 0 && (
+                <div style={{ marginTop: 10 }}>
+                  <span className="hint" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>الإطارات المفعّلة حاليًا:</span>
+                  <div className="row" style={{ margin: 0, gap: 6 }}>
+                    {userDecos.map((d) => (
+                      <span key={d.frameKey} className="tag gold" style={{ gap: 6 }}>
+                        {FRAMES[d.frameKey]?.n || d.frameKey}
+                        <small style={{ opacity: 0.85 }}>
+                          ({d.expiresAt ? new Date(d.expiresAt).toLocaleDateString("ar-EG") : "دائم"})
+                        </small>
+                        <button
+                          type="button"
+                          style={{ background: "none", border: 0, cursor: "pointer", color: "#ff8da1", fontWeight: 800, padding: 0 }}
+                          title="سحب الإطار"
+                          onClick={async () => {
+                            const r = await J(`/api/admin/decorations?userId=${encodeURIComponent(decoGrant.userId)}&frameKey=${encodeURIComponent(d.frameKey)}`, "DELETE");
+                            if (r?.error) return say(r.error, true);
+                            setUserDecos((cur) => cur.filter((x) => x.frameKey !== d.frameKey));
+                            say("تم سحب الإطار");
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      className="btn g s"
+                      style={{ color: "#ff8da1", fontSize: 11 }}
+                      onClick={async () => {
+                        await J(`/api/admin/decorations?userId=${encodeURIComponent(decoGrant.userId)}&frameKey=ALL`, "DELETE");
+                        setUserDecos([]);
+                        say("تم سحب جميع إطارات JoJo");
+                      }}
+                    >
+                      سحب الكل
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1587,7 +1702,20 @@ export default function Admin({ me, initialTab = "" }) {
           {pays.map((p) => (
             <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <b>{p.user.name}</b>
-              <span className="tag">{p.kind === "premium" ? (p.plan === 250 ? "Annual VIP (سنة)" : p.plan === 35 || p.plan === 30 ? "Max " + p.plan : p.plan === 25 || p.plan === 20 ? "Plus " + p.plan : "Lite " + p.plan) : "تبرع"} {p.amount} ج</span>
+              <span className="tag">
+                {p.kind === "decoration"
+                  ? `إطار: ${FRAMES[String(p.ref || "").match(/^DECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "JoJo"}`
+                  : p.kind === "premium"
+                  ? p.plan === 250
+                    ? "Annual VIP (سنة)"
+                    : p.plan === 35 || p.plan === 30
+                    ? "Max " + p.plan
+                    : p.plan === 25 || p.plan === 20
+                    ? "Plus " + p.plan
+                    : "Lite " + p.plan
+                  : "تبرع"}{" "}
+                {p.amount} ج
+              </span>
               <span className="hint">{p.phone} • {p.ref} • {p.status}</span>
               {p.status === "pending" && (
                 <>

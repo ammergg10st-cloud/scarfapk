@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
-import { profilePerks } from "@/lib/perks.mjs";
+import { profilePerks, activePaidKeys, isFrameAllowed } from "@/lib/perks.mjs";
 import { FRAMES } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
@@ -35,6 +35,7 @@ export default async function MembersPage({ searchParams }) {
         role: true,
         tier: true,
         premiumUntil: true,
+        decorations: { select: { frameKey: true, expiresAt: true } },
         _count: { select: { works: true, comments: true } },
       },
     }),
@@ -116,7 +117,9 @@ export default async function MembersPage({ searchParams }) {
             const info = permissionsFor(u);
             const tier = tierOf(u);
             const perks = profilePerks(u, tier);
-            const frame = FRAMES[u.frameStyle] || FRAMES.default;
+            const ownedPaid = activePaidKeys(u.decorations || []);
+            const displayFrameKey = isFrameAllowed(u.frameStyle, u, tier, ownedPaid) ? u.frameStyle : "default";
+            const frame = FRAMES[displayFrameKey] || FRAMES.default;
             const socials = parseSocialLinks(u.social);
             return (
               <div key={u.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
@@ -134,7 +137,7 @@ export default async function MembersPage({ searchParams }) {
                   />
                   <div style={{ padding: "0 14px 8px", display: "flex", flexDirection: "column", gap: 6, flex: 1, position: "relative", zIndex: 2 }}>
                     <div style={{ marginTop: -31 }}>
-                      <AvatarFrame src={u.photo} name={u.name} frameKey={u.frameStyle} size={62} />
+                      <AvatarFrame src={u.photo} name={u.name} frameKey={displayFrameKey} size={62} />
                     </div>
                     <div className="row" style={{ margin: 0, gap: 6 }}>
                       <b style={{ fontSize: 16 }}>{u.name} {tier || info.isAdmin ? "👑" : ""}</b>

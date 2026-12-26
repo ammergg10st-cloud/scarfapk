@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
-import { needUser, tierOf, guard } from "@/lib/auth";
+import { needUser, tierOf, isAdmin, guard } from "@/lib/auth";
 import { THEMES, FRAMES } from "@/lib/themes";
-import { profilePerks } from "@/lib/perks.mjs";
+import { activePaidKeys, isFrameAllowed, profilePerks } from "@/lib/perks.mjs";
 import { normalizeSocialUrl } from "@/lib/social.mjs";
 
 export const PATCH = guard(async (req) => {
@@ -27,8 +27,19 @@ export const PATCH = guard(async (req) => {
   if (b.theme && THEMES[b.theme] && perks.themes.includes(b.theme)) {
     d.theme = b.theme;
   }
-  if (b.frameStyle && FRAMES[b.frameStyle] && perks.frames.includes(b.frameStyle)) {
-    d.frameStyle = b.frameStyle;
+  if (b.frameStyle && FRAMES[b.frameStyle]) {
+    let ownedPaid = [];
+    if (!isAdmin(u) && FRAMES[b.frameStyle].paid) {
+      const rows = await db.userDecoration
+        .findMany({ where: { userId: u.id }, select: { frameKey: true, expiresAt: true } })
+        .catch(() => []);
+      ownedPaid = activePaidKeys(rows);
+    }
+    if (isFrameAllowed(b.frameStyle, u, tierOf(u), ownedPaid)) {
+      d.frameStyle = b.frameStyle;
+    } else if (FRAMES[b.frameStyle].paid) {
+      return Response.json({ error: "هذا الإطار مدفوع (25 ج.م) أو غير مفعّل لحسابك" }, { status: 403 });
+    }
   }
 
   if (perks.canBanner && "banner" in b && typeof b.banner === "string") {

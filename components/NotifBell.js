@@ -14,6 +14,7 @@ const META = {
   sub_removed: { icon: "⛔", label: "إلغاء الاشتراك", color: "#ff5c7a" },
   sub_expired: { icon: "⌛", label: "انتهاء الاشتراك", color: "#ffc83d" },
   sub_admin: { icon: "👑", label: "إدارة الاشتراكات", color: "#ffc83d" },
+  deco_gift: { icon: "🎁", label: "هدية إطار JoJo", color: "#d946ef" },
   info: { icon: "🔔", label: "تنبيه", color: "#00e5ff" },
 };
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
-import { profilePerks } from "@/lib/perks.mjs";
+import { profilePerks, activePaidKeys, isFrameAllowed } from "@/lib/perks.mjs";
 import { FRAMES, THEMES } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
@@ -45,7 +45,12 @@ export default async function PublicProfilePage({ params }) {
   const info = permissionsFor(user);
   const tier = tierOf(user);
   const perks = profilePerks(user, tier);
-  const frameObj = FRAMES[user.frameStyle] || FRAMES.default;
+  const decoRows = await db.userDecoration
+    .findMany({ where: { userId: user.id }, select: { frameKey: true, expiresAt: true } })
+    .catch(() => []);
+  const ownedPaid = activePaidKeys(decoRows);
+  const displayFrameKey = isFrameAllowed(user.frameStyle, user, tier, ownedPaid) ? user.frameStyle : "default";
+  const frameObj = FRAMES[displayFrameKey] || FRAMES.default;
   const themeObj = THEMES[user.theme] || THEMES.default;
   const socials = parseSocialLinks(user.social);
 
@@ -81,7 +86,7 @@ export default async function PublicProfilePage({ params }) {
         />
         <div className="prof-head">
           <div className="prof-av-row">
-            <AvatarFrame src={user.photo} name={user.name} frameKey={user.frameStyle} size={102} className="prof-av" />
+            <AvatarFrame src={user.photo} name={user.name} frameKey={displayFrameKey} size={102} className="prof-av" />
             <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
                 <h1 style={{ margin: 0, fontSize: 24 }}>{user.name} {tier || info.isAdmin ? "👑" : ""}</h1>

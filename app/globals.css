@@ -1339,6 +1339,16 @@ nav.bn a.on{color:var(--cyan);font-weight:700}
   box-shadow:0 0 0 2px #5865f266,0 8px 20px #0006;
 }
 .deco-tile-vip{background:linear-gradient(155deg,#252236,#1d1e2b)}
+.deco-tile-jojo{
+  background:linear-gradient(155deg,#2c1d3e,#1d1626);
+  border-color:#6b46c1;
+}
+.deco-tile-jojo:hover{border-color:#facc15;background:linear-gradient(155deg,#38234f,#241930)}
+.deco-price-badge{
+  position:absolute;top:-7px;inset-inline-end:-5px;padding:2px 6px;border-radius:999px;
+  background:linear-gradient(135deg,#facc15,#f97316);color:#1c1200;font-size:10px;font-weight:900;
+  border:1.5px solid #111218;z-index:6;box-shadow:0 2px 10px #000a;white-space:nowrap;
+}
 .deco-tile-vip.locked .deco-tile-art{opacity:.9}
 .deco-tile-art{
   width:68px;height:68px;display:flex;align-items:center;justify-content:center;
