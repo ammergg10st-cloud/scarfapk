@@ -8,7 +8,9 @@ import Card from "@/components/Card";
 import { pickDbUrl } from "@/lib/pure.mjs";
 
 export const dynamic = "force-dynamic";
-const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
+import { CATEGORIES } from "@/lib/categories.mjs";
+
+const CATS = CATEGORIES;
 
 async function HomeInner({ searchParams }) {
   const u = await getUser();

@@ -31,9 +31,14 @@ await t("canSeeDiscord enforces admin/team/selected/all visibility rules", () =>
   assert.equal(canSeeDiscord(teamCfg, null, env), false);
 
   const selCfg = sanitizeDiscordConfig({ enabled: true, url: "discord.gg/t", visibility: "selected", allowedUserIds: ["u4"] });
-  assert.equal(canSeeDiscord(selCfg, admin, env), true);
+  assert.equal(canSeeDiscord(selCfg, admin, env), false); // strict: even admin must be checked!
   assert.equal(canSeeDiscord(selCfg, mini, env), false);
   assert.equal(canSeeDiscord(selCfg, user, env), true);
+
+  const selCfgWithAdmin = sanitizeDiscordConfig({ enabled: true, url: "discord.gg/t", visibility: "selected", allowedUserIds: ["u1", "u4"] });
+  assert.equal(canSeeDiscord(selCfgWithAdmin, admin, env), true);
+  assert.equal(canSeeDiscord(selCfgWithAdmin, user, env), true);
+  assert.equal(canSeeDiscord(selCfgWithAdmin, mini, env), false);
 
   const admCfg = sanitizeDiscordConfig({ enabled: true, url: "discord.gg/t", visibility: "admin" });
   assert.equal(canSeeDiscord(admCfg, admin, env), true);

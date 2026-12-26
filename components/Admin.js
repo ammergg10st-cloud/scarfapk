@@ -4,8 +4,9 @@ import EpisodeManager from "./EpisodeManager";
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
 import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
+import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
-const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
+const CATS = CATEGORIES;
 const J = (u, m = "GET", b) =>
   fetch(u, { method: m, headers: { "Content-Type": "application/json" }, body: b && JSON.stringify(b) }).then(async (r) => {
     const j = await r.json().catch(() => ({}));
@@ -417,7 +418,13 @@ export default function Admin({ me, initialTab = "" }) {
   }
 
   async function saveDiscordCfg(forceEnable = null) {
-    const nextCfg = forceEnable === null ? { ...discordCfg } : { ...discordCfg, enabled: forceEnable };
+    const validIds = users.length
+      ? discordCfg.allowedUserIds.filter((id) => users.some((u) => u.id === id))
+      : discordCfg.allowedUserIds;
+    const nextCfg =
+      forceEnable === null
+        ? { ...discordCfg, allowedUserIds: validIds }
+        : { ...discordCfg, allowedUserIds: validIds, enabled: forceEnable };
     if (forceEnable === null && !nextCfg.enabled && nextCfg.url.trim()) {
       nextCfg.enabled = true;
     }
@@ -425,15 +432,18 @@ export default function Admin({ me, initialTab = "" }) {
     if (r.error) return say(r.error, true);
     setDiscordCfg(r);
     if (typeof window !== "undefined") {
+      const showForMe = "visible" in r ? Boolean(r.visible) : Boolean(r.enabled && r.url && (r.visibility !== "selected" || r.allowedUserIds?.includes(me?.id)));
       window.dispatchEvent(
         new CustomEvent("scarf-discord-updated", {
-          detail: r.enabled && r.url ? { url: r.url, label: r.label || "ديسكورد التيم" } : null,
+          detail: showForMe && r.url ? { url: r.url, label: r.label || "ديسكورد التيم" } : null,
         })
       );
     }
     say(
       r.enabled && r.url
-        ? "✅ تم تفعيل وإظهار أيقونة ديسكورد التيم فورًا فوق وفي القائمة!"
+        ? r.visibility === "selected"
+          ? `✅ تم الحفظ! الأيقونة ظاهرة الآن للـ ${r.allowedUserIds?.length || 0} عضو المحددين فقط.`
+          : "✅ تم تفعيل وإظهار أيقونة ديسكورد التيم!"
         : "تم حفظ الإعدادات (الأيقونة مخفية الآن)."
     );
     load();
@@ -500,7 +510,7 @@ export default function Admin({ me, initialTab = "" }) {
             <input placeholder="اسم السلسلة لربط الأجزاء (مثال: JoJo)" value={a.seriesGroup} onChange={(x) => setA({ ...a, seriesGroup: x.target.value })} />
             <input placeholder="السنة" size="5" value={a.year} onChange={(x) => setA({ ...a, year: x.target.value })} />
             <select value={a.category} onChange={(x) => setA({ ...a, category: x.target.value })}>
-              {CATS.map((c) => <option key={c}>{c}</option>)}
+              {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
             </select>
             <select value={a.type} onChange={(x) => setA({ ...a, type: x.target.value })}>
               <option value="series">مسلسل</option>
@@ -558,7 +568,7 @@ export default function Admin({ me, initialTab = "" }) {
                 <input placeholder="اسم السلسلة (مثال: JoJo)" value={editAnime.seriesGroup || ""} onChange={(x) => setEditAnime({ ...editAnime, seriesGroup: x.target.value })} />
                 <input placeholder="السنة" size="5" value={editAnime.year} onChange={(x) => setEditAnime({ ...editAnime, year: x.target.value })} />
                 <select value={editAnime.category} onChange={(x) => setEditAnime({ ...editAnime, category: x.target.value })}>
-                  {CATS.map((c) => <option key={c}>{c}</option>)}
+                  {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
                 </select>
                 <select value={editAnime.status} onChange={(x) => setEditAnime({ ...editAnime, status: x.target.value })}>
                   <option>مستمر</option>
@@ -591,7 +601,7 @@ export default function Admin({ me, initialTab = "" }) {
             <input placeholder="اسم المانجا" value={mg.title} onChange={(x) => setMg({ ...mg, title: x.target.value })} />
             <input placeholder="الاسم الأصلي" value={mg.orig} onChange={(x) => setMg({ ...mg, orig: x.target.value })} />
             <select value={mg.category} onChange={(x) => setMg({ ...mg, category: x.target.value })}>
-              {CATS.map((c) => <option key={c}>{c}</option>)}
+              {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
             </select>
             <select value={mg.status} onChange={(x) => setMg({ ...mg, status: x.target.value })}>
               <option>مستمر</option>
@@ -653,7 +663,7 @@ export default function Admin({ me, initialTab = "" }) {
                 <input value={editManga.title} onChange={(x) => setEditManga({ ...editManga, title: x.target.value })} />
                 <input value={editManga.orig} onChange={(x) => setEditManga({ ...editManga, orig: x.target.value })} />
                 <select value={editManga.category} onChange={(x) => setEditManga({ ...editManga, category: x.target.value })}>
-                  {CATS.map((c) => <option key={c}>{c}</option>)}
+                  {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
                 </select>
                 <select value={editManga.status} onChange={(x) => setEditManga({ ...editManga, status: x.target.value })}>
                   <option>مستمر</option>
@@ -1014,7 +1024,13 @@ export default function Admin({ me, initialTab = "" }) {
           {discordCfg.visibility === "selected" && (
             <div className="box" style={{ marginTop: 12 }}>
               <div className="row" style={{ marginTop: 0 }}>
-                <b>اختيار الأعضاء المسموح لهم ({discordCfg.allowedUserIds.length})</b>
+                <b>
+                  اختيار الأعضاء المسموح لهم (
+                  {users.length
+                    ? discordCfg.allowedUserIds.filter((id) => users.some((u) => u.id === id)).length
+                    : discordCfg.allowedUserIds.length}
+                  )
+                </b>
                 <input
                   style={{ flex: 1, minWidth: 160 }}
                   placeholder="🔍 ابحث بالاسم أو البريد…"
@@ -1026,7 +1042,7 @@ export default function Admin({ me, initialTab = "" }) {
                 </button>
               </div>
               <p className="hint" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                تظهر أيقونة الديسكورد <b>للأدمن الرئيسي دائمًا + للأعضاء المحدّدين هنا فقط</b>. بمجرد ما تشيل علامة الصح وتدوس حفظ، بتختفي من عند العضو فورًا.
+                تظهر أيقونة الديسكورد <b>للأعضاء المحدّدين بالعلامة فقط</b> (حتى الأدمن لو شلت عنه علامة الصح هتختفي من عنده فورًا!). اضغط <b>«حفظ»</b> بعد التعديل.
               </p>
               <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
                 {users

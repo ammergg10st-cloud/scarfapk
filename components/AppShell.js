@@ -4,8 +4,9 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import NotifBell from "./NotifBell";
 import ScarfIcon from "./ScarfIcon";
+import { CATEGORIES } from "@/lib/categories.mjs";
 
-const CATS = ["أكشن", "مغامرات", "خيال", "كوميديا", "رومانسي", "دراما", "غموض", "رياضي", "مدرسي"];
+const CATS = CATEGORIES;
 
 function DiscordSvg({ size = 20 }) {
   return (
@@ -37,7 +38,8 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
         if (!r.ok) return;
         const j = await r.json().catch(() => null);
         if (!j) return;
-        setLiveDiscord(j.enabled && j.url ? { url: j.url, label: j.label || "ديسكورد التيم" } : null);
+        const isVis = "visible" in j ? Boolean(j.visible) : Boolean(j.enabled && j.url);
+        setLiveDiscord(isVis && j.url ? { url: j.url, label: j.label || "ديسكورد التيم" } : null);
       } catch {}
     };
 
@@ -60,7 +62,10 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
     fetch("/api/settings/discord", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (j) setLiveDiscord(j.enabled && j.url ? { url: j.url, label: j.label || "ديسكورد التيم" } : null);
+        if (j) {
+          const isVis = "visible" in j ? Boolean(j.visible) : Boolean(j.enabled && j.url);
+          setLiveDiscord(isVis && j.url ? { url: j.url, label: j.label || "ديسكورد التيم" } : null);
+        }
       })
       .catch(() => {});
   }, [pathname, user?.id]);
