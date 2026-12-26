@@ -1855,7 +1855,7 @@ html[dir="ltr"] .lb-row:hover{transform:translateX(2px)}
 .cd-grid b{display:block;font-size:22px;font-weight:900;color:var(--org);line-height:1.1}
 .cd-grid span{font-size:10.5px;color:var(--mu)}
 
-/* Animated Profile Name Effects */
+/* Animated Profile Name Effects (22 Vibrant Styles) */
 .ne-cyan{color:#7df9ff!important;text-shadow:0 0 12px #00e5ffaa,0 0 24px #00e5ff55}
 .ne-violet{color:#e0b0ff!important;text-shadow:0 0 12px #a855f7cc,0 0 24px #7b2cff66}
 .ne-gold{
@@ -1873,7 +1873,181 @@ html[dir="ltr"] .lb-row:hover{transform:translateX(2px)}
   background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
   animation:neShimmer 3.6s linear infinite;
 }
-@keyframes neShimmer{from{background-position:0% 50%}to{background-position:220% 50%}}
+.ne-gojo{
+  background:linear-gradient(90deg,#e0f2fe,#38bdf8,#818cf8,#00e5ff,#e0f2fe);
+  background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #38bdf888);animation:neShimmer 2.6s linear infinite;
+}
+.ne-toji{
+  background:linear-gradient(90deg,#c084fc,#6b21a8,#f5d0fe,#7e22ce,#c084fc);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #9333eaaa);animation:neShimmer 3s linear infinite;
+}
+.ne-blood{
+  background:linear-gradient(90deg,#ff4d6d,#9f1239,#fb7185,#dc2626,#ff4d6d);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #e11d4899);animation:neShimmer 3s linear infinite;
+}
+.ne-sakura{
+  background:linear-gradient(90deg,#ffd1e8,#ff7eb6,#fbcfe8,#f472b6,#ffd1e8);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #ff7eb688);animation:neShimmer 3.4s linear infinite;
+}
+.ne-emerald{
+  background:linear-gradient(90deg,#86efac,#10b981,#34d399,#059669,#86efac);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #10b98188);animation:neShimmer 3s linear infinite;
+}
+.ne-ice{
+  background:linear-gradient(90deg,#ffffff,#bae6fd,#7dd3fc,#e0f2fe,#ffffff);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #bae6fdaa);animation:neShimmer 3.4s linear infinite;
+}
+.ne-sunset{
+  background:linear-gradient(90deg,#ff5e36,#ff2a85,#ffb703,#fb7185,#ff5e36);
+  background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  animation:neShimmer 3.2s linear infinite;
+}
+.ne-galaxy{
+  background:linear-gradient(90deg,#a855f7,#ec4899,#3b82f6,#c084fc,#a855f7);
+  background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #8b5cf6aa);animation:neShimmer 3.8s linear infinite;
+}
+.ne-toxic{
+  background:linear-gradient(90deg,#d9f99d,#a3e635,#4ade80,#facc15,#d9f99d);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #a3e63588);animation:neShimmer 2.6s linear infinite;
+}
+.ne-synthwave{
+  background:linear-gradient(90deg,#ff2a85,#9b5de5,#00f5d4,#fee440,#ff2a85);
+  background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #ff2a8588);animation:neShimmer 2.9s linear infinite;
+}
+.ne-diamond{
+  background:linear-gradient(90deg,#ffffff,#cbd5e1,#f8fafc,#94a3b8,#ffffff);
+  background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #ffffffaa);animation:neShimmer 2.8s linear infinite;
+}
+.ne-rose{
+  background:linear-gradient(90deg,#fecdd3,#fb7185,#fde68a,#f43f5e,#fecdd3);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  animation:neShimmer 3.5s linear infinite;
+}
+.ne-ocean{
+  background:linear-gradient(90deg,#38bdf8,#06b6d4,#2dd4bf,#2563eb,#38bdf8);
+  background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #06b6d488);animation:neShimmer 3.3s linear infinite;
+}
+.ne-lava{
+  background:linear-gradient(90deg,#fef08a,#f97316,#dc2626,#7f1d1d,#f97316,#fef08a);
+  background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #f97316aa);animation:neShimmer 2.4s linear infinite;
+}
+.ne-aurora{
+  background:linear-gradient(90deg,#10b981,#38bdf8,#a855f7,#4ade80,#10b981);
+  background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 10px #38bdf888);animation:neShimmer 3.5s linear infinite;
+}
+.ne-jojo{
+  background:linear-gradient(90deg,#a855f7,#facc15,#ec4899,#6366f1,#a855f7);
+  background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;
+  filter:drop-shadow(0 0 12px #facc1588);animation:neShimmer 2.7s linear infinite;
+}
+@keyframes neShimmer{from{background-position:0% 50%}to{background-position:260% 50%}}
+
+/* Name Font Styles */
+.nf-wide{letter-spacing:1.2px}
+.nf-serif{font-family:Georgia,"Times New Roman",serif}
+.nf-mono{font-family:"Courier New",Consolas,monospace;letter-spacing:.4px}
+.nf-italic{font-style:italic}
+.nf-heavy{font-weight:900;letter-spacing:.6px}
+
+/* Avatar Aura Glows */
+.ag-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
+.ag-pulse-cyan::before,.ag-pulse-pink::before,.ag-pulse-gold::before,.ag-pulse-violet::before{
+  content:"";position:absolute;inset:-6px;border-radius:50%;pointer-events:none;z-index:0;
+  animation:agPulse 2.2s ease-in-out infinite;
+}
+.ag-pulse-cyan::before{box-shadow:0 0 22px 6px #00e5ff77}
+.ag-pulse-pink::before{box-shadow:0 0 22px 6px #ff2e9377}
+.ag-pulse-gold::before{box-shadow:0 0 22px 6px #ffc83d88}
+.ag-pulse-violet::before{box-shadow:0 0 22px 6px #a855f788}
+.ag-spin-neon::before,.ag-spin-fire::before,.ag-spin-rainbow::before{
+  content:"";position:absolute;inset:-5px;border-radius:50%;pointer-events:none;z-index:0;padding:3px;
+  animation:ringSpin 3.4s linear infinite;filter:blur(2px);opacity:.9;
+}
+.ag-spin-neon::before{background:conic-gradient(from 0deg,#00e5ff,transparent 40%,#7b2cff,#00e5ff)}
+.ag-spin-fire::before{background:conic-gradient(from 0deg,#ff2e93,#f97316,#facc15,transparent 65%,#ff2e93)}
+.ag-spin-rainbow::before{background:conic-gradient(from 0deg,#ff2e93,#ffc83d,#4ade80,#00e5ff,#a855f7,#ff2e93)}
+.ag-wrap > *{position:relative;z-index:1}
+@keyframes agPulse{0%,100%{transform:scale(.96);opacity:.65}50%{transform:scale(1.07);opacity:1}}
+
+/* Banner CSS Motion FX Overlays */
+.bfx-layer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.bfx-vignette{background:radial-gradient(circle at 50% 45%,transparent 40%,#050512c0 100%)}
+.bfx-sparkles{
+  background-image:
+    radial-gradient(circle,#fff 1.6px,transparent 2px),
+    radial-gradient(circle,var(--bfx-accent,#00e5ff) 1.4px,transparent 2px),
+    radial-gradient(circle,#ffc83d 1.2px,transparent 2px);
+  background-size:74px 74px,110px 110px,96px 96px;
+  background-position:12px 18px,42px 30px,24px 60px;
+  animation:bfxSpark 4.5s ease-in-out infinite alternate;
+}
+@keyframes bfxSpark{0%{opacity:.35;transform:translateY(0)}100%{opacity:.95;transform:translateY(-8px)}}
+.bfx-aurora{
+  background:linear-gradient(120deg,transparent 0%,color-mix(in srgb,var(--bfx-accent,#00e5ff) 38%,transparent) 32%,#a855f755 58%,#10b98144 82%,transparent 100%);
+  background-size:240% 240%;mix-blend-mode:screen;
+  animation:bfxAurora 7s ease-in-out infinite alternate;
+}
+@keyframes bfxAurora{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+.bfx-rain{
+  background-image:repeating-linear-gradient(112deg,transparent 0 18px,rgba(200,235,255,.28) 18px 19.5px);
+  background-size:120px 180px;animation:bfxRain .65s linear infinite;
+}
+@keyframes bfxRain{from{background-position:0 0}to{background-position:-36px 90px}}
+.bfx-sakura{
+  background-image:
+    radial-gradient(ellipse 6px 3.5px,#ffc2de 60%,transparent 65%),
+    radial-gradient(ellipse 5px 3px,#ff7eb6 60%,transparent 65%),
+    radial-gradient(ellipse 7px 4px,#ffe4f0 60%,transparent 65%);
+  background-size:90px 90px,130px 110px,115px 95px;
+  animation:bfxFall 7s linear infinite;opacity:.85;
+}
+@keyframes bfxFall{from{background-position:0 -40px,30px -90px,60px -20px}to{background-position:-60px 220px,-20px 180px,10px 240px}}
+.bfx-embers{
+  background-image:
+    radial-gradient(circle,#ffc83d 1.8px,transparent 2.4px),
+    radial-gradient(circle,#ff5e36 2px,transparent 2.8px),
+    radial-gradient(circle,#ff2e93 1.4px,transparent 2.2px);
+  background-size:80px 100px,110px 120px,68px 90px;
+  animation:bfxRise 5s linear infinite;opacity:.9;
+}
+@keyframes bfxRise{from{background-position:0 180px,40px 220px,20px 150px}to{background-position:18px -60px,22px -20px,48px -80px}}
+.bfx-neon_pulse{
+  box-shadow:inset 0 0 42px color-mix(in srgb,var(--bfx-accent,#00e5ff) 65%,transparent);
+  animation:bfxPulse 2.4s ease-in-out infinite;
+}
+@keyframes bfxPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.bfx-scanlines{
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 5px);
+  opacity:.7;
+}
+
+/* Color Swatches Row */
+.swatch-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.swatch-dot{
+  width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid #ffffff33;padding:0;
+  transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease;
+}
+.swatch-dot:hover{transform:scale(1.12)}
+.swatch-dot.on{border-color:#fff;box-shadow:0 0 0 2px #07071a,0 0 14px var(--sw,#fff);transform:scale(1.12)}
+.topchar-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.topchar-pill{
+  padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;
+  background:#ffffff0d;border:1px solid color-mix(in srgb,var(--pac,var(--cyan)) 55%,var(--line));
+  color:#f4f2ff;
+}
 
 /* Profile Level & XP Bar */
 .xp-card{padding:14px 16px}

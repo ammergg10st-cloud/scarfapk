@@ -4,12 +4,25 @@ import { useState } from "react";
 import { THEMES, FRAMES, BANNER_DECOS } from "@/lib/themes";
 import { compressImage } from "@/lib/image";
 import { SOCIAL_ITEMS, parseSocialLinks, parseSocialMap } from "@/lib/social.mjs";
-import { MOOD_OPTIONS, NAME_EFFECTS, moodInfo, nameEffectClass, parseProfileMeta } from "@/lib/profile-meta.mjs";
+import {
+  ACCENT_PRESETS,
+  AVATAR_GLOWS,
+  BANNER_FX,
+  MOOD_OPTIONS,
+  NAME_EFFECTS,
+  NAME_FONTS,
+  avatarGlowClass,
+  moodInfo,
+  nameClasses,
+  parseProfileMeta,
+  parseTopCharsList,
+} from "@/lib/profile-meta.mjs";
 import WorksManager from "./WorksManager";
 import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
 import BannerDecorationPicker from "./BannerDecorationPicker";
 import BannerOverlay from "./BannerOverlay";
+import BannerFxOverlay from "./BannerFxOverlay";
 import { useConfirm } from "./ConfirmProvider";
 
 export default function ProfileForm({
@@ -134,7 +147,16 @@ export default function ProfileForm({
   return (
     <div style={{ maxWidth: 860, margin: "10px auto" }}>
       {/* Live Profile Preview Header */}
-      <div className="box" style={{ padding: 0, overflow: "hidden" }}>
+      <div
+        className="box"
+        style={{
+          padding: 0,
+          overflow: "hidden",
+          borderColor: pm.accentColor || undefined,
+          boxShadow: pm.accentColor ? `0 0 28px ${pm.accentColor}33` : undefined,
+          "--pac": pm.accentColor || "var(--cyan)",
+        }}
+      >
         <div
           style={{
             height: p.canBanner ? 180 : 112,
@@ -151,6 +173,7 @@ export default function ProfileForm({
           }}
         >
           {p.canBanner && <BannerOverlay decoKey={f.bannerDeco} />}
+          <BannerFxOverlay fx={pm.bannerFx} accent={pm.accentColor} />
           {p.canBanner && (
             <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, zIndex: 3, display: "flex", gap: 6, flexWrap: "wrap" }}>
               <label className="btn g s file-btn" style={{ background: "#07071acc" }}>
@@ -176,7 +199,7 @@ export default function ProfileForm({
         <div className="prof-head">
           <div className="prof-av-row">
             <div
-              className="prof-av"
+              className={"prof-av ag-wrap " + avatarGlowClass(pm.avatarGlow)}
               onClick={() => setDecoOpen(true)}
               style={{ cursor: "pointer" }}
               title="اضغط لتغيير إطار وزينة الصورة"
@@ -185,7 +208,7 @@ export default function ProfileForm({
             </div>
             <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
-                <h2 style={{ margin: 0 }} className={nameEffectClass(pm.nameEffect)}>
+                <h2 style={{ margin: 0 }} className={nameClasses(pm)}>
                   {f.name} {tier || isSuper ? "👑" : ""}
                 </h2>
                 <span className={"tag" + (isSuper ? " gold" : isStaff ? " ok" : tier > 0 ? " gold" : "")}>
@@ -202,6 +225,13 @@ export default function ProfileForm({
               </div>
               {f.statusText && <p className="hint" style={{ margin: "2px 0 0", color: "var(--cyan)" }}>● {f.statusText}</p>}
               {pm.favQuote && <p className="hint" style={{ margin: "3px 0 0", fontStyle: "italic", color: "#e5e3fa" }}>«{pm.favQuote}»</p>}
+              {parseTopCharsList(pm.topChars).length > 0 && (
+                <div className="topchar-row">
+                  {parseTopCharsList(pm.topChars).map((ch) => (
+                    <span key={ch} className="topchar-pill">★ {ch}</span>
+                  ))}
+                </div>
+              )}
               {f.bio && <p className="hint" style={{ margin: "4px 0 0" }}>{f.bio}</p>}
               {previewSocials.length > 0 && (
                 <div className="row" style={{ marginTop: 8, marginBottom: 0, gap: 6 }}>
@@ -411,7 +441,9 @@ export default function ProfileForm({
         <div className="prof-custom-box">
           <h4 style={{ margin: "0 0 10px", color: "var(--cyan)" }}>✨ تخصيص البروفايل الإبداعي</h4>
 
-          <label className="hint" style={{ display: "block", marginBottom: 6 }}>🎨 تأثير الاسم (يظهر في بروفايلك وصفحة الأعضاء):</label>
+          <label className="hint" style={{ display: "block", marginBottom: 6 }}>
+            🎨 تأثير لون الاسم ({NAME_EFFECTS.length} لون وتأثير متحرك!):
+          </label>
           <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
             {NAME_EFFECTS.map((ne) => (
               <button
@@ -423,6 +455,79 @@ export default function ProfileForm({
                 <span className={ne.cls}>{ne.label}</span>
               </button>
             ))}
+          </div>
+
+          <label className="hint" style={{ display: "block", marginBottom: 6 }}>✍️ ستايل خط الاسم:</label>
+          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
+            {NAME_FONTS.map((nf) => (
+              <button
+                key={nf.key}
+                type="button"
+                className={"btn s " + (pm.nameFont === nf.key ? "c" : "g")}
+                onClick={() => setPm({ ...pm, nameFont: nf.key })}
+              >
+                <span className={nf.cls}>{nf.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <label className="hint" style={{ display: "block", marginBottom: 6 }}>💫 هالة وحركة الصورة الشخصية:</label>
+          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
+            {AVATAR_GLOWS.map((ag) => (
+              <button
+                key={ag.key}
+                type="button"
+                className={"btn s " + (pm.avatarGlow === ag.key ? "p" : "g")}
+                onClick={() => setPm({ ...pm, avatarGlow: ag.key })}
+              >
+                {ag.label}
+              </button>
+            ))}
+          </div>
+
+          <label className="hint" style={{ display: "block", marginBottom: 6 }}>🎬 حركة / تأثير فوق البانر:</label>
+          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
+            {BANNER_FX.map((bf) => (
+              <button
+                key={bf.key}
+                type="button"
+                className={"btn s " + (pm.bannerFx === bf.key ? "c" : "g")}
+                onClick={() => setPm({ ...pm, bannerFx: bf.key })}
+              >
+                {bf.label}
+              </button>
+            ))}
+          </div>
+
+          <label className="hint" style={{ display: "block", marginBottom: 6 }}>🌈 لون توهّج بطاقة البروفايل:</label>
+          <div className="swatch-row" style={{ marginBottom: 12 }}>
+            <button
+              type="button"
+              className={"btn g s" + (!pm.accentColor ? " on" : "")}
+              style={{ fontSize: 11, padding: "4px 10px" }}
+              onClick={() => setPm({ ...pm, accentColor: "" })}
+            >
+              تلقائي
+            </button>
+            {ACCENT_PRESETS.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                aria-label={hex}
+                title={hex}
+                className={"swatch-dot" + (pm.accentColor === hex ? " on" : "")}
+                style={{ background: hex, "--sw": hex }}
+                onClick={() => setPm({ ...pm, accentColor: hex })}
+              />
+            ))}
+            <input
+              type="color"
+              aria-label="اختيار لون مخصص"
+              title="اختيار أي لون مخصص"
+              value={pm.accentColor || "#00e5ff"}
+              onChange={(e) => setPm({ ...pm, accentColor: e.target.value })}
+              style={{ width: 34, height: 28, padding: 0, border: 0, background: "none", cursor: "pointer" }}
+            />
           </div>
 
           <label className="hint" style={{ display: "block", marginBottom: 6 }}>🎭 الحالة المزاجية السريعة:</label>
@@ -495,6 +600,17 @@ export default function ProfileForm({
               placeholder="مثال: لو لم تخاطر، لن تصنع أبدًا مستقبلك!"
               value={pm.favQuote}
               onChange={(e) => setPm({ ...pm, favQuote: e.target.value })}
+            />
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            <label className="hint">★ أفضل 3 شخصيات أنمي عندك (افصل بفاصلة)</label>
+            <input
+              style={{ width: "100%", marginTop: 4 }}
+              maxLength={100}
+              placeholder="مثال: توجي، جوتارو، غوجو"
+              value={pm.topChars || ""}
+              onChange={(e) => setPm({ ...pm, topChars: e.target.value })}
             />
           </div>
         </div>

@@ -8,8 +8,9 @@ import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
+import BannerFxOverlay from "@/components/BannerFxOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
-import { moodInfo, nameEffectClass, parseProfileMeta } from "@/lib/profile-meta.mjs";
+import { avatarGlowClass, moodInfo, nameClasses, parseProfileMeta } from "@/lib/profile-meta.mjs";
 
 export const dynamic = "force-dynamic";
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
@@ -136,9 +137,18 @@ export default async function MembersPage({ searchParams }) {
             const socials = parseSocialLinks(u.social);
             const uMeta = parseProfileMeta(u.profileMeta);
             const uMood = moodInfo(uMeta.mood);
-            const uNameCls = nameEffectClass(uMeta.nameEffect);
+            const uNameCls = nameClasses(uMeta);
+            const uGlowCls = avatarGlowClass(uMeta.avatarGlow);
             return (
-              <div key={u.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
+              <div
+                key={u.id}
+                className="dl-card"
+                style={{
+                  padding: 0,
+                  overflow: "hidden",
+                  borderColor: uMeta.accentColor ? `${uMeta.accentColor}88` : undefined,
+                }}
+              >
                 <Link href={`/u/${u.id}`} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
                   <div
                     style={{
@@ -154,9 +164,10 @@ export default async function MembersPage({ searchParams }) {
                     }}
                   >
                     <BannerOverlay decoKey={displayBannerDeco} />
+                    <BannerFxOverlay fx={uMeta.bannerFx} accent={uMeta.accentColor} />
                   </div>
                   <div style={{ padding: "0 14px 8px", display: "flex", flexDirection: "column", gap: 6, flex: 1, position: "relative", zIndex: 2 }}>
-                    <div style={{ marginTop: -31 }}>
+                    <div className={"ag-wrap " + uGlowCls} style={{ marginTop: -31, alignSelf: "flex-start" }}>
                       <AvatarFrame src={u.photo} name={u.name} frameKey={displayFrameKey} size={62} />
                     </div>
                     <div className="row" style={{ margin: 0, gap: 6 }}>

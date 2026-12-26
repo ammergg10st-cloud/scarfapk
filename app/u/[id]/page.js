@@ -9,9 +9,10 @@ import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
+import BannerFxOverlay from "@/components/BannerFxOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
 import { computeBadges } from "@/lib/badges.mjs";
-import { computeLevel, moodInfo, nameEffectClass, parseProfileMeta } from "@/lib/profile-meta.mjs";
+import { avatarGlowClass, computeLevel, moodInfo, nameClasses, parseProfileMeta, parseTopCharsList } from "@/lib/profile-meta.mjs";
 import OtakuCardButton from "@/components/OtakuCardButton";
 
 export const dynamic = "force-dynamic";
@@ -71,7 +72,9 @@ export default async function PublicProfilePage({ params }) {
 
   const meta = parseProfileMeta(user.profileMeta);
   const mood = moodInfo(meta.mood);
-  const nameCls = nameEffectClass(meta.nameEffect);
+  const nameCls = nameClasses(meta);
+  const glowCls = avatarGlowClass(meta.avatarGlow);
+  const topCharsList = parseTopCharsList(meta.topChars);
 
   const [works, favAnime, favTrack, quizRow] = await Promise.all([
     db.work
@@ -166,7 +169,17 @@ export default async function PublicProfilePage({ params }) {
       </div>
 
       {/* Hero Profile Banner */}
-      <div className="box" style={{ padding: 0, overflow: "hidden", ...(themeObj?.vars || {}) }}>
+      <div
+        className="box"
+        style={{
+          padding: 0,
+          overflow: "hidden",
+          ...(themeObj?.vars || {}),
+          borderColor: meta.accentColor || undefined,
+          boxShadow: meta.accentColor ? `0 0 32px ${meta.accentColor}38` : undefined,
+          "--pac": meta.accentColor || "var(--cyan)",
+        }}
+      >
         <div
           style={{
             height: 200,
@@ -179,10 +192,13 @@ export default async function PublicProfilePage({ params }) {
           }}
         >
           <BannerOverlay decoKey={displayBannerDeco} />
+          <BannerFxOverlay fx={meta.bannerFx} accent={meta.accentColor} />
         </div>
         <div className="prof-head">
           <div className="prof-av-row">
-            <AvatarFrame src={user.photo} name={user.name} frameKey={displayFrameKey} size={102} className="prof-av" />
+            <div className={"prof-av ag-wrap " + glowCls}>
+              <AvatarFrame src={user.photo} name={user.name} frameKey={displayFrameKey} size={102} />
+            </div>
             <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
                 <h1 style={{ margin: 0, fontSize: 24 }} className={nameCls}>
@@ -211,9 +227,17 @@ export default async function PublicProfilePage({ params }) {
           </div>
 
           {meta.favQuote && (
-            <div className="prof-quote">
-              <span aria-hidden="true">❝</span>
+            <div className="prof-quote" style={meta.accentColor ? { borderInlineStartColor: meta.accentColor } : undefined}>
+              <span aria-hidden="true" style={meta.accentColor ? { color: meta.accentColor } : undefined}>❝</span>
               <p>{meta.favQuote}</p>
+            </div>
+          )}
+
+          {topCharsList.length > 0 && (
+            <div className="topchar-row">
+              {topCharsList.map((ch) => (
+                <span key={ch} className="topchar-pill">★ {ch}</span>
+              ))}
             </div>
           )}
 
