@@ -587,7 +587,7 @@ main.content{padding:16px;min-width:0;max-width:100%;width:100%;padding-bottom:9
 
 /* Modal */
 .modal-bg{
-  position:fixed;inset:0;z-index:90;background:#000b;backdrop-filter:blur(6px);
+  position:fixed;inset:0;z-index:200;background:#000c;backdrop-filter:blur(6px);
   display:flex;align-items:center;justify-content:center;padding:16px;
 }
 .modal-card{

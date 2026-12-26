@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 
 const T = (adId, type) =>
@@ -30,6 +31,11 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
   const [dlPct, setDlPct] = useState(null);
   const [dlErr, setDlErr] = useState("");
   const [showSubAd, setShowSubAd] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!showSubAd) return;
@@ -273,64 +279,73 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
             <button className="btn g s" onClick={() => (v.current.currentTime += 85)}>
               تخطي المقدمة +85ث
             </button>
-            {!isHls &&
-              (canDl ? (
-                <button className="btn g s" onClick={download} disabled={dlPct !== null}>
-                  {dlPct !== null ? `⏳ جاري التحميل ${dlPct}%` : "⬇ تحميل"}
-                </button>
-              ) : (
-                <button type="button" className="btn g s" onClick={() => setShowSubAd(true)} title="التحميل متاح لمشتركي باقة Max و Annual VIP فقط">
-                  🔒 تحميل (Max / VIP)
-                </button>
-              ))}
             <label className="hint">
               <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> تشغيل التالية تلقائيًا
             </label>
           </>
         )}
+        {!canDl ? (
+          <button
+            type="button"
+            className="btn g s"
+            onClick={() => setShowSubAd(true)}
+            title="التحميل متاح لمشتركي باقة Max و Annual VIP فقط"
+          >
+            🔒 تحميل (Max / VIP)
+          </button>
+        ) : (
+          !embedUrl &&
+          !isHls && (
+            <button className="btn g s" onClick={download} disabled={dlPct !== null}>
+              {dlPct !== null ? `⏳ جاري التحميل ${dlPct}%` : "⬇ تحميل"}
+            </button>
+          )
+        )}
       </div>
 
-      {showSubAd && (
-        <div
-          className="modal-bg"
-          onClick={() => setShowSubAd(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="ترقية الاشتراك لتحميل الحلقات"
-        >
+      {mounted && showSubAd &&
+        createPortal(
           <div
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ textAlign: "center", borderColor: "var(--org)" }}
+            className="modal-bg"
+            onClick={() => setShowSubAd(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="ترقية الاشتراك لتحميل الحلقات"
           >
-            <div style={{ fontSize: 44, lineHeight: 1.1, marginBottom: 6 }}>💎</div>
-            <h3 style={{ margin: "0 0 6px", fontSize: 20 }}>تحميل الحلقات للمشتركين فقط</h3>
-            <p className="hint" style={{ margin: "0 0 14px", fontSize: 13.5 }}>
-              اشترك الآن في باقة <b>Max</b> أو <b>Annual VIP</b> وحمّل أي حلقة لمشاهدتها أوفلاين بدون إعلانات وبأعلى جودة!
-            </p>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14, textAlign: "start" }}>
-              <div className="box" style={{ margin: 0, padding: 12, borderColor: "var(--pink)" }}>
-                <b style={{ display: "block", color: "var(--pink)", fontSize: 14 }}>👑 Max</b>
-                <div style={{ fontSize: 20, fontWeight: 800, margin: "2px 0" }}>35 ج.م <small className="hint">/ شهر</small></div>
-                <span className="hint" style={{ fontSize: 11.5 }}>تحميل الحلقات • بدون إعلانات • 1080p/4K</span>
+            <div
+              className="modal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ textAlign: "center", borderColor: "var(--org)" }}
+            >
+              <div style={{ fontSize: 44, lineHeight: 1.1, marginBottom: 6 }}>💎</div>
+              <h3 style={{ margin: "0 0 6px", fontSize: 20 }}>تحميل الحلقات للمشتركين فقط</h3>
+              <p className="hint" style={{ margin: "0 0 14px", fontSize: 13.5 }}>
+                اشترك الآن في باقة <b>Max</b> أو <b>Annual VIP</b> وحمّل أي حلقة لمشاهدتها أوفلاين بدون إعلانات وبأعلى جودة!
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 14, textAlign: "start" }}>
+                <div className="box" style={{ margin: 0, padding: 12, borderColor: "var(--pink)" }}>
+                  <b style={{ display: "block", color: "var(--pink)", fontSize: 14 }}>👑 Max</b>
+                  <div style={{ fontSize: 20, fontWeight: 800, margin: "2px 0" }}>35 ج.م <small className="hint">/ شهر</small></div>
+                  <span className="hint" style={{ fontSize: 11.5 }}>تحميل الحلقات • بدون إعلانات • 1080p/4K</span>
+                </div>
+                <div className="box" style={{ margin: 0, padding: 12, borderColor: "var(--org)" }}>
+                  <b style={{ display: "block", color: "var(--org)", fontSize: 14 }}>💎 Annual VIP</b>
+                  <div style={{ fontSize: 20, fontWeight: 800, margin: "2px 0" }}>250 ج.م <small className="hint">/ سنة</small></div>
+                  <span className="hint" style={{ fontSize: 11.5 }}>وفّر 40% • لقب مخصّص • دخول مبكر • تحميل</span>
+                </div>
               </div>
-              <div className="box" style={{ margin: 0, padding: 12, borderColor: "var(--org)" }}>
-                <b style={{ display: "block", color: "var(--org)", fontSize: 14 }}>💎 Annual VIP</b>
-                <div style={{ fontSize: 20, fontWeight: 800, margin: "2px 0" }}>250 ج.م <small className="hint">/ سنة</small></div>
-                <span className="hint" style={{ fontSize: 11.5 }}>وفّر 40% • لقب مخصّص • دخول مبكر • تحميل</span>
+              <div className="row" style={{ justifyContent: "center", margin: 0 }}>
+                <Link href="/premium" className="btn p" onClick={() => setShowSubAd(false)}>
+                  👑 اشترك الآن وافتح التحميل
+                </Link>
+                <button type="button" className="btn g" onClick={() => setShowSubAd(false)}>
+                  لاحقًا
+                </button>
               </div>
             </div>
-            <div className="row" style={{ justifyContent: "center", margin: 0 }}>
-              <Link href="/premium" className="btn p" onClick={() => setShowSubAd(false)}>
-                👑 اشترك الآن وافتح التحميل
-              </Link>
-              <button type="button" className="btn g" onClick={() => setShowSubAd(false)}>
-                لاحقًا
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
