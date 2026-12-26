@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useConfirm } from "./ConfirmProvider";
 
 export default function WorkDetailClient({ work, initialLiked, initialLikeCount, initialComments, me }) {
+  const { confirm: askConfirm } = useConfirm();
   const [liked, setLiked] = useState(!!initialLiked);
   const [likeCount, setLikeCount] = useState(Number(initialLikeCount || 0));
   const [likeBusy, setLikeBusy] = useState(false);
@@ -72,7 +74,13 @@ export default function WorkDetailClient({ work, initialLiked, initialLikeCount,
   }
 
   async function delComment(id) {
-    if (!confirm("حذف هذا التعليق؟")) return;
+    const ok = await askConfirm({
+      title: "حذف التعليق",
+      message: "هل تريد حذف هذا التعليق نهائيًا؟",
+      danger: true,
+      confirmText: "حذف التعليق",
+    });
+    if (!ok) return;
     const r = await fetch(`/api/works/comment?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (r.ok) setComments((cur) => cur.filter((c) => c.id !== id));
   }

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLang } from "./LangProvider";
+import { useConfirm } from "./ConfirmProvider";
 import PosterBackdrop from "./PosterBackdrop";
 
 function EqBars() {
@@ -37,6 +38,7 @@ function CoverArt({ src, title, size = 48, round = false, isVideo = false }) {
 
 export default function MusicList({ tracks = [], albums = [], featuredAlbum = null, admin = false, signedIn = false }) {
   const { lang, t } = useLang();
+  const { confirm: askConfirm } = useConfirm();
   const [q, setQ] = useState("");
   const [onlySaved, setOnlySaved] = useState(false);
   const [playerState, setPlayerState] = useState({ trackId: null, playing: false });
@@ -209,7 +211,15 @@ export default function MusicList({ tracks = [], albums = [], featuredAlbum = nu
   }
 
   async function removeTrack(tr) {
-    if (!confirm(lang === "en" ? `Delete "${tr.title}"?` : `حذف المقطع "${tr.title}" نهائيًا؟`)) return;
+    const ok = await askConfirm({
+      title: lang === "en" ? "Delete Track" : "حذف المقطع الصوتي",
+      message: lang === "en" ? "This track will be deleted permanently." : "سيتم حذف هذا المقطع نهائيًا.",
+      detail: tr.title,
+      danger: true,
+      confirmText: lang === "en" ? "Delete" : "حذف المقطع",
+      cancelText: lang === "en" ? "Cancel" : "إلغاء",
+    });
+    if (!ok) return;
     const r = await fetch("/api/music?id=" + encodeURIComponent(tr.id), { method: "DELETE" });
     if (r.ok) location.reload();
   }

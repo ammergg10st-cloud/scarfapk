@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import * as tus from "tus-js-client";
 import { validVideo } from "@/lib/pure.mjs";
 import { MAX_CHUNKED_VIDEO_BYTES, VIDEO_CHUNK_BYTES } from "@/lib/related.mjs";
+import { useConfirm } from "./ConfirmProvider";
 
 const J = (u, m = "GET", b) =>
   fetch(u, { method: m, headers: { "Content-Type": "application/json" }, body: b && JSON.stringify(b) }).then(async (r) => ({
@@ -137,6 +138,7 @@ export default function EpisodeManager({ anime, reload }) {
   const [mode, setMode] = useState("device");
   const [f, setF] = useState({ animeId: "", season: 1, num: "", title: "", description: "", publishAt: "", videoUrl: "", hqUrl: "", thumbnailUrl: "" });
   const [file, setFile] = useState(null);
+  const { confirm: askConfirm } = useConfirm();
   const [msg, setMsg] = useState("");
   const [isErr, setIsErr] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -272,7 +274,19 @@ export default function EpisodeManager({ anime, reload }) {
   async function cancel() { tusRef.current?.abort(); const id = up.id; await J("/api/episodes/" + id, "PATCH", { uploadStatus: "failed", uploadError: "أُلغي الرفع" }); setUp(null); reload(); }
   async function saveEdit() { const r = await J("/api/episodes/" + edit.id, "PATCH", edit); if (!r.ok) return say(r.error || "تعذر الحفظ", true); setEdit(null); say("✅ تم حفظ تعديلات الحلقة"); reload(); }
   async function toggleHide(e) { const r = await J("/api/episodes/" + e.id, "PATCH", { hidden: !e.hidden }); if (!r.ok) return say(r.error || "تعذر التحديث", true); reload(); }
-  async function del(e) { if (!confirm("حذف الحلقة والفيديو نهائيًا؟")) return; const r = await J("/api/episodes/" + e.id, "DELETE"); say(r.ok ? "تم حذف الحلقة" : r.error, !r.ok); reload(); }
+  async function del(e) {
+    const ok = await askConfirm({
+      title: "حذف الحلقة",
+      message: "سيتم حذف الحلقة وملف الفيديو نهائيًا ولا يمكن التراجع.",
+      detail: `حلقة ${e.num}${e.title ? " • " + e.title : ""}`,
+      danger: true,
+      confirmText: "حذف الحلقة",
+    });
+    if (!ok) return;
+    const r = await J("/api/episodes/" + e.id, "DELETE");
+    say(r.ok ? "تم حذف الحلقة" : r.error, !r.ok);
+    reload();
+  }
   const needFile = (id, route) => { pickFor.current = { id, route }; pick.current.value = ""; pick.current.click(); };
 
   const eps = anime.flatMap((a) => (a.episodes || []).map((e) => ({ ...e, a }))).sort((x, y) => new Date(y.createdAt) - new Date(x.createdAt));

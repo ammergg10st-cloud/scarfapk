@@ -3,6 +3,7 @@ import "./globals.css";
 import AppShell from "@/components/AppShell";
 import InstallProvider from "@/components/InstallProvider";
 import LangProvider from "@/components/LangProvider";
+import ConfirmProvider from "@/components/ConfirmProvider";
 import MusicPlayer from "@/components/MusicPlayer";
 import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
@@ -45,12 +46,14 @@ export default async function Root({ children }) {
     <html lang={lang} dir={lang === "en" ? "ltr" : "rtl"} data-theme={themeKey}>
       <body style={vars}>
         <LangProvider initialLang={lang}>
-          <InstallProvider>
-            <AppShell user={safeUser} isAdmin={info.isAdmin} canPanel={info.canPanel} tier={tier} discord={discord}>
-              {children}
-            </AppShell>
-            <MusicPlayer />
-          </InstallProvider>
+          <ConfirmProvider>
+            <InstallProvider>
+              <AppShell user={safeUser} isAdmin={info.isAdmin} canPanel={info.canPanel} tier={tier} discord={discord}>
+                {children}
+              </AppShell>
+              <MusicPlayer />
+            </InstallProvider>
+          </ConfirmProvider>
         </LangProvider>
       </body>
     </html>

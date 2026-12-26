@@ -10,8 +10,10 @@ import {
   parseLyricsLines,
 } from "@/lib/music.mjs";
 import PosterBackdrop from "./PosterBackdrop";
+import { useConfirm } from "./ConfirmProvider";
 
 export default function TrackDetailClient({ track, queue, me, canManage, initialSaved, initialSaveCount, initialComments }) {
+  const { confirm: askConfirm } = useConfirm();
   const [saved, setSaved] = useState(Boolean(initialSaved));
   const [saveCount, setSaveCount] = useState(initialSaveCount || 0);
   const [comments, setComments] = useState(initialComments || []);
@@ -168,7 +170,13 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
   }
 
   async function onDeleteComment(id) {
-    if (!confirm("حذف التعليق؟")) return;
+    const ok = await askConfirm({
+      title: "حذف التعليق",
+      message: "هل تريد حذف هذا التعليق نهائيًا؟",
+      danger: true,
+      confirmText: "حذف التعليق",
+    });
+    if (!ok) return;
     const r = await fetch("/api/music/comment?id=" + encodeURIComponent(id), { method: "DELETE" });
     if (r.ok) setComments((cur) => cur.filter((c) => c.id !== id));
   }

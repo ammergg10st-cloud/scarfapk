@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { compressImage } from "@/lib/image";
+import { useConfirm } from "./ConfirmProvider";
 
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
 const J = (u, m = "GET", b) =>
@@ -11,6 +12,7 @@ const J = (u, m = "GET", b) =>
   }));
 
 export default function WorksManager({ userId, initialWorks = [] }) {
+  const { confirm: askConfirm } = useConfirm();
   const [works, setWorks] = useState(initialWorks);
   const [f, setF] = useState({ title: "", description: "", kind: "تصميم", image: "", link: "" });
   const [edit, setEdit] = useState(null);
@@ -77,7 +79,14 @@ export default function WorksManager({ userId, initialWorks = [] }) {
   }
 
   async function del(w) {
-    if (!confirm("حذف هذا العمل نهائيًا؟")) return;
+    const ok = await askConfirm({
+      title: "حذف العمل",
+      message: "هل أنت متأكد من حذف هذا العمل نهائيًا؟",
+      detail: w.title,
+      danger: true,
+      confirmText: "حذف العمل",
+    });
+    if (!ok) return;
     const r = await J("/api/works?id=" + w.id, "DELETE");
     if (!r.ok) return say(r.error || "تعذر الحذف", true);
     say("🗑 تم حذف العمل");

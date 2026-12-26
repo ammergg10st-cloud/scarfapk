@@ -23,6 +23,7 @@ export default async function PublicProfilePage({ params }) {
       photo: true,
       bio: true,
       banner: true,
+      bannerDeco: true,
       adminTitle: true,
       statusText: true,
       social: true,

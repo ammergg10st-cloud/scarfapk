@@ -120,6 +120,16 @@ export const POST = guard(async (req) => {
     )
   );
 
+  // Auto-equip when granting a single frame or banner so it appears immediately on the user's profile
+  if (keys.length === 1) {
+    const single = keys[0];
+    if (single.startsWith("banner:")) {
+      await db.user.update({ where: { id: userId }, data: { bannerDeco: single.slice(7) } }).catch(() => {});
+    } else {
+      await db.user.update({ where: { id: userId }, data: { frameStyle: single } }).catch(() => {});
+    }
+  }
+
   const label =
     keys.length > 1
       ? `مجموعة الإطارات الحصرية (${keys.length} إطار)`
@@ -172,10 +182,23 @@ export const DELETE = guard(async (req) => {
     return Response.json({ error: "حدد الإطار" }, { status: 400 });
   }
 
-  // If the user is currently wearing a revoked frame, reset cleanly to default
-  const u = await db.user.findUnique({ where: { id: userId }, select: { frameStyle: true, name: true } });
+  // If the user is currently wearing a revoked frame or banner, reset cleanly to default
+  const u = await db.user.findUnique({ where: { id: userId }, select: { frameStyle: true, bannerDeco: true, name: true } });
+  const reset = {};
   if (u && (frameKey === "ALL" ? PAID_FRAME_KEYS.includes(u.frameStyle) : u.frameStyle === frameKey)) {
-    await db.user.update({ where: { id: userId }, data: { frameStyle: "default" } });
+    reset.frameStyle = "default";
+  }
+  if (
+    u &&
+    u.bannerDeco &&
+    (frameKey === "ALL"
+      ? PAID_BANNER_KEYS.includes(u.bannerDeco)
+      : frameKey === `banner:${u.bannerDeco}`)
+  ) {
+    reset.bannerDeco = "";
+  }
+  if (Object.keys(reset).length) {
+    await db.user.update({ where: { id: userId }, data: reset });
   }
 
   await logActivity({

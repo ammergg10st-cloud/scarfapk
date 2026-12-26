@@ -8,6 +8,7 @@ import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS } from "@/lib/themes";
 import CategoryPicker from "./CategoryPicker";
 import ImagePreview from "./ImagePreview";
+import { useConfirm } from "./ConfirmProvider";
 
 const CATS = CATEGORIES;
 const J = (u, m = "GET", b) =>
@@ -190,6 +191,7 @@ export default function Admin({ me, initialTab = "" }) {
     has("payments:manage") && ["pay", "💳 الدفع"],
   ].filter(Boolean);
 
+  const { confirm: askConfirm, prompt: askPrompt } = useConfirm();
   const startTab = tabs.some(([k]) => k === initialTab) ? initialTab : tabs[0]?.[0] || "anime";
   const [tab, setTab] = useState(startTab);
   const [anime, setAnime] = useState([]);
@@ -630,13 +632,23 @@ export default function Admin({ me, initialTab = "" }) {
     }
   }
 
-  const del = async (u, t) => {
-    if (confirm(t)) {
-      const r = await J(u, "DELETE");
-      if (r.error) return say(r.error, true);
-      say("🗑 تم الحذف");
-      load();
-    }
+  const del = async (u, t, extra = {}) => {
+    const ok = await askConfirm({
+      title: extra.title || "تأكيد الحذف",
+      message: t,
+      detail: extra.detail || "",
+      icon: "🗑️",
+      danger: true,
+      doubleConfirm: Boolean(extra.doubleConfirm),
+      secondTitle: extra.secondTitle,
+      secondMessage: extra.secondMessage,
+      secondConfirmText: extra.secondConfirmText,
+    });
+    if (!ok) return;
+    const r = await J(u, "DELETE");
+    if (r.error) return say(r.error, true);
+    say("🗑 تم الحذف");
+    load();
   };
 
   return (
@@ -1548,7 +1560,26 @@ export default function Admin({ me, initialTab = "" }) {
                 {canBanThis && (u.banned ? (
                   <button className="btn s" onClick={async () => { await J("/api/admin/users", "PATCH", { id: u.id, banned: false }); load(); }}>رفع الحظر</button>
                 ) : (
-                  <button className="btn s g" onClick={async () => { const r = prompt("سبب الحظر؟"); if (r !== null) { await J("/api/admin/users", "PATCH", { id: u.id, banned: true, banReason: r }); load(); } }}>حظر</button>
+                  <button
+                    className="btn s g"
+                    onClick={async () => {
+                      const r = await askPrompt({
+                        title: "حظر المستخدم",
+                        message: "اكتب سبب الحظر (اختياري) وسيُمنع الحساب من الدخول:",
+                        detail: `${u.name} • ${u.email}`,
+                        placeholder: "مثال: مخالفة القوانين",
+                        icon: "🚫",
+                        confirmText: "تأكيد الحظر",
+                        danger: true,
+                      });
+                      if (r !== null) {
+                        await J("/api/admin/users", "PATCH", { id: u.id, banned: true, banReason: r });
+                        load();
+                      }
+                    }}
+                  >
+                    حظر
+                  </button>
                 ))}
 
                 {isSuper && [
@@ -1595,11 +1626,20 @@ export default function Admin({ me, initialTab = "" }) {
                   <button
                     className="btn s g"
                     style={{ color: "#ff8da1" }}
-                    onClick={() => {
-                      const ok1 = confirm(`⚠️ تحذير: هل أنت متأكد من حذف حساب «${u.name}» (${u.email})؟`);
-                      if (!ok1) return;
-                      del("/api/admin/users?id=" + u.id, `تأكيد أخير: سيتم حذف «${u.email}» نهائيًا ولا يمكن التراجع!`);
-                    }}
+                    onClick={() =>
+                      del(
+                        "/api/admin/users?id=" + u.id,
+                        `هل أنت متأكد من حذف هذا الحساب نهائيًا؟`,
+                        {
+                          title: "تحذير: حذف حساب عضو",
+                          detail: `${u.name} • ${u.email}`,
+                          doubleConfirm: true,
+                          secondTitle: "تأكيد أخير قبل الحذف النهائي",
+                          secondMessage: "سيُحذف الحساب وبياناته نهائيًا ولا يمكن التراجع بعد الضغط!",
+                          secondConfirmText: "نعم، احذف الحساب",
+                        }
+                      )
+                    }
                   >
                     🗑 حذف
                   </button>

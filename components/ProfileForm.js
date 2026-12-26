@@ -9,8 +9,10 @@ import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
 import BannerDecorationPicker from "./BannerDecorationPicker";
 import BannerOverlay from "./BannerOverlay";
+import { useConfirm } from "./ConfirmProvider";
 
 export default function ProfileForm({ user, tier, roleInfo, perks, stats, activeDecorations = [], takenUnique = {}, payNumber = "01556582484", initialWorks = [] }) {
+  const { confirm: askConfirm } = useConfirm();
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
   const isSuper = !!roleInfo?.isAdmin;
   const p = perks || {
@@ -24,6 +26,17 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
     bioMax: 140,
   };
 
+  // Preserve paid / gifted frames from activeDecorations so reloading /profile never resets them to "default"!
+  const ownedDecoKeys = new Set(
+    (activeDecorations || [])
+      .filter((d) => d?.frameKey && !d.frameKey.startsWith("banner:"))
+      .map((d) => d.frameKey)
+  );
+  const initialFrameKey =
+    isSuper || p.frames.includes(user.frameStyle) || ownedDecoKeys.has(user.frameStyle)
+      ? user.frameStyle || "default"
+      : "default";
+
   const [f, setF] = useState({
     name: user.name,
     bio: user.bio,
@@ -32,7 +45,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
     bannerDeco: user.bannerDeco || "",
     adminTitle: user.adminTitle || "",
     statusText: user.statusText || "",
-    frameStyle: p.frames.includes(user.frameStyle) ? user.frameStyle : "default",
+    frameStyle: initialFrameKey,
     theme: p.themes.includes(user.theme) ? user.theme : "default",
     emailAlerts: user.emailAlerts !== false,
   });
@@ -192,9 +205,16 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
             <button
               type="button"
               className="btn s g"
-              onClick={() => {
+              onClick={async () => {
                 if (!f.photo) return;
-                if (confirm("هل أنت متأكد من حذف صورتك الشخصية؟")) setF({ ...f, photo: "" });
+                const ok = await askConfirm({
+                  title: "حذف الصورة الشخصية",
+                  message: "هل أنت متأكد من حذف صورتك الشخصية؟ يمكنك حفظ التغييرات بعدها أو اختيار صورة أخرى.",
+                  icon: "🖼️",
+                  confirmText: "حذف الصورة",
+                  danger: true,
+                });
+                if (ok) setF((cur) => ({ ...cur, photo: "" }));
               }}
             >
               حذف الصورة
