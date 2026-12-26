@@ -116,6 +116,34 @@ async function HomeInner({ searchParams }) {
     icon: "🧣",
   }));
 
+  // Group anime into clean category rows (max 6 per row, then wraps to next row)
+  const categoryGroups = [];
+  if (!filtered && anime.length > 0) {
+    const byCat = new Map();
+    for (const a of anime) {
+      const key = (a.category || "").trim() || (lang === "en" ? "Other" : "متنوع");
+      if (!byCat.has(key)) byCat.set(key, []);
+      byCat.get(key).push({
+        key: a.id,
+        id: a.id,
+        href: `/anime/${a.id}`,
+        title: a.title,
+        sub: `${genreLabel(a.category, lang)} • ${a.status}`,
+        cover: a.cover || "",
+        partsCount: Number(a._partsCount || 1),
+        icon: "🧣",
+      });
+    }
+    for (const [catName, list] of byCat.entries()) {
+      categoryGroups.push({
+        category: catName,
+        label: genreLabel(catName, lang),
+        items: shuffleItems(list),
+      });
+    }
+    categoryGroups.sort((x, y) => y.items.length - x.items.length);
+  }
+
   if (view === "soon") {
     return (
       <>
@@ -238,9 +266,31 @@ async function HomeInner({ searchParams }) {
                 items={animeRailItems}
                 lang={lang}
                 autoShuffle={sort !== "top"}
+                rowsOf={6}
                 tintPage
                 emptyText={lang === "en" ? "No results found." : "لا توجد نتائج."}
               />
+
+              {!filtered && categoryGroups.length > 0 && categoryGroups.map((grp) => (
+                <section key={grp.category} className="cat-section">
+                  <div className="sec-h">
+                    <div className="row" style={{ margin: 0, gap: 8 }}>
+                      <h2>{grp.label}</h2>
+                      <span className="cat-count">{grp.items.length}</span>
+                    </div>
+                    <Link className="btn g s" href={"/?cat=" + encodeURIComponent(grp.category)}>
+                      {t.viewAll}
+                    </Link>
+                  </div>
+                  <PosterRail
+                    items={grp.items}
+                    lang={lang}
+                    autoShuffle
+                    rowsOf={6}
+                    tintPage
+                  />
+                </section>
+              ))}
             </>
           )}
 
@@ -272,6 +322,7 @@ async function HomeInner({ searchParams }) {
             items={epRailItems}
             lang={lang}
             autoShuffle={sort !== "latest"}
+            rowsOf={6}
             tintPage
             emptyText={lang === "en" ? "No episodes added yet." : "لا توجد حلقات مضافة بعد."}
           />

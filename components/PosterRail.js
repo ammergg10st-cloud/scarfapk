@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { shuffleItems } from "@/lib/related.mjs";
+import { chunkItems, shuffleItems } from "@/lib/related.mjs";
 
 function emitPosterTint(cover) {
   if (!cover || typeof window === "undefined") return;
@@ -13,6 +13,7 @@ export default function PosterRail({
   lang = "ar",
   autoShuffle = true,
   tintPage = false,
+  rowsOf = 0,
   emptyText = "",
 }) {
   const [list, setList] = useState(items);
@@ -154,6 +155,67 @@ export default function PosterRail({
     return emptyText ? <p className="hint">{emptyText}</p> : null;
   }
 
+  const renderCard = (item) => {
+    const parts = Number(item.partsCount || 0);
+    return (
+      <Link
+        key={item.key || item.id}
+        href={item.href}
+        dir={lang === "en" ? "ltr" : "rtl"}
+        className="card poster-rail-item no-sel"
+        data-poster-cover={item.cover || ""}
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
+        onClick={(e) => {
+          if (dragStateRef.current.moved) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+        onMouseEnter={() => sendTint(item.cover, true)}
+        onFocus={() => sendTint(item.cover, true)}
+      >
+        <div
+          className="cov"
+          style={item.cover ? { backgroundImage: `url("${String(item.cover).replace(/["\\]/g, "\\$&")}")` } : undefined}
+        >
+          {item.cover ? "" : item.icon || "🧣"}
+          {parts > 1 && (
+            <span className="parts-badge">
+              {parts} {lang === "en" ? "Parts" : "أجزاء"}
+            </span>
+          )}
+          {item.badge && (
+            <span className="rail-badge">{item.badge}</span>
+          )}
+        </div>
+        <div className="i">
+          <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {item.title}
+          </b>
+          {item.sub && (
+            <span className="hint" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {item.sub}
+            </span>
+          )}
+        </div>
+      </Link>
+    );
+  };
+
+  if (rowsOf > 0) {
+    const rows = chunkItems(list, rowsOf);
+    return (
+      <div className="poster-rail-stack">
+        {rows.map((row, idx) => (
+          <div key={idx} className="poster-row-six" dir={lang === "en" ? "ltr" : "rtl"}>
+            {row.map(renderCard)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="poster-rail-wrap" dir="ltr">
       {canPrev && (
@@ -191,52 +253,7 @@ export default function PosterRail({
           syncTintFromCenter();
         }}
       >
-        {list.map((item) => {
-          const parts = Number(item.partsCount || 0);
-          return (
-            <Link
-              key={item.key || item.id}
-              href={item.href}
-              dir={lang === "en" ? "ltr" : "rtl"}
-              className="card poster-rail-item"
-              data-poster-cover={item.cover || ""}
-              draggable={false}
-              onClick={(e) => {
-                if (dragStateRef.current.moved) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }
-              }}
-              onMouseEnter={() => sendTint(item.cover, true)}
-              onFocus={() => sendTint(item.cover, true)}
-            >
-              <div
-                className="cov"
-                style={item.cover ? { backgroundImage: `url("${String(item.cover).replace(/["\\]/g, "\\$&")}")` } : undefined}
-              >
-                {item.cover ? "" : item.icon || "🧣"}
-                {parts > 1 && (
-                  <span className="parts-badge">
-                    {parts} {lang === "en" ? "Parts" : "أجزاء"}
-                  </span>
-                )}
-                {item.badge && (
-                  <span className="rail-badge">{item.badge}</span>
-                )}
-              </div>
-              <div className="i">
-                <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {item.title}
-                </b>
-                {item.sub && (
-                  <span className="hint" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {item.sub}
-                  </span>
-                )}
-              </div>
-            </Link>
-          );
-        })}
+        {list.map(renderCard)}
       </div>
     </div>
   );

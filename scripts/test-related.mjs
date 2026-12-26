@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { extractFranchiseStem, findRelatedAnime, groupFranchises, inferVideoMime } from "../lib/related.mjs";
+import { chunkItems, extractFranchiseStem, findRelatedAnime, groupFranchises, inferVideoMime } from "../lib/related.mjs";
 
 let n = 0;
 const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
@@ -67,6 +67,12 @@ await t("groupFranchises collapses subtitles with | : - and Arabic spelling vari
   const ds = grouped.find((x) => x.id === "ds1");
   assert.ok(ds, "Demon Slayer Part 1 should be the single card");
   assert.equal(ds._partsCount, 2);
+});
+
+await t("chunkItems splits rows cleanly into max 6 cards per row", () => {
+  const rows = chunkItems([1, 2, 3, 4, 5, 6, 7, 8], 6);
+  assert.deepEqual(rows, [[1, 2, 3, 4, 5, 6], [7, 8]]);
+  assert.deepEqual(chunkItems([], 6), []);
 });
 
 await t("inferVideoMime maps extensions cleanly", () => {
