@@ -7,7 +7,6 @@ import ScarfIcon from "./ScarfIcon";
 import BackButton from "./BackButton";
 import GlobalSearchModal from "./GlobalSearchModal";
 import RandomAnimeModal from "./RandomAnimeModal";
-import ScrollTopButton from "./ScrollTopButton";
 import { useLang } from "./LangProvider";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
@@ -263,6 +262,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <Link href="/quiz" className={pathname === "/quiz" ? "on" : ""} onClick={close}>
             🧠 {t.quiz}
           </Link>
+          <Link href="/versus" className={pathname === "/versus" ? "on" : ""} onClick={close}>
+            ⚔️ {t.versus}
+          </Link>
           <Link href="/members" className={pathname === "/members" || pathname.startsWith("/u/") ? "on" : ""} onClick={close}>
             👥 {t.members}
           </Link>
@@ -369,7 +371,6 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <RandomAnimeModal open={rouletteOpen} onClose={() => setRouletteOpen(false)} />
-      <ScrollTopButton />
     </>
   );
 }

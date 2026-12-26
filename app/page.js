@@ -377,28 +377,50 @@ async function HomeInner({ searchParams }) {
             </section>
           )}
 
-          <div className="sec-h">
-            <h2>{sort === "latest" ? `🆕 ${t.latestAdded}` : `🏷 ${t.categories}`}</h2>
-          </div>
-          <div className="chips">
-            <Link className={"btn s " + (!cat ? "p" : "g")} href="/">
-              {t.all}
-            </Link>
-            {allChipCats.map((c) => (
-              <Link key={c} className={"btn s " + (cat === c ? "p" : "g")} href={"/?cat=" + encodeURIComponent(c)}>
-                {genreLabel(c, lang)}
-              </Link>
-            ))}
-          </div>
           {sort === "latest" && (
-            <PosterRail
-              items={epRailItems}
-              lang={lang}
-              autoShuffle={false}
-              rowsOf={6}
-              tintPage
-              emptyText={lang === "en" ? "No episodes added yet." : "لا توجد حلقات مضافة بعد."}
-            />
+            <>
+              <div className="sec-h">
+                <h2>🆕 {t.latestAdded}</h2>
+              </div>
+              <PosterRail
+                items={epRailItems}
+                lang={lang}
+                autoShuffle={false}
+                rowsOf={6}
+                tintPage
+                emptyText={lang === "en" ? "No episodes added yet." : "لا توجد حلقات مضافة بعد."}
+              />
+            </>
+          )}
+
+          {!filtered && (
+            <section className="portal-strip">
+              <div className="sec-h">
+                <h2>{lang === "en" ? "✨ Explore Scarf Zone" : "✨ استكشف عالم Scarf"}</h2>
+              </div>
+              <div className="portal-grid">
+                <Link href="/quiz" className="portal-card p1">
+                  <span className="portal-ic">🧠</span>
+                  <b>{lang === "en" ? "Anime Quiz" : "تحدّي الأنمي"}</b>
+                  <small>{lang === "en" ? "Test your otaku IQ & build streaks" : "اختبر معلوماتك واجمع الستريك"}</small>
+                </Link>
+                <Link href="/versus" className="portal-card p2">
+                  <span className="portal-ic">⚔️</span>
+                  <b>{lang === "en" ? "Anime VS Battle" : "صراع الأنمي (VS)"}</b>
+                  <small>{lang === "en" ? "Pick the stronger anime head-to-head" : "اختار الأقوى واكتشف بطلك"}</small>
+                </Link>
+                <Link href="/leaderboard" className="portal-card p3">
+                  <span className="portal-ic">🏆</span>
+                  <b>{lang === "en" ? "Leaderboard" : "المتصدرون"}</b>
+                  <small>{lang === "en" ? "Top creators & hottest anime" : "أبطال الإبداع وأعلى الأنميات"}</small>
+                </Link>
+                <Link href="/music" className="portal-card p4">
+                  <span className="portal-ic">🎧</span>
+                  <b>{lang === "en" ? "Scarf Music" : "موسيقى وألبومات"}</b>
+                  <small>{lang === "en" ? "OSTs, synced lyrics & playlists" : "شارات الأنمي بكلمات متزامنة"}</small>
+                </Link>
+              </div>
+            </section>
           )}
         </div>
 
