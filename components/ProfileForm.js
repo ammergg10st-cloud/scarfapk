@@ -23,6 +23,7 @@ import AvatarDecorationPicker from "./AvatarDecorationPicker";
 import BannerDecorationPicker from "./BannerDecorationPicker";
 import BannerOverlay from "./BannerOverlay";
 import BannerFxOverlay from "./BannerFxOverlay";
+import ProfileStylePicker from "./ProfileStylePicker";
 import { useConfirm } from "./ConfirmProvider";
 
 export default function ProfileForm({
@@ -85,6 +86,13 @@ export default function ProfileForm({
   const [busyImg, setBusyImg] = useState("");
   const [decoOpen, setDecoOpen] = useState(false);
   const [bannerDecoOpen, setBannerDecoOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [styleTab, setStyleTab] = useState("effects");
+
+  function openStyle(tabName = "effects") {
+    setStyleTab(tabName);
+    setStyleOpen(true);
+  }
 
   const say = (t, err = false) => {
     setMsg(t);
@@ -278,6 +286,7 @@ export default function ProfileForm({
               حذف الصورة
             </button>
             <button type="button" className="btn s p" onClick={() => setDecoOpen(true)}>✨ زينة وإطار الصورة</button>
+            <button type="button" className="btn s c" onClick={() => openStyle("effects")}>🎨 ألوان ومظهر الاسم</button>
             <Link href={`/u/${user.id}`} className="btn c s">👁 بروفايلي العام</Link>
             <Link href="/members" className="btn g s">👥 الأعضاء والمبدعون</Link>
             <span className="hint">{user.email} • {user.emailVerified ? "✔ بريد مؤكد" : "غير مؤكد"}</span>
@@ -439,67 +448,67 @@ export default function ProfileForm({
 
         {/* Creative Profile Customization (Name Effect, Mood, Fav Anime, Anthem, Quote, Pinned Work) */}
         <div className="prof-custom-box">
-          <h4 style={{ margin: "0 0 10px", color: "var(--cyan)" }}>✨ تخصيص البروفايل الإبداعي</h4>
-
-          <label className="hint" style={{ display: "block", marginBottom: 6 }}>
-            🎨 تأثير لون الاسم ({NAME_EFFECTS.length} لون وتأثير متحرك!):
-          </label>
-          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
-            {NAME_EFFECTS.map((ne) => (
-              <button
-                key={ne.key}
-                type="button"
-                className={"btn s " + (pm.nameEffect === ne.key ? "c" : "g")}
-                onClick={() => setPm({ ...pm, nameEffect: ne.key })}
-              >
-                <span className={ne.cls}>{ne.label}</span>
-              </button>
-            ))}
+          <div className="row" style={{ margin: "0 0 10px", justifyContent: "space-between", alignItems: "center" }}>
+            <h4 style={{ margin: 0, color: "var(--cyan)" }}>✨ تخصيص البروفايل الإبداعي</h4>
+            <button type="button" className="btn c s" onClick={() => openStyle("effects")}>
+              👁 معاينة الكل بصريًا
+            </button>
           </div>
 
-          <label className="hint" style={{ display: "block", marginBottom: 6 }}>✍️ ستايل خط الاسم:</label>
-          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
-            {NAME_FONTS.map((nf) => (
-              <button
-                key={nf.key}
-                type="button"
-                className={"btn s " + (pm.nameFont === nf.key ? "c" : "g")}
-                onClick={() => setPm({ ...pm, nameFont: nf.key })}
+          <div className="pst-summary-grid">
+            <button type="button" className="pst-sum-card" onClick={() => openStyle("effects")}>
+              <span className="pst-sum-lbl">🎨 لون وتأثير الاسم ({NAME_EFFECTS.length})</span>
+              <span className={"pst-sum-name " + nameClasses(pm)}>{f.name || "Scarf Member"}</span>
+              <span className="pst-sum-cta">
+                {NAME_EFFECTS.find((n) => n.key === pm.nameEffect)?.label || "افتراضي"} • اضغط للاختيار ›
+              </span>
+            </button>
+
+            <button type="button" className="pst-sum-card" onClick={() => openStyle("fonts")}>
+              <span className="pst-sum-lbl">✍️ ستايل خط الاسم ({NAME_FONTS.length})</span>
+              <span className={"pst-sum-name " + nameClasses(pm)}>{f.name || "Scarf Member"}</span>
+              <span className="pst-sum-cta">
+                {NAME_FONTS.find((n) => n.key === pm.nameFont)?.label || "عادي"} • اضغط للاختيار ›
+              </span>
+            </button>
+
+            <button type="button" className="pst-sum-card" onClick={() => openStyle("glows")}>
+              <span className="pst-sum-lbl">💫 هالة وحركة الصورة ({AVATAR_GLOWS.length})</span>
+              <div className="pst-sum-av-stage">
+                <div className={"ag-wrap " + avatarGlowClass(pm.avatarGlow)}>
+                  <AvatarFrame src={f.photo} name={f.name} frameKey={f.frameStyle} size={46} />
+                </div>
+              </div>
+              <span className="pst-sum-cta">
+                {AVATAR_GLOWS.find((g) => g.key === pm.avatarGlow)?.label || "بدون هالة"} • اضغط للاختيار ›
+              </span>
+            </button>
+
+            <button type="button" className="pst-sum-card" onClick={() => openStyle("banner")}>
+              <span className="pst-sum-lbl">🎬 حركة فوق البانر ({BANNER_FX.length})</span>
+              <div
+                className="pst-sum-banner"
+                style={{
+                  background: f.banner
+                    ? `url(${f.banner}) center/cover no-repeat`
+                    : "linear-gradient(125deg,#253674,#7b2cff,#d94688)",
+                }}
               >
-                <span className={nf.cls}>{nf.label}</span>
-              </button>
-            ))}
+                <BannerOverlay decoKey={f.bannerDeco} />
+                <BannerFxOverlay fx={pm.bannerFx} accent={pm.accentColor} />
+              </div>
+              <span className="pst-sum-cta">
+                {BANNER_FX.find((b) => b.key === pm.bannerFx)?.label || "بدون حركة"} • اضغط للاختيار ›
+              </span>
+            </button>
           </div>
 
-          <label className="hint" style={{ display: "block", marginBottom: 6 }}>💫 هالة وحركة الصورة الشخصية:</label>
-          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
-            {AVATAR_GLOWS.map((ag) => (
-              <button
-                key={ag.key}
-                type="button"
-                className={"btn s " + (pm.avatarGlow === ag.key ? "p" : "g")}
-                onClick={() => setPm({ ...pm, avatarGlow: ag.key })}
-              >
-                {ag.label}
-              </button>
-            ))}
+          <div className="row" style={{ margin: "12px 0 8px", justifyContent: "space-between", alignItems: "center" }}>
+            <label className="hint" style={{ margin: 0 }}>🌈 لون توهّج بطاقة البروفايل:</label>
+            <button type="button" className="btn g s" style={{ fontSize: 11, padding: "4px 10px" }} onClick={() => openStyle("accent")}>
+              عرض بصري للإضاءة
+            </button>
           </div>
-
-          <label className="hint" style={{ display: "block", marginBottom: 6 }}>🎬 حركة / تأثير فوق البانر:</label>
-          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
-            {BANNER_FX.map((bf) => (
-              <button
-                key={bf.key}
-                type="button"
-                className={"btn s " + (pm.bannerFx === bf.key ? "c" : "g")}
-                onClick={() => setPm({ ...pm, bannerFx: bf.key })}
-              >
-                {bf.label}
-              </button>
-            ))}
-          </div>
-
-          <label className="hint" style={{ display: "block", marginBottom: 6 }}>🌈 لون توهّج بطاقة البروفايل:</label>
           <div className="swatch-row" style={{ marginBottom: 12 }}>
             <button
               type="button"
@@ -731,6 +740,21 @@ export default function ProfileForm({
           setF((cur) => ({ ...cur, bannerDeco: nextKey }));
           const nm = nextKey ? BANNER_DECOS[nextKey]?.n || nextKey : "بدون زينة";
           say(`✅ تم اختيار زينة البانر «${nm}» — اضغط «حفظ كل التغييرات» لتثبيتها!`);
+        }}
+      />
+      <ProfileStylePicker
+        open={styleOpen}
+        initialTab={styleTab}
+        onClose={() => setStyleOpen(false)}
+        banner={f.banner}
+        bannerDeco={f.bannerDeco}
+        photo={f.photo}
+        name={f.name}
+        frameKey={f.frameStyle}
+        currentMeta={pm}
+        onApply={(next) => {
+          setPm((cur) => ({ ...cur, ...next }));
+          say("✅ تم تطبيق ستايل البروفايل في المعاينة! اضغط «حفظ كل التغييرات» لتثبيته.");
         }}
       />
     </div>
