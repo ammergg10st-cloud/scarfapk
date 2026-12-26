@@ -22,11 +22,13 @@ function toEmbedUrl(raw) {
   return "";
 }
 
-export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, startAt, prev, next, ad }) {
+export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, startAt, prev, next, ad, dlName = "scarf-episode.mp4" }) {
   const v = useRef(), last = useRef(0), hls = useRef();
   const embedUrl = toEmbedUrl(src);
   const isHls = !embedUrl && /\.m3u8(\?|$)/.test(src || "");
   const [q, setQ] = useState("n"), [err, setErr] = useState(false), [auto, setAuto] = useState(true), [pre, setPre] = useState(false), [n, setN] = useState(5);
+  const [dlPct, setDlPct] = useState(null);
+  const [dlErr, setDlErr] = useState("");
 
   useEffect(() => {
     if (ad && !sessionStorage.getItem("ad_" + animeId)) {
@@ -107,11 +109,83 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
   }
 
   async function download() {
-    const b = await (await fetch(src)).blob(),
-      a = document.createElement("a");
-    a.href = URL.createObjectURL(b);
-    a.download = "scarf-episode.mp4";
-    a.click();
+    if (!canDl) {
+      location.href = "/premium";
+      return;
+    }
+    if (dlPct !== null) return;
+    setDlErr("");
+
+    try {
+      const targetUrl = String(src || "");
+      const isStream = targetUrl.startsWith("/api/episodes/stream/");
+      const dlUrl = isStream
+        ? `${targetUrl}${targetUrl.includes("?") ? "&" : "?"}download=1`
+        : targetUrl;
+
+      setDlPct(0);
+      if (isStream) {
+        const parts = [];
+        let offset = 0;
+        let total = 0;
+        let mime = "video/mp4";
+
+        while (true) {
+          const r = await fetch(dlUrl, {
+            headers: { Range: `bytes=${offset}-${offset + 2 * 1024 * 1024 - 1}` },
+          });
+          if (r.status === 401) {
+            location.href = "/login";
+            return;
+          }
+          if (r.status === 403) {
+            const j = await r.json().catch(() => ({}));
+            setDlErr(j.error || "التحميل متاح لمشتركي باقة Max و Annual VIP فقط.");
+            setDlPct(null);
+            return;
+          }
+          if (!r.ok && r.status !== 206) {
+            throw new Error("download failed");
+          }
+          const ct = r.headers.get("content-type");
+          if (ct) mime = ct.split(";")[0].trim();
+
+          const buf = await r.arrayBuffer();
+          parts.push(buf);
+          offset += buf.byteLength;
+
+          const cr = r.headers.get("content-range");
+          const m = cr?.match(/\/(\d+)$/);
+          if (m) total = Number(m[1]);
+          if (total > 0) {
+            setDlPct(Math.min(100, Math.round((offset / total) * 100)));
+          }
+          if (r.status === 200 || !buf.byteLength || (total > 0 && offset >= total)) break;
+        }
+
+        const blob = new Blob(parts, { type: mime });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = dlName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+        setDlPct(null);
+        return;
+      }
+
+      const r = await fetch(dlUrl);
+      if (!r.ok) throw new Error("download failed");
+      const b = await r.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = dlName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+      setDlPct(null);
+    } catch {
+      setDlPct(null);
+      setDlErr("تعذر تحميل الحلقة الآن، حاول مرة أخرى.");
+    }
   }
 
   return (
@@ -148,6 +222,10 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
           src={isHls ? undefined : src}
           poster={poster || undefined}
           controls
+          controlsList={canDl ? undefined : "nodownload noremoteplayback"}
+          onContextMenu={(e) => {
+            if (!canDl) e.preventDefault();
+          }}
           playsInline
           preload="metadata"
           style={{ display: pre ? "none" : "block" }}
@@ -159,6 +237,11 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
 
       {err && !embedUrl && (
         <p style={{ color: "#ff8a8a" }}>تعذر تحميل الفيديو. تأكد أن الرابط مباشر ويعمل أو جرّب لاحقًا.</p>
+      )}
+      {dlErr && (
+        <p style={{ color: "#ff8a8a", margin: "8px 0 0", fontSize: 13 }}>
+          {dlErr} <Link href="/premium" style={{ color: "var(--org)", fontWeight: 700 }}>ترقية الاشتراك</Link>
+        </p>
       )}
 
       <div className="row">
@@ -182,9 +265,13 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
             </button>
             {!isHls &&
               (canDl ? (
-                <button className="btn g s" onClick={download}>⬇ تحميل</button>
+                <button className="btn g s" onClick={download} disabled={dlPct !== null}>
+                  {dlPct !== null ? `⏳ جاري التحميل ${dlPct}%` : "⬇ تحميل"}
+                </button>
               ) : (
-                <Link className="btn g s" href="/premium">🔒 تحميل (Max)</Link>
+                <Link className="btn g s" href="/premium" title="التحميل متاح لمشتركي باقة Max و Annual VIP فقط">
+                  🔒 تحميل (Max / VIP)
+                </Link>
               ))}
             <label className="hint">
               <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> تشغيل التالية تلقائيًا

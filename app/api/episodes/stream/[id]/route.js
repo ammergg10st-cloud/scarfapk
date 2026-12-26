@@ -1,16 +1,53 @@
 import { db } from "@/lib/db";
+import { getUser, isAdmin, tierOf } from "@/lib/auth";
 import { parseByteRange } from "@/lib/music.mjs";
 import { inferVideoMime, MAX_VIDEO_RANGE_BYTES, VIDEO_CHUNK_BYTES } from "@/lib/related.mjs";
 
 export const dynamic = "force-dynamic";
 
+function safeFilename(raw, fallback = "scarf-episode.mp4") {
+  const cleaned = String(raw || "")
+    .replace(/[\r\n"\\/:*?<>|]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  if (!cleaned) return fallback;
+  return /\.(mp4|webm|mov)$/i.test(cleaned) ? cleaned : `${cleaned}.mp4`;
+}
+
 async function handleStream(req, params, headOnly = false) {
   const id = params?.id;
   if (!id) return new Response("Not found", { status: 404 });
 
+  const url = new URL(req.url);
+  const wantDownload = url.searchParams.get("download") === "1";
+
+  if (wantDownload) {
+    const u = await getUser();
+    if (!u) {
+      return Response.json({ error: "يجب تسجيل الدخول أولًا" }, { status: 401 });
+    }
+    if (!isAdmin(u) && tierOf(u) < 3) {
+      return Response.json(
+        { error: "التحميل متاح لمشتركي باقة Max أو Annual VIP فقط" },
+        { status: 403 }
+      );
+    }
+  }
+
   const ep = await db.episode.findUnique({
     where: { id },
-    select: { id: true, videoUrl: true, mimeType: true, sizeBytes: true, hasChunks: true },
+    select: {
+      id: true,
+      title: true,
+      season: true,
+      num: true,
+      videoUrl: true,
+      mimeType: true,
+      sizeBytes: true,
+      hasChunks: true,
+      anime: { select: { title: true } },
+    },
   });
   if (!ep) return new Response("Not found", { status: 404 });
 
@@ -33,10 +70,17 @@ async function handleStream(req, params, headOnly = false) {
   if (!total) return new Response("Episode video empty", { status: 404 });
 
   const mime = inferVideoMime(ep.mimeType, ep.videoUrl);
+  const ext = mime === "video/webm" ? "webm" : mime === "video/quicktime" ? "mov" : "mp4";
+  const dlName = safeFilename(`${ep.anime?.title || "scarf"}-S${ep.season}E${ep.num}.${ext}`);
+
   const baseHeaders = {
     "Content-Type": mime,
     "Accept-Ranges": "bytes",
-    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": wantDownload ? "private, no-store" : "private, max-age=3600",
+    "Content-Disposition": wantDownload
+      ? `attachment; filename="scarf-S${ep.season}E${ep.num}.${ext}"; filename*=UTF-8''${encodeURIComponent(dlName)}`
+      : "inline",
   };
 
   const rangeHeader = req.headers.get("range");

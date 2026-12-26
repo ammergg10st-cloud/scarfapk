@@ -113,6 +113,7 @@ export default async function Watch({ params }) {
           animeId={e.animeId}
           ad={ad && { id: ad.id, title: ad.title, url: ad.url, img: ad.img }}
           canDl={isAdmin(u) || tierOf(u) >= 3}
+          dlName={`${e.anime.title}-S${e.season}E${e.num}.mp4`.replace(/[\\/:*?"<>|]+/g, "_")}
           src={e.hlsUrl || e.videoUrl}
           poster={e.thumbnailUrl || e.anime.cover}
           hq={e.hqUrl}
