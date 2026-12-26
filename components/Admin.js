@@ -6,6 +6,7 @@ import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 import CategoryPicker from "./CategoryPicker";
+import ImagePreview from "./ImagePreview";
 
 const CATS = CATEGORIES;
 const J = (u, m = "GET", b) =>
@@ -52,6 +53,41 @@ async function uploadMedia(file, onP, allowInlineImage = false, purpose = "") {
     x.send(file);
   });
   return r.publicUrl;
+}
+
+const PDF_CHUNK_BYTES = 1024 * 1024;
+const MAX_PDF_BYTES = 25 * 1024 * 1024;
+
+async function uploadMangaPdfChunked({ file, mangaId, num, title, onProgress }) {
+  if (file.size > MAX_PDF_BYTES) {
+    throw new Error("الحد الأقصى لملف الـ PDF المرفوع مباشرة هو 25MB (أو ضع رابط Google Drive).");
+  }
+  const init = await J("/api/manga/chapters", "POST", {
+    mangaId,
+    num,
+    title,
+    chunkedPdf: true,
+    sizeBytes: file.size,
+  });
+  if (init.error || !init.id) {
+    throw new Error(init.error || "تعذر تجهيز رفع ملف الـ PDF");
+  }
+  const totalChunks = Math.max(1, Math.ceil(file.size / PDF_CHUNK_BYTES));
+  for (let idx = 0; idx < totalChunks; idx++) {
+    const start = idx * PDF_CHUNK_BYTES;
+    const end = Math.min(file.size, start + PDF_CHUNK_BYTES);
+    const data = await fileToBase64(file.slice(start, end));
+    const r = await J("/api/manga/chapters/chunk", "POST", {
+      chapterId: init.id,
+      idx,
+      data,
+      totalBytes: file.size,
+      done: idx === totalChunks - 1,
+    });
+    if (r.error) throw new Error(r.error);
+    onProgress?.(Math.round(((idx + 1) / totalChunks) * 100));
+  }
+  return init;
 }
 
 const fileToDataUrl = (file) =>
@@ -177,10 +213,13 @@ export default function Admin({ me, initialTab = "" }) {
   const [editAnime, setEditAnime] = useState(null);
   const [editAnimeCover, setEditAnimeCover] = useState(null);
 
-  const [mg, setMg] = useState({ title: "", orig: "", description: "", category: "أكشن", status: "مستمر" });
+  const [mg, setMg] = useState({ title: "", orig: "", description: "", category: "أكشن", status: "مستمر", coverUrl: "" });
   const [mgCover, setMgCover] = useState(null);
   const [editManga, setEditManga] = useState(null);
-  const [ch, setCh] = useState({ mangaId: "", num: "", title: "", pages: "" });
+  const [editMangaCover, setEditMangaCover] = useState(null);
+  const [ch, setCh] = useState({ mangaId: "", num: "", title: "", pages: "", mode: "images", pdfUrl: "" });
+  const [chFiles, setChFiles] = useState([]);
+  const [chPdfFile, setChPdfFile] = useState(null);
 
   const [tr, setTr] = useState({ title: "", artist: "", album: "", albumId: "", cover: "", lyrics: "", url: "", file: null });
   const [trCoverFile, setTrCoverFile] = useState(null);
@@ -268,33 +307,106 @@ export default function Admin({ me, initialTab = "" }) {
   async function addManga() {
     if (!mg.title.trim()) return say("اكتب اسم المانجا أولًا", true);
     try {
-      const c = mgCover ? await uploadMedia(mgCover, setProg, true) : "";
+      const c = mgCover
+        ? await compressImage(mgCover, { maxW: 520, maxH: 740, maxBytes: 420000 })
+        : /^https?:\/\//i.test((mg.coverUrl || "").trim())
+        ? mg.coverUrl.trim()
+        : "";
       const r = await J("/api/manga", "POST", { ...mg, cover: c });
       if (r.error) return say(r.error, true);
-      setMg({ ...mg, title: "", orig: "", description: "" });
+      setMg({ ...mg, title: "", orig: "", description: "", coverUrl: "" });
       setMgCover(null);
       setProg(0);
-      say("✅ تمت إضافة المانجا بنجاح!");
+      say("✅ تمت إضافة المانجا بنجاح مع الغلاف!");
       load();
     } catch (e) {
+      setProg(0);
       say(e.message || "فشل الرفع", true);
     }
   }
 
   async function saveEditManga() {
-    const r = await J("/api/manga/" + editManga.id, "PATCH", editManga);
-    if (r.error) return say(r.error, true);
-    setEditManga(null);
-    say("✅ تم تعديل المانجا");
-    load();
+    try {
+      const d = { ...editManga };
+      if (editMangaCover) {
+        d.cover = await compressImage(editMangaCover, { maxW: 520, maxH: 740, maxBytes: 420000 });
+      }
+      const r = await J("/api/manga/" + d.id, "PATCH", d);
+      if (r.error) return say(r.error, true);
+      setEditManga(null);
+      setEditMangaCover(null);
+      say("✅ تم تعديل المانجا");
+      load();
+    } catch (e) {
+      say(e.message || "فشل الحفظ", true);
+    }
   }
 
   async function addChapter() {
-    const r = await J("/api/manga/chapters", "POST", ch);
-    if (r.error) return say(r.error, true);
-    setCh({ ...ch, num: "", title: "", pages: "" });
-    say("✅ تم نشر الفصل");
-    load();
+    if (!ch.mangaId || !(Number(ch.num) > 0)) {
+      return say("اختر المانجا وأدخل رقم الفصل", true);
+    }
+    try {
+      if (ch.mode === "pdf") {
+        if (chPdfFile) {
+          setProg(1);
+          await uploadMangaPdfChunked({
+            file: chPdfFile,
+            mangaId: ch.mangaId,
+            num: Number(ch.num),
+            title: ch.title,
+            onProgress: setProg,
+          });
+        } else if (ch.pdfUrl.trim()) {
+          const r = await J("/api/manga/chapters", "POST", {
+            mangaId: ch.mangaId,
+            num: Number(ch.num),
+            title: ch.title,
+            pdfUrl: ch.pdfUrl.trim(),
+          });
+          if (r.error) return say(r.error, true);
+        } else {
+          return say("اختر ملف PDF أو ضع رابط PDF / Google Drive", true);
+        }
+      } else {
+        const urlPages = String(ch.pages || "")
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter((s) => /^https?:\/\//i.test(s) || s.startsWith("data:image/"));
+
+        const filePages = [];
+        for (let i = 0; i < chFiles.length; i++) {
+          setProg(Math.round(((i + 1) / Math.max(1, chFiles.length)) * 90));
+          const dataUrl = await compressImage(chFiles[i], { maxW: 960, maxH: 1500, maxBytes: 240000 });
+          filePages.push(dataUrl);
+        }
+        const allPages = [...filePages, ...urlPages];
+        if (!allPages.length) {
+          setProg(0);
+          return say("اختر صور الفصل من الجهاز أو الصق روابط الصور", true);
+        }
+        const r = await J("/api/manga/chapters", "POST", {
+          mangaId: ch.mangaId,
+          num: Number(ch.num),
+          title: ch.title,
+          pages: allPages,
+        });
+        if (r.error) {
+          setProg(0);
+          return say(r.error, true);
+        }
+      }
+
+      setCh({ ...ch, num: "", title: "", pages: "", pdfUrl: "" });
+      setChFiles([]);
+      setChPdfFile(null);
+      setProg(0);
+      say("✅ تم نشر الفصل بنجاح!");
+      load();
+    } catch (e) {
+      setProg(0);
+      say(e.message || "تعذر نشر الفصل", true);
+    }
   }
 
   async function addAlbum() {
@@ -581,7 +693,7 @@ export default function Admin({ me, initialTab = "" }) {
               {cover ? `🖼 ${cover.name}` : "🖼 رفع صورة غلاف"}
               <input type="file" accept="image/*" onChange={(x) => setCover(x.target.files?.[0] || null)} />
             </label>
-            {cover && <button type="button" className="btn g s" onClick={() => setCover(null)}>إزالة</button>}
+            <ImagePreview file={cover} src={!cover ? a.coverUrl : ""} width={50} height={68} alt="غلاف الأنمي" onRemove={cover ? () => setCover(null) : null} />
             <button className="btn c" onClick={addAnime}>➕ إضافة الأنمي</button>
           </div>
 
@@ -633,6 +745,7 @@ export default function Admin({ me, initialTab = "" }) {
                   {editAnimeCover ? `🖼 ${editAnimeCover.name}` : "🖼 غلاف جديد"}
                   <input type="file" accept="image/*" onChange={(x) => setEditAnimeCover(x.target.files?.[0] || null)} />
                 </label>
+                <ImagePreview file={editAnimeCover} src={!editAnimeCover ? editAnime.cover : ""} width={48} height={66} alt="معاينة غلاف الأنمي" onRemove={editAnimeCover ? () => setEditAnimeCover(null) : null} />
                 <button className="btn c s" onClick={saveEditAnime}>حفظ</button>
                 <button className="btn g s" onClick={() => { setEditAnime(null); setEditAnimeCover(null); }}>إلغاء</button>
               </div>
@@ -660,13 +773,20 @@ export default function Admin({ me, initialTab = "" }) {
             <CategoryPicker value={mg.category} onChange={(val) => setMg({ ...mg, category: val })} />
           </div>
           <div className="row">
-            <input style={{ flex: 1 }} placeholder="القصة والوصف" value={mg.description} onChange={(x) => setMg({ ...mg, description: x.target.value })} />
-            <label className="hint">الغلاف <input type="file" accept="image/*" onChange={(x) => setMgCover(x.target.files[0])} /></label>
+            <input style={{ flex: 1, minWidth: 180 }} placeholder="القصة والوصف" value={mg.description} onChange={(x) => setMg({ ...mg, description: x.target.value })} />
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط صورة الغلاف https://... (أو ارفع ملف)" value={mg.coverUrl || ""} onChange={(x) => setMg({ ...mg, coverUrl: x.target.value })} />
+          </div>
+          <div className="row">
+            <label className="btn g s file-btn">
+              {mgCover ? `🖼 ${mgCover.name}` : "🖼 رفع غلاف المانجا"}
+              <input type="file" accept="image/*" onChange={(x) => setMgCover(x.target.files?.[0] || null)} />
+            </label>
+            <ImagePreview file={mgCover} src={!mgCover ? mg.coverUrl : ""} width={50} height={68} alt="غلاف المانجا" onRemove={mgCover ? () => setMgCover(null) : null} />
             <button className="btn c" onClick={addManga}>➕ إضافة مانجا</button>
           </div>
 
           <hr style={{ borderColor: "var(--line)", margin: "16px 0" }} />
-          <h4>إضافة فصل مانجا</h4>
+          <h4>إضافة فصل مانجا (صور منفصلة أو PDF)</h4>
           <div className="row">
             <select value={ch.mangaId} onChange={(x) => setCh({ ...ch, mangaId: x.target.value })}>
               <option value="">اختر المانجا…</option>
@@ -675,16 +795,107 @@ export default function Admin({ me, initialTab = "" }) {
             <input placeholder="رقم الفصل" type="number" style={{ width: 110 }} value={ch.num} onChange={(x) => setCh({ ...ch, num: x.target.value })} />
             <input placeholder="عنوان الفصل (اختياري)" value={ch.title} onChange={(x) => setCh({ ...ch, title: x.target.value })} />
           </div>
-          <textarea style={{ width: "100%", margin: "6px 0" }} rows={4} placeholder="روابط صور الصفحات (رابط في كل سطر: https://...)" value={ch.pages} onChange={(x) => setCh({ ...ch, pages: x.target.value })} />
-          <button className="btn c s" onClick={addChapter}>نشر الفصل</button>
+          <div className="row">
+            <button
+              type="button"
+              className={"btn s " + (ch.mode !== "pdf" ? "p" : "g")}
+              onClick={() => setCh({ ...ch, mode: "images" })}
+            >
+              🖼 صور منفصلة
+            </button>
+            <button
+              type="button"
+              className={"btn s " + (ch.mode === "pdf" ? "p" : "g")}
+              onClick={() => setCh({ ...ch, mode: "pdf" })}
+            >
+              📄 ملف PDF
+            </button>
+          </div>
+
+          {ch.mode === "pdf" ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "8px 0" }}>
+              <div className="row" style={{ margin: 0 }}>
+                <input
+                  dir="ltr"
+                  style={{ flex: 1, minWidth: 200, textAlign: "left" }}
+                  placeholder="رابط ملف PDF أو Google Drive https://..."
+                  value={ch.pdfUrl || ""}
+                  onChange={(x) => setCh({ ...ch, pdfUrl: x.target.value })}
+                />
+                <label className="btn g s file-btn">
+                  {chPdfFile ? `📄 ${chPdfFile.name} (${(chPdfFile.size / 1024 / 1024).toFixed(1)}MB)` : "📂 رفع ملف PDF (حتى 25MB)"}
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(x) => setChPdfFile(x.target.files?.[0] || null)}
+                  />
+                </label>
+                {chPdfFile && (
+                  <button type="button" className="btn g s" onClick={() => setChPdfFile(null)}>إزالة</button>
+                )}
+              </div>
+              <span className="hint" style={{ fontSize: 12 }}>
+                تقدر ترفع ملف PDF مباشرة من جهازك (حتى 25MB) أو تحط رابط مباشر / رابط Google Drive.
+              </span>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "8px 0" }}>
+              <div className="row" style={{ margin: 0 }}>
+                <label className="btn g s file-btn">
+                  {chFiles.length ? `🖼 ${chFiles.length} صورة مختارة (إضافة المزيد)` : "📂 رفع صور الفصل من الجهاز (متعدد)"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(x) => {
+                      const picked = Array.from(x.target.files || []);
+                      if (picked.length) setChFiles((cur) => [...cur, ...picked]);
+                      x.target.value = "";
+                    }}
+                  />
+                </label>
+                {chFiles.length > 0 && (
+                  <button type="button" className="btn g s" onClick={() => setChFiles([])}>مسح الكل</button>
+                )}
+              </div>
+              {chFiles.length > 0 && (
+                <div className="row" style={{ margin: 0, gap: 10 }}>
+                  {chFiles.map((file, idx) => (
+                    <ImagePreview
+                      key={`${file.name}-${idx}-${file.size}`}
+                      file={file}
+                      width={58}
+                      height={78}
+                      badge={String(idx + 1)}
+                      alt={`صفحة ${idx + 1}`}
+                      onRemove={() => setChFiles((cur) => cur.filter((_, i) => i !== idx))}
+                    />
+                  ))}
+                </div>
+              )}
+              <textarea
+                style={{ width: "100%" }}
+                rows={3}
+                placeholder="أو الصق روابط صور الصفحات (رابط في كل سطر: https://...)"
+                value={ch.pages}
+                onChange={(x) => setCh({ ...ch, pages: x.target.value })}
+              />
+            </div>
+          )}
+
+          <button className="btn c s" onClick={addChapter}>🚀 نشر الفصل</button>
 
           <hr style={{ borderColor: "var(--line)", margin: "16px 0" }} />
           {manga.map((m) => (
             <div key={m.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
               <div className="row">
-                <b>{m.title}</b> {m.hidden && <span className="tag bad">مخفي</span>}
-                <span className="hint">{m.category} • {m.chapters?.length || 0} فصل</span>
-                <button className="btn s g" onClick={() => setEditManga({ id: m.id, title: m.title, orig: m.orig, description: m.description, category: m.category, status: m.status })}>✏ تعديل</button>
+                {m.cover ? <ImagePreview src={m.cover} width={44} height={60} alt={m.title} /> : <span>📚</span>}
+                <div style={{ flex: 1, minWidth: 140 }}>
+                  <b>{m.title}</b> {m.hidden && <span className="tag bad">مخفي</span>}
+                  <br />
+                  <span className="hint">{m.category} • {m.chapters?.length || 0} فصل</span>
+                </div>
+                <button className="btn s g" onClick={() => { setEditMangaCover(null); setEditManga({ id: m.id, title: m.title, orig: m.orig, description: m.description, category: m.category, status: m.status, cover: m.cover || "" }); }}>✏ تعديل</button>
                 <button className="btn s g" onClick={async () => { await J("/api/manga/" + m.id, "PATCH", { hidden: !m.hidden }); load(); }}>
                   {m.hidden ? "👁 إظهار" : "🙈 إخفاء"}
                 </button>
@@ -696,7 +907,7 @@ export default function Admin({ me, initialTab = "" }) {
                 <div className="row" style={{ gap: 6 }}>
                   {m.chapters.map((c) => (
                     <span key={c.id} className="chip">
-                      فصل {c.num}
+                      {c.hasChunks || c.pdfUrl ? "📄" : "🖼"} فصل {c.num}
                       {has("manga:delete") && (
                         <button style={{ background: "none", border: 0, cursor: "pointer", color: "#ff8da1" }} onClick={() => del("/api/manga/chapters?id=" + c.id, "حذف الفصل؟")}>×</button>
                       )}
@@ -723,8 +934,14 @@ export default function Admin({ me, initialTab = "" }) {
               </div>
               <textarea style={{ width: "100%", margin: "6px 0" }} rows={2} value={editManga.description} onChange={(x) => setEditManga({ ...editManga, description: x.target.value })} />
               <div className="row">
+                <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط غلاف جديد https://..." value={editManga.cover?.startsWith("data:") ? "" : editManga.cover || ""} onChange={(x) => setEditManga({ ...editManga, cover: x.target.value })} />
+                <label className="btn g s file-btn">
+                  {editMangaCover ? `🖼 ${editMangaCover.name}` : "🖼 غلاف جديد"}
+                  <input type="file" accept="image/*" onChange={(x) => setEditMangaCover(x.target.files?.[0] || null)} />
+                </label>
+                <ImagePreview file={editMangaCover} src={!editMangaCover ? editManga.cover : ""} width={48} height={66} alt="غلاف المانجا" onRemove={editMangaCover ? () => setEditMangaCover(null) : null} />
                 <button className="btn c s" onClick={saveEditManga}>حفظ</button>
-                <button className="btn g s" onClick={() => setEditManga(null)}>إلغاء</button>
+                <button className="btn g s" onClick={() => { setEditManga(null); setEditMangaCover(null); }}>إلغاء</button>
               </div>
             </div>
           )}
@@ -749,6 +966,7 @@ export default function Admin({ me, initialTab = "" }) {
               {alCoverFile ? `🖼 ${alCoverFile.name}` : "🖼 رفع غلاف الألبوم"}
               <input type="file" accept="image/*" onChange={(x) => setAlCoverFile(x.target.files?.[0] || null)} />
             </label>
+            <ImagePreview file={alCoverFile} src={!alCoverFile ? alForm.cover : ""} width={50} height={50} alt="غلاف الألبوم" onRemove={alCoverFile ? () => setAlCoverFile(null) : null} />
             <button className="btn p" onClick={addAlbum}>💿 إنشاء الألبوم</button>
           </div>
           {albums.length > 0 && (
@@ -782,6 +1000,7 @@ export default function Admin({ me, initialTab = "" }) {
                   {editAlbumCoverFile ? `🖼 ${editAlbumCoverFile.name}` : "🖼 غلاف جديد"}
                   <input type="file" accept="image/*" onChange={(x) => setEditAlbumCoverFile(x.target.files?.[0] || null)} />
                 </label>
+                <ImagePreview file={editAlbumCoverFile} src={!editAlbumCoverFile ? editAlbum.cover : ""} width={48} height={48} alt="غلاف الألبوم" onRemove={editAlbumCoverFile ? () => setEditAlbumCoverFile(null) : null} />
                 <button className="btn c s" onClick={saveEditAlbum}>💾 حفظ</button>
                 <button className="btn g s" onClick={() => { setEditAlbum(null); setEditAlbumCoverFile(null); }}>إلغاء</button>
               </div>
@@ -814,7 +1033,7 @@ export default function Admin({ me, initialTab = "" }) {
               {trCoverFile ? `🖼 ${trCoverFile.name}` : "🖼 صورة خاصة"}
               <input type="file" accept="image/*" onChange={(x) => setTrCoverFile(x.target.files?.[0] || null)} />
             </label>
-            {trCoverFile && <button type="button" className="btn g s" onClick={() => setTrCoverFile(null)}>إزالة الصورة</button>}
+            <ImagePreview file={trCoverFile} src={!trCoverFile ? tr.cover : ""} width={48} height={48} alt="غلاف الأغنية" onRemove={trCoverFile ? () => setTrCoverFile(null) : null} />
           </div>
           <textarea
             style={{ width: "100%", marginBottom: 8 }}
@@ -901,6 +1120,7 @@ export default function Admin({ me, initialTab = "" }) {
                   {editTrackCoverFile ? `🖼 ${editTrackCoverFile.name}` : "🖼 صورة جديدة"}
                   <input type="file" accept="image/*" onChange={(x) => setEditTrackCoverFile(x.target.files?.[0] || null)} />
                 </label>
+                <ImagePreview file={editTrackCoverFile} src={!editTrackCoverFile ? editTrack.cover : ""} width={48} height={48} alt="غلاف الأغنية" onRemove={editTrackCoverFile ? () => setEditTrackCoverFile(null) : null} />
                 {editTrack.cover && <button type="button" className="btn g s" onClick={() => { setEditTrackCoverFile(null); setEditTrack({ ...editTrack, cover: "" }); }}>حذف الصورة</button>}
               </div>
               <textarea
@@ -979,6 +1199,7 @@ export default function Admin({ me, initialTab = "" }) {
           </div>
           <div className="row">
             <label className="hint">صورة بانر (اختياري) <input type="file" accept="image/*" onChange={(e) => setEvBanner(e.target.files[0])} /></label>
+            <ImagePreview file={evBanner} width={64} height={42} alt="بانر الحدث" onRemove={evBanner ? () => setEvBanner(null) : null} />
             <button className="btn c" onClick={addEvent}>🚀 نشر وإرسال إيميل لجميع الأعضاء</button>
           </div>
 
@@ -1042,6 +1263,7 @@ export default function Admin({ me, initialTab = "" }) {
               </div>
               <div className="row">
                 <label className="hint">بانر جديد (اختياري) <input type="file" accept="image/*" onChange={(e) => setEditEvBanner(e.target.files?.[0] || null)} /></label>
+                <ImagePreview file={editEvBanner} src={!editEvBanner ? editEv.banner : ""} width={64} height={42} alt="بانر الحدث" onRemove={editEvBanner ? () => setEditEvBanner(null) : null} />
                 {editEv.banner && <button type="button" className="btn g s" onClick={() => { setEditEvBanner(null); setEditEv({ ...editEv, banner: "" }); }}>حذف البانر</button>}
               </div>
               <div className="row">
@@ -1066,6 +1288,7 @@ export default function Admin({ me, initialTab = "" }) {
               <option value="player">قبل المشاهدة (5 ثوانٍ)</option>
             </select>
             <input type="file" accept="image/*" onChange={(x) => setAd({ ...ad, file: x.target.files[0] })} />
+            <ImagePreview file={ad.file} width={64} height={42} alt="صورة الإعلان" onRemove={ad.file ? () => setAd({ ...ad, file: null }) : null} />
             <button className="btn c" onClick={addAd}>إضافة</button>
           </div>
           {ads.map((x) => (

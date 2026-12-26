@@ -9,7 +9,7 @@ export default async function Music() {
   const u = await getUser();
   const manage = can(u, "music:manage");
 
-  const [rows, albumRows, savedRows] = await Promise.all([
+  const [rows, albumRows, savedRows, savedAlbumRows] = await Promise.all([
     db.track.findMany({
       where: manage ? {} : { hidden: false },
       orderBy: { createdAt: "desc" },
@@ -34,15 +34,19 @@ export default async function Music() {
       .findMany({
         where: manage ? {} : { hidden: false },
         orderBy: { createdAt: "desc" },
-        include: { _count: { select: { tracks: true } } },
+        include: { _count: { select: { tracks: true, saves: true } } },
       })
       .catch(() => []),
     u
       ? db.trackSave.findMany({ where: { userId: u.id }, select: { trackId: true } }).catch(() => [])
       : Promise.resolve([]),
+    u
+      ? db.albumSave.findMany({ where: { userId: u.id }, select: { albumId: true } }).catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   const savedSet = new Set(savedRows.map((x) => x.trackId));
+  const savedAlbumSet = new Set(savedAlbumRows.map((x) => x.albumId));
   const albumMap = new Map(albumRows.map((a) => [a.id, a]));
 
   const tracks = rows.map((r) => {
@@ -67,6 +71,8 @@ export default async function Music() {
     cover: a.cover || "",
     hidden: Boolean(a.hidden),
     trackCount: a._count?.tracks || 0,
+    saveCount: a._count?.saves || 0,
+    saved: savedAlbumSet.has(a.id),
   }));
 
   return <MusicList tracks={tracks} albums={albums} admin={manage} signedIn={Boolean(u)} />;

@@ -45,6 +45,14 @@ export default function MusicList({ tracks = [], albums = [], featuredAlbum = nu
     for (const tr of tracks) m[tr.id] = { saved: Boolean(tr.saved), count: tr.saveCount || 0 };
     return m;
   });
+  const [savedAlbumsMap, setSavedAlbumsMap] = useState(() => {
+    const m = {};
+    for (const al of albums) m[al.id] = { saved: Boolean(al.saved), count: al.saveCount || 0 };
+    if (featuredAlbum?.id) {
+      m[featuredAlbum.id] = { saved: Boolean(featuredAlbum.saved), count: featuredAlbum.saveCount || 0 };
+    }
+    return m;
+  });
 
   useEffect(() => {
     const h = (e) => {
@@ -149,6 +157,34 @@ export default function MusicList({ tracks = [], albums = [], featuredAlbum = nu
     else if (album.href) location.href = album.href;
   };
 
+  async function toggleSaveAlbum(e, albumId) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!albumId || String(albumId).startsWith("legacy:")) return;
+    if (!signedIn) {
+      location.href = "/login";
+      return;
+    }
+    const r = await fetch("/api/albums/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ albumId }),
+    });
+    if (r.status === 401) {
+      location.href = "/login";
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      setSavedAlbumsMap((cur) => ({
+        ...cur,
+        [albumId]: { saved: Boolean(j.saved), count: j.saveCount ?? cur[albumId]?.count ?? 0 },
+      }));
+    }
+  }
+
   async function toggleSave(tr) {
     if (!signedIn) {
       location.href = "/login";
@@ -228,6 +264,16 @@ export default function MusicList({ tracks = [], albums = [], featuredAlbum = nu
               <button type="button" className="btn g s" disabled={!filtered.length} onClick={shufflePlay}>
                 🔀 {lang === "en" ? "Shuffle" : "عشوائي"}
               </button>
+              {featuredAlbum?.id && (
+                <button
+                  type="button"
+                  className={"btn s " + (savedAlbumsMap[featuredAlbum.id]?.saved ? "p" : "g")}
+                  onClick={(e) => toggleSaveAlbum(e, featuredAlbum.id)}
+                >
+                  {savedAlbumsMap[featuredAlbum.id]?.saved ? "💖 محفوظ في قائمتي" : "♡ حفظ الألبوم"}
+                  {savedAlbumsMap[featuredAlbum.id]?.count > 0 ? ` (${savedAlbumsMap[featuredAlbum.id].count})` : ""}
+                </button>
+              )}
               {activeTrack && !featuredAlbum && (
                 <Link href={`/music/${activeTrack.id}`} className="btn g s">
                   📜 {lang === "en" ? "Lyrics & Comments" : "الكلمات والتعليقات"}
@@ -289,6 +335,17 @@ export default function MusicList({ tracks = [], albums = [], featuredAlbum = nu
                 <>
                   <div className="sp-album-cov">
                     {al.cover ? <img src={al.cover} alt={al.title} loading="lazy" draggable={false} /> : <span>💿</span>}
+                    {al.href && (
+                      <button
+                        type="button"
+                        className={"sp-album-save" + (savedAlbumsMap[al.id]?.saved ? " liked" : "")}
+                        onClick={(e) => toggleSaveAlbum(e, al.id)}
+                        title={savedAlbumsMap[al.id]?.saved ? "إزالة من قائمتي" : "حفظ الألبوم في قائمتي"}
+                        aria-label="Save Album"
+                      >
+                        {savedAlbumsMap[al.id]?.saved ? "💖" : "♡"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="sp-album-play"

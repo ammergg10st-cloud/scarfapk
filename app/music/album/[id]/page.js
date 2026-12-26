@@ -39,9 +39,15 @@ export default async function AlbumDetailPage({ params }) {
 
   if (!album || (album.hidden && !manage)) notFound();
 
-  const savedRows = u
-    ? await db.trackSave.findMany({ where: { userId: u.id }, select: { trackId: true } }).catch(() => [])
-    : [];
+  const [savedRows, myAlbumSave, albumSaveCount] = await Promise.all([
+    u
+      ? db.trackSave.findMany({ where: { userId: u.id }, select: { trackId: true } }).catch(() => [])
+      : Promise.resolve([]),
+    u
+      ? db.albumSave.findUnique({ where: { userId_albumId: { userId: u.id, albumId: album.id } } }).catch(() => null)
+      : Promise.resolve(null),
+    db.albumSave.count({ where: { albumId: album.id } }).catch(() => 0),
+  ]);
   const savedSet = new Set(savedRows.map((x) => x.trackId));
 
   const tracks = album.tracks.map((r) => ({
@@ -71,6 +77,8 @@ export default async function AlbumDetailPage({ params }) {
           artist: album.artist,
           description: album.description,
           cover: album.cover,
+          saved: Boolean(myAlbumSave),
+          saveCount: albumSaveCount,
         }}
         admin={manage}
         signedIn={Boolean(u)}

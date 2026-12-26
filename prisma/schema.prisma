@@ -40,6 +40,7 @@ model User {
   workComments WorkComment[]
   trackSaves   TrackSave[]
   trackComments TrackComment[]
+  albumSaves   AlbumSave[]
 }
 model Anime {
   id          String     @id @default(cuid())
@@ -147,14 +148,23 @@ model Rating {
   @@id([userId, animeId])
 }
 model Album {
-  id          String   @id @default(cuid())
+  id          String      @id @default(cuid())
   title       String
-  artist      String   @default("")
-  description String   @default("")
-  cover       String   @default("")
-  hidden      Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  artist      String      @default("")
+  description String      @default("")
+  cover       String      @default("")
+  hidden      Boolean     @default(false)
+  createdAt   DateTime    @default(now())
   tracks      Track[]
+  saves       AlbumSave[]
+}
+model AlbumSave {
+  userId    String
+  albumId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  album     Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, albumId])
 }
 model Track {
   id        String         @id @default(cuid())
@@ -231,13 +241,25 @@ model Manga {
   chapters    MangaChapter[]
 }
 model MangaChapter {
-  id        String   @id @default(cuid())
+  id        String              @id @default(cuid())
   mangaId   String
-  manga     Manga    @relation(fields: [mangaId], references: [id], onDelete: Cascade)
+  manga     Manga               @relation(fields: [mangaId], references: [id], onDelete: Cascade)
   num       Int
-  title     String   @default("")
-  pages     String   @default("[]")
-  createdAt DateTime @default(now())
+  title     String              @default("")
+  pages     String              @default("[]")
+  pdfUrl    String              @default("")
+  hasChunks Boolean             @default(false)
+  sizeBytes Int                 @default(0)
+  createdAt DateTime            @default(now())
+  chunks    MangaChapterChunk[]
+}
+model MangaChapterChunk {
+  id        String       @id @default(cuid())
+  chapterId String
+  chapter   MangaChapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  idx       Int
+  data      String
+  @@unique([chapterId, idx])
 }
 model Notification {
   id        String   @id @default(cuid())
