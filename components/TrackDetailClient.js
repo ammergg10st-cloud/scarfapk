@@ -24,19 +24,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
   const [lyricsMsg, setLyricsMsg] = useState("");
   const [fullLyrics, setFullLyrics] = useState(false);
   const [userScrolling, setUserScrolling] = useState(false);
-  const [lyStyle, setLyStyle] = useState("drop"); // drop | shimmer | cinema | glow
-
-  useEffect(() => {
-    try {
-      const savedStyle = localStorage.getItem("scarf_lyrics_style");
-      if (["drop", "shimmer", "cinema", "glow"].includes(savedStyle)) setLyStyle(savedStyle);
-    } catch {}
-  }, []);
-
-  const pickLyStyle = (st) => {
-    setLyStyle(st);
-    try { localStorage.setItem("scarf_lyrics_style", st); } catch {}
-  };
+  const AUTO_FX = ["fx-drop", "fx-flip", "fx-zoom", "fx-slide-r", "fx-slide-l", "fx-swing"];
 
   const stageRef = useRef(null);
   const lineRefs = useRef([]);
@@ -202,7 +190,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
   }
 
   const lyricsStage = (
-    <section className={`sp-lyrics-stage fx-${lyStyle}${fullLyrics ? " full" : ""}${isPlaying ? " is-playing" : ""}`}>
+    <section className={`sp-lyrics-stage${fullLyrics ? " full" : ""}${isPlaying ? " is-playing" : ""}`}>
       {track.cover && (
         <div className="sp-ly-bg" style={{ backgroundImage: `url(${track.cover})` }} aria-hidden="true" />
       )}
@@ -213,7 +201,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
 
       <div className="sp-ly-top">
         <div className="row" style={{ margin: 0, gap: 8 }}>
-          <b style={{ fontSize: fullLyrics ? 16 : 15 }}>📜 {fullLyrics ? track.title : "كلمات الأغنية"}</b>
+          <b style={{ fontSize: fullLyrics ? 17 : 15 }}>📜 {fullLyrics ? track.title : "كلمات الأغنية"}</b>
           {isPlaying && (
             <span className="sp-ly-wave" aria-hidden="true">
               <i /><i /><i /><i /><i />
@@ -221,7 +209,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
           )}
           {parsed.lines.length > 0 && (
             <span className="sp-ly-badge">
-              {parsed.synced ? "● متزامنة بالوقت" : "● تمرير تلقائي متناغم"}
+              {parsed.synced ? "✦ متزامنة تلقائيًا" : "✦ حركات تلقائية مع الأغنية"}
             </span>
           )}
           {isCurrent && playerState.duration > 0 && (
@@ -232,25 +220,6 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
         </div>
 
         <div className="row" style={{ margin: 0, gap: 6 }}>
-          {parsed.lines.length > 0 && !editingLyrics && (
-            <div className="sp-fx-pills" role="group" aria-label="حركة الكلمات">
-              {[
-                ["drop", "⬇ سقوط"],
-                ["shimmer", "✨ لمعان"],
-                ["cinema", "🎬 سينما"],
-                ["glow", "💫 توهج"],
-              ].map(([k, lbl]) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={"sp-fx-pill" + (lyStyle === k ? " on" : "")}
-                  onClick={() => pickLyStyle(k)}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          )}
           {fullLyrics && (
             <button type="button" className="sp-play-btn" style={{ width: 34, height: 34, fontSize: 13 }} onClick={onPlay} title="تشغيل/إيقاف">
               {isPlaying ? "❚❚" : "▶"}
@@ -318,8 +287,9 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
             const isActive = i === activeIdx;
             const isPast = activeIdx >= 0 && i < activeIdx;
             const dist = activeIdx >= 0 ? Math.abs(i - activeIdx) : 0;
+            const fxCls = isActive ? ` ${AUTO_FX[i % AUTO_FX.length]}` : "";
             const stateCls = isActive
-              ? " active"
+              ? ` active${fxCls}`
               : isPast
               ? (dist === 1 ? " past near" : " past")
               : activeIdx >= 0
@@ -327,7 +297,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
               : "";
             return (
               <p
-                key={i}
+                key={isActive ? `${i}-active` : i}
                 ref={(el) => { lineRefs.current[i] = el; }}
                 dir="auto"
                 onClick={() => onLineClick(i)}
