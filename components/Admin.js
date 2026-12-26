@@ -1288,10 +1288,15 @@ export default function Admin({ me, initialTab = "" }) {
             const canBanThis = !lockedAdmin && u.id !== me.id && (isSuper || u.role === "USER");
             return (
               <div className="row" key={u.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0" }}>
-                <b>{u.name}{u.tier ? " 👑" : ""}</b>
+                <b>{u.name}{u.tier >= 4 ? " 💎" : u.tier ? " 👑" : ""}</b>
                 <span className={"tag" + (lockedAdmin ? " gold" : u.role !== "USER" ? " ok" : "")}>
                   {ROLE_LABELS[u.role] || u.role}
                 </span>
+                {u.tier > 0 && (
+                  <span className={"tag" + (u.tier >= 4 ? " gold" : " ok")}>
+                    {u.tier >= 4 ? "Annual VIP" : u.tier === 3 ? "Max" : u.tier === 2 ? "Plus" : "Lite"}
+                  </span>
+                )}
                 <span className="hint">
                   {u.email}
                   {u.premiumUntil ? " • ينتهي " + new Date(u.premiumUntil).toLocaleDateString("ar-EG") : ""}
@@ -1318,11 +1323,29 @@ export default function Admin({ me, initialTab = "" }) {
                   <button className="btn s g" onClick={async () => { const r = prompt("سبب الحظر؟"); if (r !== null) { await J("/api/admin/users", "PATCH", { id: u.id, banned: true, banReason: r }); load(); } }}>حظر</button>
                 ))}
 
-                {isSuper && [7, 15, 30].map((d) => (
-                  <button key={d} className="btn s g" onClick={async () => { await J("/api/admin/users", "PATCH", { id: u.id, days: d, tier: u.tier || 1 }); load(); }}>+{d} يوم</button>
+                {isSuper && [
+                  { days: 7, tier: Math.max(u.tier || 0, 1), label: "+7 يوم" },
+                  { days: 15, tier: 1, label: "+15 يوم Lite" },
+                  { days: 30, tier: 2, label: "+30 يوم Plus" },
+                  { days: 30, tier: 3, label: "+30 يوم Max" },
+                  { days: 365, tier: 4, label: "💎 +سنة VIP", gold: true },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    className={"btn s " + (opt.gold ? "" : "g")}
+                    style={opt.gold ? { background: "linear-gradient(135deg,#ffd65c,#ff9e2c)", color: "#201200" } : undefined}
+                    onClick={async () => {
+                      const r = await J("/api/admin/users", "PATCH", { id: u.id, days: opt.days, tier: opt.tier });
+                      if (r?.error) return say(r.error, true);
+                      say(`تم تفعيل ${opt.label} لـ ${u.name}`);
+                      load();
+                    }}
+                  >
+                    {opt.label}
+                  </button>
                 ))}
                 {isSuper && u.tier > 0 && (
-                  <button className="btn s g" onClick={async () => { await J("/api/admin/users", "PATCH", { id: u.id, clearPremium: true }); load(); }}>إلغاء Premium</button>
+                  <button className="btn s g" onClick={async () => { const r = await J("/api/admin/users", "PATCH", { id: u.id, clearPremium: true }); if (r?.error) return say(r.error, true); say(`تم إلغاء Premium لـ ${u.name}`); load(); }}>إلغاء Premium</button>
                 )}
                 {isSuper && !lockedAdmin && u.id !== me.id && (
                   <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/admin/users?id=" + u.id, "حذف الحساب؟")}>🗑 حذف</button>
@@ -1340,7 +1363,7 @@ export default function Admin({ me, initialTab = "" }) {
           {pays.map((p) => (
             <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <b>{p.user.name}</b>
-              <span className="tag">{p.kind === "premium" ? (p.plan === 250 ? "Annual VIP (سنة)" : "Premium " + p.plan) : "تبرع"} {p.amount} ج</span>
+              <span className="tag">{p.kind === "premium" ? (p.plan === 250 ? "Annual VIP (سنة)" : p.plan === 35 || p.plan === 30 ? "Max " + p.plan : p.plan === 25 || p.plan === 20 ? "Plus " + p.plan : "Lite " + p.plan) : "تبرع"} {p.amount} ج</span>
               <span className="hint">{p.phone} • {p.ref} • {p.status}</span>
               {p.status === "pending" && (
                 <>

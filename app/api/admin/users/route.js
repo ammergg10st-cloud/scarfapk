@@ -65,9 +65,12 @@ export const PATCH = guard(async (req) => {
   // Premium changes: Super Admin ONLY
   if (b.days) {
     if (!superAdmin) return Response.json({ error: "إدارة Premium للأدمن الرئيسي فقط" }, { status: 403 });
+    const days = Math.max(1, Math.min(3650, Math.round(Number(b.days) || 0)));
+    if (!days) return Response.json({ error: "عدد أيام غير صحيح" }, { status: 400 });
     const base = u.premiumUntil && u.premiumUntil > new Date() ? u.premiumUntil : new Date();
-    d.premiumUntil = new Date(+base + b.days * 864e5);
-    d.tier = +b.tier || u.tier || 1;
+    d.premiumUntil = new Date(+base + days * 864e5);
+    const reqTier = Number(b.tier);
+    d.tier = reqTier >= 1 && reqTier <= 4 ? Math.round(reqTier) : u.tier || 1;
   }
   if (b.clearPremium) {
     if (!superAdmin) return Response.json({ error: "إدارة Premium للأدمن الرئيسي فقط" }, { status: 403 });
