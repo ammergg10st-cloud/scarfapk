@@ -6,6 +6,7 @@ import { profilePerks } from "@/lib/perks.mjs";
 import { FRAMES } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
+import AvatarFrame from "@/components/AvatarFrame";
 
 export const dynamic = "force-dynamic";
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
@@ -132,8 +133,8 @@ export default async function MembersPage({ searchParams }) {
                     }}
                   />
                   <div style={{ padding: "0 14px 8px", display: "flex", flexDirection: "column", gap: 6, flex: 1, position: "relative", zIndex: 2 }}>
-                    <div className="pav" style={{ width: 62, height: 62, fontSize: 24, border: frame.style, boxShadow: frame.shadow, marginTop: -31 }}>
-                      {u.photo ? <img src={u.photo} alt={u.name} /> : (u.name || "S")[0].toUpperCase()}
+                    <div style={{ marginTop: -31 }}>
+                      <AvatarFrame src={u.photo} name={u.name} frameKey={u.frameStyle} size={62} />
                     </div>
                     <div className="row" style={{ margin: 0, gap: 6 }}>
                       <b style={{ fontSize: 16 }}>{u.name} {tier || info.isAdmin ? "👑" : ""}</b>

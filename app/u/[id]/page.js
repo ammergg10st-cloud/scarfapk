@@ -7,6 +7,7 @@ import { profilePerks } from "@/lib/perks.mjs";
 import { FRAMES, THEMES } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
+import AvatarFrame from "@/components/AvatarFrame";
 
 export const dynamic = "force-dynamic";
 
@@ -80,9 +81,7 @@ export default async function PublicProfilePage({ params }) {
         />
         <div className="prof-head">
           <div className="prof-av-row">
-            <div className="pav prof-av" style={{ width: 102, height: 102, border: frameObj.style, boxShadow: frameObj.shadow }}>
-              {user.photo ? <img src={user.photo} alt={user.name} /> : (user.name || "S")[0].toUpperCase()}
-            </div>
+            <AvatarFrame src={user.photo} name={user.name} frameKey={user.frameStyle} size={102} className="prof-av" />
             <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
                 <h1 style={{ margin: 0, fontSize: 24 }}>{user.name} {tier || info.isAdmin ? "👑" : ""}</h1>

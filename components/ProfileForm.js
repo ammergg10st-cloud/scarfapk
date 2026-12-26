@@ -5,6 +5,8 @@ import { THEMES, FRAMES } from "@/lib/themes";
 import { compressImage } from "@/lib/image";
 import { SOCIAL_ITEMS, parseSocialLinks, parseSocialMap } from "@/lib/social.mjs";
 import WorksManager from "./WorksManager";
+import AvatarFrame from "./AvatarFrame";
+import AvatarDecorationPicker from "./AvatarDecorationPicker";
 
 export default function ProfileForm({ user, tier, roleInfo, perks, stats, initialWorks = [] }) {
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
@@ -35,6 +37,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
   const [msg, setMsg] = useState("");
   const [isErr, setIsErr] = useState(false);
   const [busyImg, setBusyImg] = useState("");
+  const [decoOpen, setDecoOpen] = useState(false);
 
   const say = (t, err = false) => {
     setMsg(t);
@@ -133,8 +136,13 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
 
         <div className="prof-head">
           <div className="prof-av-row">
-            <div className="pav prof-av" style={{ width: 98, height: 98, border: frameObj.style, boxShadow: frameObj.shadow }}>
-              {f.photo ? <img src={f.photo} alt="" /> : (f.name || "S")[0].toUpperCase()}
+            <div
+              className="prof-av"
+              onClick={() => setDecoOpen(true)}
+              style={{ cursor: "pointer" }}
+              title="اضغط لتغيير إطار وزينة الصورة"
+            >
+              <AvatarFrame src={f.photo} name={f.name} frameKey={f.frameStyle} size={98} />
             </div>
             <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
@@ -173,6 +181,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
               />
             </label>
             <button type="button" className="btn s g" onClick={() => setF({ ...f, photo: "" })}>حذف الصورة</button>
+            <button type="button" className="btn s p" onClick={() => setDecoOpen(true)}>✨ زينة وإطار الصورة</button>
             <Link href={`/u/${user.id}`} className="btn c s">👁 بروفايلي العام</Link>
             <Link href="/members" className="btn g s">👥 الأعضاء والمبدعون</Link>
             <span className="hint">{user.email} • {user.emailVerified ? "✔ بريد مؤكد" : "غير مؤكد"}</span>
@@ -262,14 +271,18 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
               <input style={{ width: "100%", marginTop: 4 }} placeholder="مثال: المؤسس • Founder" value={f.adminTitle} onChange={(e) => setF({ ...f, adminTitle: e.target.value })} />
             </div>
           )}
-          {p.frames.length > 1 && (
-            <div>
-              <label className="hint">إطار الصورة الشخصية ({p.frames.length} متاحة)</label>
-              <select style={{ width: "100%", marginTop: 4 }} value={f.frameStyle} onChange={(e) => setF({ ...f, frameStyle: e.target.value })}>
-                {p.frames.map((k) => <option key={k} value={k}>{FRAMES[k]?.n || k}</option>)}
-              </select>
-            </div>
-          )}
+          <div>
+            <label className="hint">إطار وزينة الصورة الشخصية</label>
+            <button
+              type="button"
+              className="btn g s"
+              style={{ width: "100%", marginTop: 4, justifyContent: "space-between", padding: "8px 12px" }}
+              onClick={() => setDecoOpen(true)}
+            >
+              <span>{FRAMES[f.frameStyle]?.n || "افتراضي"}</span>
+              <span style={{ color: "var(--cyan)" }}>✨ تغيير الشكل</span>
+            </button>
+          </div>
         </div>
 
         {p.canBanner && (
@@ -373,6 +386,20 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
           <button type="button" className="btn g" onClick={logout}>🚪 تسجيل الخروج</button>
         </div>
       </div>
+
+      <AvatarDecorationPicker
+        open={decoOpen}
+        onClose={() => setDecoOpen(false)}
+        photo={f.photo}
+        name={f.name}
+        currentKey={f.frameStyle}
+        unlockedKeys={p.frames}
+        isSubscriber={tier >= 1}
+        onSelect={(nextKey) => {
+          setF((cur) => ({ ...cur, frameStyle: nextKey }));
+          say(`✅ تم اختيار «${FRAMES[nextKey]?.n || nextKey}» — اضغط «حفظ كل التغييرات» لتثبيته!`);
+        }}
+      />
     </div>
   );
 }

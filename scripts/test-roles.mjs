@@ -91,12 +91,20 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
   const pPlus = profilePerks(user, 2, ENV);
   const pUser = profilePerks(user, 0, ENV);
 
-  for (const p of [pAdmin, pMini, pVid, pManga, pMax, pPlus, pUser]) {
+  for (const p of [pAdmin, pMini, pVid, pManga, pUser]) {
     assert.equal(p.canBanner, true);
     assert.equal(p.frames.length, 10);
     assert.equal(p.themes.length, 20);
     assert.equal(p.socialKeys.length, 4);
   }
+  for (const p of [pMax, pPlus]) {
+    assert.equal(p.canBanner, true);
+    assert.equal(p.frames.length, 18); // 10 free + 8 subscriber-exclusive decorations
+    assert.ok(p.frames.includes("deco_katana"));
+    assert.equal(p.themes.length, 20);
+    assert.equal(p.socialKeys.length, 4);
+  }
+  assert.equal(pUser.frames.includes("deco_katana"), false);
   assert.equal(pAdmin.canCustomTitle, true);
   assert.equal(pMini.canCustomTitle, true);
   assert.equal(pUser.canCustomTitle, false);

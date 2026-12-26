@@ -1233,6 +1233,127 @@ nav.bn a.on{color:var(--cyan);font-weight:700}
   background:#111;display:block;
 }
 
+/* Discord-style Avatar Decoration Overlay & Picker Sheet */
+.av-deco{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.av-deco-inner{
+  width:100%!important;height:100%!important;border-radius:50%;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+.av-deco-inner img{width:100%;height:100%;object-fit:cover;display:block}
+.av-deco-ov{
+  position:absolute;top:50%;left:50%;width:100%;height:100%;
+  object-fit:contain;pointer-events:none;z-index:4;
+  user-select:none;-webkit-user-drag:none;
+}
+
+.deco-modal-bg{
+  position:fixed;inset:0;z-index:230;background:#000000c8;backdrop-filter:blur(8px);
+  display:flex;align-items:flex-end;justify-content:center;padding:0;
+}
+.deco-sheet{
+  width:min(540px,100%);max-height:92vh;max-height:92dvh;
+  background:linear-gradient(180deg,#1a1b24,#12131a);
+  border:1px solid #323446;border-radius:24px 24px 0 0;
+  box-shadow:0 -12px 50px #000d;
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:up .22s ease both;
+}
+@media(min-width:640px){
+  .deco-modal-bg{align-items:center;padding:18px}
+  .deco-sheet{border-radius:24px;max-height:86vh}
+}
+.deco-sheet-handle{
+  width:42px;height:4px;border-radius:99px;background:#ffffff33;margin:10px auto 4px;flex-shrink:0;
+}
+.deco-sheet-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px 16px 12px;border-bottom:1px solid #ffffff12;flex-shrink:0;
+}
+.deco-sheet-head h3{margin:0;font-size:16.5px;font-weight:800;text-align:center;flex:1}
+.deco-icon-btn{
+  width:34px;height:34px;border-radius:50%;border:0;background:#ffffff12;color:#fff;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:15px;
+}
+.deco-icon-btn:hover{background:#ffffff24}
+.deco-save-btn{
+  border:0;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:800;cursor:pointer;
+  background:linear-gradient(135deg,#5865f2,#7b5cff);color:#fff;
+}
+.deco-save-btn.vip{
+  background:linear-gradient(135deg,#ffc83d,#ff8e2c);color:#1d1200;
+}
+.deco-preview-stage{
+  display:flex;align-items:center;justify-content:center;gap:28px;flex-wrap:wrap;
+  padding:20px 18px 12px;background:radial-gradient(circle at 50% 40%,#5865f222,transparent 68%);
+  flex-shrink:0;
+}
+.deco-preview-big{padding:14px}
+.deco-preview-minis{
+  display:grid;grid-template-columns:repeat(2,auto);gap:14px 18px;align-items:center;justify-items:center;
+}
+.deco-mini-dot-wrap{position:relative;display:inline-flex}
+.deco-status-dot{
+  position:absolute;bottom:0;inset-inline-end:0;width:13px;height:13px;border-radius:50%;
+  border:2.5px solid #161720;z-index:6;
+}
+.deco-status-dot.on{background:#23a55a}
+.deco-status-dot.dnd{background:#f23f43}
+.deco-preview-label{
+  display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+  padding:0 16px 12px;border-bottom:1px solid #ffffff12;flex-shrink:0;
+}
+.deco-scroll{
+  flex:1;overflow-y:auto;padding:14px 16px 18px;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#ffffff22 transparent;
+}
+.deco-sec-row{
+  display:flex;align-items:center;justify-content:space-between;margin:16px 0 10px;
+}
+.deco-sec-title{
+  margin:0 0 10px;font-size:13.5px;font-weight:800;color:#cfd3e6;
+}
+.deco-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+}
+@media(min-width:520px){
+  .deco-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.deco-tile{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  padding:14px 6px 10px;border-radius:14px;min-height:106px;
+  border:2px solid #2b2d3c;background:#20222f;color:#e5e7f5;cursor:pointer;
+  transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease;
+}
+.deco-tile:hover{background:#282b3b;border-color:#5865f2;transform:translateY(-2px)}
+.deco-tile.on{
+  border-color:#5865f2;background:#272b47;
+  box-shadow:0 0 0 2px #5865f266,0 8px 20px #0006;
+}
+.deco-tile-vip{background:linear-gradient(155deg,#252236,#1d1e2b)}
+.deco-tile-vip.locked .deco-tile-art{opacity:.9}
+.deco-tile-art{
+  width:68px;height:68px;display:flex;align-items:center;justify-content:center;
+}
+.deco-lock-badge{
+  position:absolute;top:-7px;inset-inline-end:-5px;width:24px;height:24px;border-radius:50%;
+  background:#111218;border:1.5px solid #ffc83d;font-size:12px;
+  display:inline-flex;align-items:center;justify-content:center;z-index:6;
+  box-shadow:0 2px 10px #000a;
+}
+.deco-none-ic{
+  font-size:32px;color:#9ea4bd;line-height:1;height:48px;display:inline-flex;align-items:center;
+}
+.deco-tile-name{
+  font-size:11px;font-weight:700;text-align:center;line-height:1.25;color:#e2e5f5;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.deco-footer{
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid #ffffff12;background:#12131a;flex-shrink:0;
+}
+
 video{width:100%;max-height:72vh;background:#000;border-radius:12px}
 @media (display-mode:standalone){.ins-only{display:none!important}}
 
