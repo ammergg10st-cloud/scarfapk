@@ -87,8 +87,10 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
   const pMini = profilePerks(miniAdmin, 0, ENV);
   const pVid = profilePerks(videoUp, 0, ENV);
   const pManga = profilePerks(mangaUp, 0, ENV);
+  const pVip = profilePerks(user, 4, ENV);
   const pMax = profilePerks(user, 3, ENV);
   const pPlus = profilePerks(user, 2, ENV);
+  const pLite = profilePerks(user, 1, ENV);
   const pUser = profilePerks(user, 0, ENV);
 
   for (const p of [pAdmin, pMini, pVid, pManga, pUser]) {
@@ -97,14 +99,19 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
     assert.equal(p.themes.length, 20);
     assert.equal(p.socialKeys.length, 4);
   }
-  for (const p of [pMax, pPlus]) {
-    assert.equal(p.canBanner, true);
-    assert.equal(p.frames.length, 18); // 10 free + 8 subscriber-exclusive decorations
-    assert.ok(p.frames.includes("deco_katana"));
-    assert.equal(p.themes.length, 20);
-    assert.equal(p.socialKeys.length, 4);
-  }
-  assert.equal(pUser.frames.includes("deco_katana"), false);
+  assert.equal(pLite.frames.length, 13); // 10 free + 3 Lite
+  assert.equal(pPlus.frames.length, 17); // +4 Plus
+  assert.equal(pMax.frames.length, 22);  // +5 Max
+  assert.equal(pVip.frames.length, 27);  // +5 Annual VIP (all 17 PNG decorations!)
+  assert.equal(pLite.frames.includes("deco_sakura"), true);
+  assert.equal(pLite.frames.includes("deco_fangs"), false);
+  assert.equal(pPlus.frames.includes("deco_fangs"), true);
+  assert.equal(pPlus.frames.includes("deco_relic"), false);
+  assert.equal(pMax.frames.includes("deco_relic"), true);
+  assert.equal(pMax.frames.includes("deco_katana"), false);
+  assert.equal(pVip.frames.includes("deco_katana"), true);
+  assert.equal(pVip.frames.includes("deco_knight"), true);
+  assert.equal(pUser.frames.includes("deco_sakura"), false);
   assert.equal(pAdmin.canCustomTitle, true);
   assert.equal(pMini.canCustomTitle, true);
   assert.equal(pUser.canCustomTitle, false);

@@ -1,20 +1,21 @@
 import { db } from "@/lib/db";
-import { getUser, needUser, guard } from "@/lib/auth";
+import { getUser, isAdmin, needUser, guard } from "@/lib/auth";
 import { checkAndExpirePremium } from "@/lib/notify";
 
 export const GET = guard(async () => {
   await checkAndExpirePremium();
   const u = await getUser();
+  const admin = isAdmin(u);
   const where = u
     ? { OR: [{ userId: null }, { userId: u.id }] }
     : { userId: null };
   const raw = await db.notification.findMany({
     where,
     orderBy: { createdAt: "desc" },
-    take: 30,
+    take: 40,
   });
 
-  // Also detect deleted items even if they were deleted earlier
+  // Detect deleted / hidden items (including music tracks)
   const items = [];
   for (const n of raw) {
     let removed = !!n.removed;
@@ -31,6 +32,12 @@ export const GET = guard(async () => {
         const id = n.link.slice(7).split(/[?#]/)[0];
         const ok = await db.manga.findUnique({ where: { id }, select: { id: true, hidden: true } }).catch(() => null);
         if (!ok || ok.hidden) removed = true;
+      } else if (n.link.startsWith("/music/")) {
+        const rest = n.link.slice(7).split(/[?#]/)[0];
+        if (rest && !rest.startsWith("album/")) {
+          const ok = await db.track.findUnique({ where: { id: rest }, select: { id: true, hidden: true } }).catch(() => null);
+          if (!ok || ok.hidden) removed = true;
+        }
       } else if (n.link.startsWith("/work/")) {
         const id = n.link.slice(6).split(/[?#]/)[0];
         const ok = await db.work.findUnique({ where: { id }, select: { id: true, hidden: true } }).catch(() => null);
@@ -41,7 +48,14 @@ export const GET = guard(async () => {
         if (!ok || ok.banned) removed = true;
       }
     }
+
+    // Deleted, hidden, and admin-only alerts MUST only be visible to Super Admins
+    if (!admin && (removed || n.kind === "sub_admin")) {
+      continue;
+    }
+
     items.push({ ...n, removed });
+    if (items.length >= 25) break;
   }
 
   const since = u?.lastNotifSeenAt ? new Date(u.lastNotifSeenAt).getTime() : 0;

@@ -2,8 +2,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { DECO_FRAME_KEYS, FRAMES, FREE_FRAME_KEYS } from "@/lib/themes";
+import { DECO_TIERS, FRAMES, FREE_FRAME_KEYS } from "@/lib/themes";
 import AvatarFrame from "./AvatarFrame";
+
+const TIER_NAMES = {
+  1: "Lite",
+  2: "Plus",
+  3: "Max",
+  4: "Annual VIP",
+};
 
 export default function AvatarDecorationPicker({
   open,
@@ -13,6 +20,7 @@ export default function AvatarDecorationPicker({
   currentKey = "default",
   unlockedKeys = FREE_FRAME_KEYS,
   isSubscriber = false,
+  tier = 0,
   onSelect,
 }) {
   const [previewKey, setPreviewKey] = useState(currentKey || "default");
@@ -40,6 +48,8 @@ export default function AvatarDecorationPicker({
   const unlocked = new Set(unlockedKeys || FREE_FRAME_KEYS);
   const previewFrame = FRAMES[previewKey] || FRAMES.default;
   const previewLocked = Boolean(previewFrame.premium && !unlocked.has(previewKey));
+  const requiredTier = Number(previewFrame.minTier || 1);
+  const requiredTierName = TIER_NAMES[requiredTier] || "Premium";
 
   const applySelection = () => {
     if (previewLocked) return;
@@ -89,9 +99,13 @@ export default function AvatarDecorationPicker({
         <div className="deco-preview-label">
           <b>{previewFrame.n}</b>
           {previewLocked ? (
-            <span className="tag gold" style={{ fontSize: 11 }}>🔒 حصري لمشتركي Premium</span>
+            <span className="tag gold" style={{ fontSize: 11 }}>
+              🔒 يتطلب باقة {requiredTierName}
+            </span>
           ) : previewFrame.premium ? (
-            <span className="tag ok" style={{ fontSize: 11 }}>✨ مفتوح لك</span>
+            <span className="tag ok" style={{ fontSize: 11 }}>
+              ✨ مفتوح لك ({TIER_NAMES[tier] || "Premium"})
+            </span>
           ) : (
             <span className="hint" style={{ fontSize: 12 }}>إطار مجاني للجميع</span>
           )}
@@ -99,7 +113,7 @@ export default function AvatarDecorationPicker({
 
         <div className="deco-scroll">
           {/* Free / Basic Frames */}
-          <h4 className="deco-sec-title">إطاراتك المتاحة</h4>
+          <h4 className="deco-sec-title">إطارات مجانية للجميع</h4>
           <div className="deco-grid">
             <button
               type="button"
@@ -127,48 +141,69 @@ export default function AvatarDecorationPicker({
             })}
           </div>
 
-          {/* Subscriber-exclusive Image Decorations (like Discord Nitro!) */}
-          <div className="deco-sec-row">
-            <h4 className="deco-sec-title" style={{ margin: 0 }}>حصري للمشتركين 👑</h4>
-            {!isSubscriber && (
-              <Link href="/premium" className="btn p s" style={{ padding: "3px 10px", fontSize: 11 }} onClick={onClose}>
-                فتح الكل
-              </Link>
-            )}
-          </div>
-          <div className="deco-grid">
-            {DECO_FRAME_KEYS.map((k) => {
-              const f = FRAMES[k];
-              if (!f) return null;
-              const locked = !unlocked.has(k);
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  className={"deco-tile deco-tile-vip" + (previewKey === k ? " on" : "") + (locked ? " locked" : "")}
-                  onClick={() => setPreviewKey(k)}
-                  title={f.n}
-                >
-                  {locked && (
-                    <span className="deco-lock-badge" title="للمشتركين فقط">
-                      👑
+          {/* Subscriber-exclusive Image Decorations grouped by tier */}
+          {DECO_TIERS.map((group) => {
+            const tierUnlocked = tier >= group.tier;
+            return (
+              <div key={group.tier}>
+                <div className="deco-sec-row">
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <h4 className="deco-sec-title" style={{ margin: 0, color: group.color }}>
+                      {group.tier === 4 ? "💎 " : "👑 "}باقة {group.name}
+                    </h4>
+                    <span className="deco-tier-pill" style={{ borderColor: group.color, color: group.color }}>
+                      {group.badge} • {group.keys.length} زينات
                     </span>
-                  )}
-                  <div className="deco-tile-art">
-                    <AvatarFrame src={photo} name={name} frameKey={k} size={50} />
                   </div>
-                  <span className="deco-tile-name">{f.n}</span>
-                </button>
-              );
-            })}
-          </div>
+                  {tierUnlocked ? (
+                    <span className="hint" style={{ fontSize: 11, color: "#4ade80" }}>✔ مفتوح</span>
+                  ) : (
+                    <Link href="/premium" className="deco-unlock-link" style={{ color: group.color }} onClick={onClose}>
+                      ترقية ←
+                    </Link>
+                  )}
+                </div>
+                <div className="deco-grid">
+                  {group.keys.map((k) => {
+                    const f = FRAMES[k];
+                    if (!f) return null;
+                    const locked = !unlocked.has(k);
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        className={"deco-tile deco-tile-vip" + (previewKey === k ? " on" : "") + (locked ? " locked" : "")}
+                        style={previewKey === k ? { borderColor: group.color, boxShadow: `0 0 0 2px ${group.color}55, 0 8px 20px #0006` } : undefined}
+                        onClick={() => setPreviewKey(k)}
+                        title={`${f.n} — باقة ${group.name}`}
+                      >
+                        {locked && (
+                          <span
+                            className="deco-lock-badge"
+                            style={{ borderColor: group.color }}
+                            title={`يتطلب باقة ${group.name}`}
+                          >
+                            {group.tier === 4 ? "💎" : "🔒"}
+                          </span>
+                        )}
+                        <div className="deco-tile-art">
+                          <AvatarFrame src={photo} name={name} frameKey={k} size={50} />
+                        </div>
+                        <span className="deco-tile-name">{f.n}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Sticky action bar at bottom */}
         <div className="deco-footer">
           {previewLocked ? (
             <Link href="/premium" className="btn p" style={{ width: "100%" }} onClick={onClose}>
-              👑 اشترك في Premium لفتح هذه الزينة
+              {requiredTier === 4 ? "💎" : "👑"} اشترك في {requiredTierName} لفتح «{previewFrame.n}»
             </Link>
           ) : (
             <button type="button" className="btn c" style={{ width: "100%" }} onClick={applySelection}>

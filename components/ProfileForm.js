@@ -395,6 +395,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
         currentKey={f.frameStyle}
         unlockedKeys={p.frames}
         isSubscriber={tier >= 1}
+        tier={tier}
         onSelect={(nextKey) => {
           setF((cur) => ({ ...cur, frameStyle: nextKey }));
           say(`✅ تم اختيار «${FRAMES[nextKey]?.n || nextKey}» — اضغط «حفظ كل التغييرات» لتثبيته!`);
