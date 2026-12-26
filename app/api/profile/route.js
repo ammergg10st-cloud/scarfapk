@@ -3,6 +3,7 @@ import { needUser, tierOf, isAdmin, guard } from "@/lib/auth";
 import { THEMES, FRAMES, BANNER_DECOS } from "@/lib/themes";
 import { activePaidKeys, isFrameAllowed, profilePerks } from "@/lib/perks.mjs";
 import { normalizeSocialUrl } from "@/lib/social.mjs";
+import { sanitizeProfileMeta } from "@/lib/profile-meta.mjs";
 
 export const PATCH = guard(async (req) => {
   const u = await needUser();
@@ -73,6 +74,9 @@ export const PATCH = guard(async (req) => {
   }
   if (perks.canCustomTitle && typeof b.adminTitle === "string") {
     d.adminTitle = b.adminTitle.trim().slice(0, 60);
+  }
+  if ("profileMeta" in b && b.profileMeta) {
+    d.profileMeta = sanitizeProfileMeta(b.profileMeta);
   }
   if (perks.socialKeys.length > 0 && typeof b.social === "string") {
     try {

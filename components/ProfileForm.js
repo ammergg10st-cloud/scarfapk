@@ -4,6 +4,7 @@ import { useState } from "react";
 import { THEMES, FRAMES, BANNER_DECOS } from "@/lib/themes";
 import { compressImage } from "@/lib/image";
 import { SOCIAL_ITEMS, parseSocialLinks, parseSocialMap } from "@/lib/social.mjs";
+import { MOOD_OPTIONS, NAME_EFFECTS, moodInfo, nameEffectClass, parseProfileMeta } from "@/lib/profile-meta.mjs";
 import WorksManager from "./WorksManager";
 import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
@@ -11,7 +12,22 @@ import BannerDecorationPicker from "./BannerDecorationPicker";
 import BannerOverlay from "./BannerOverlay";
 import { useConfirm } from "./ConfirmProvider";
 
-export default function ProfileForm({ user, tier, roleInfo, perks, stats, activeDecorations = [], takenUnique = {}, payNumber = "01556582484", initialWorks = [] }) {
+export default function ProfileForm({
+  user,
+  tier,
+  roleInfo,
+  perks,
+  stats,
+  activeDecorations = [],
+  takenUnique = {},
+  profileMeta = {},
+  levelInfo = null,
+  badges = [],
+  animeOptions = [],
+  trackOptions = [],
+  payNumber = "01556582484",
+  initialWorks = [],
+}) {
   const { confirm: askConfirm } = useConfirm();
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
   const isSuper = !!roleInfo?.isAdmin;
@@ -50,6 +66,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
     emailAlerts: user.emailAlerts !== false,
   });
   const [soc, setSoc] = useState(() => parseSocialMap(user.social));
+  const [pm, setPm] = useState(() => parseProfileMeta(profileMeta));
   const [msg, setMsg] = useState("");
   const [isErr, setIsErr] = useState(false);
   const [busyImg, setBusyImg] = useState("");
@@ -94,7 +111,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
   }
 
   async function save() {
-    const payload = { ...f, social: JSON.stringify(soc) };
+    const payload = { ...f, social: JSON.stringify(soc), profileMeta: pm };
     const r = await fetch("/api/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -168,12 +185,23 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
             </div>
             <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
-                <h2 style={{ margin: 0 }}>{f.name} {tier || isSuper ? "👑" : ""}</h2>
+                <h2 style={{ margin: 0 }} className={nameEffectClass(pm.nameEffect)}>
+                  {f.name} {tier || isSuper ? "👑" : ""}
+                </h2>
                 <span className={"tag" + (isSuper ? " gold" : isStaff ? " ok" : tier > 0 ? " gold" : "")}>
                   {(p.canCustomTitle && f.adminTitle) || p.rankLabel}
                 </span>
+                {moodInfo(pm.mood) && (
+                  <span
+                    className="tag"
+                    style={{ borderColor: moodInfo(pm.mood).color, color: moodInfo(pm.mood).color, background: `${moodInfo(pm.mood).color}1a`, fontSize: 11 }}
+                  >
+                    {moodInfo(pm.mood).icon} {moodInfo(pm.mood).label}
+                  </span>
+                )}
               </div>
               {f.statusText && <p className="hint" style={{ margin: "2px 0 0", color: "var(--cyan)" }}>● {f.statusText}</p>}
+              {pm.favQuote && <p className="hint" style={{ margin: "3px 0 0", fontStyle: "italic", color: "#e5e3fa" }}>«{pm.favQuote}»</p>}
               {f.bio && <p className="hint" style={{ margin: "4px 0 0" }}>{f.bio}</p>}
               {previewSocials.length > 0 && (
                 <div className="row" style={{ marginTop: 8, marginBottom: 0, gap: 6 }}>
@@ -230,6 +258,43 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
       {msg && (
         <div className="box" style={{ borderColor: isErr ? "#ff5c7a" : "var(--cyan)", color: isErr ? "#ff9eb0" : "#9df5ff" }}>
           {msg}
+        </div>
+      )}
+
+      {/* Level & XP + Earned Badges Card */}
+      {levelInfo && (
+        <div className="box xp-card" style={{ borderColor: `${levelInfo.color}66` }}>
+          <div className="xp-head">
+            <div className="row" style={{ margin: 0, gap: 8 }}>
+              <span className="xp-lvl" style={{ background: levelInfo.color }}>LVL {levelInfo.level}</span>
+              <div>
+                <b style={{ fontSize: 15, color: levelInfo.color }}>{levelInfo.title}</b>
+                <div className="hint" style={{ fontSize: 11.5 }}>
+                  إجمالي الخبرة: {levelInfo.xp} XP • تبقّى {levelInfo.nextXp - levelInfo.currentXp} XP للمستوى التالي
+                </div>
+              </div>
+            </div>
+            <span className="tag" style={{ borderColor: levelInfo.color, color: levelInfo.color, fontSize: 11 }}>
+              {levelInfo.pct}%
+            </span>
+          </div>
+          <div className="xp-bar">
+            <div style={{ width: `${levelInfo.pct}%`, background: `linear-gradient(90deg,${levelInfo.color},var(--pink))` }} />
+          </div>
+          {badges.length > 0 && (
+            <div className="badges-row" style={{ marginTop: 10 }}>
+              {badges.map((b) => (
+                <span
+                  key={b.key}
+                  className="badge-pill"
+                  style={{ borderColor: `${b.color}88`, color: b.color, background: `${b.color}18` }}
+                  title={b.desc}
+                >
+                  <span>{b.icon}</span> <span>{b.label}</span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -341,6 +406,98 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
           <span className="hint">{(f.bio || "").length}/{p.bioMax}</span>
         </div>
         <textarea style={{ width: "100%", margin: "4px 0 10px" }} rows={3} maxLength={p.bioMax} placeholder="اكتب نبذة قصيرة عنك…" value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} />
+
+        {/* Creative Profile Customization (Name Effect, Mood, Fav Anime, Anthem, Quote, Pinned Work) */}
+        <div className="prof-custom-box">
+          <h4 style={{ margin: "0 0 10px", color: "var(--cyan)" }}>✨ تخصيص البروفايل الإبداعي</h4>
+
+          <label className="hint" style={{ display: "block", marginBottom: 6 }}>🎨 تأثير الاسم (يظهر في بروفايلك وصفحة الأعضاء):</label>
+          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
+            {NAME_EFFECTS.map((ne) => (
+              <button
+                key={ne.key}
+                type="button"
+                className={"btn s " + (pm.nameEffect === ne.key ? "c" : "g")}
+                onClick={() => setPm({ ...pm, nameEffect: ne.key })}
+              >
+                <span className={ne.cls}>{ne.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <label className="hint" style={{ display: "block", marginBottom: 6 }}>🎭 الحالة المزاجية السريعة:</label>
+          <div className="row" style={{ margin: "0 0 12px", gap: 6 }}>
+            {MOOD_OPTIONS.map((m) => (
+              <button
+                key={m.key || "none"}
+                type="button"
+                className={"btn s " + (pm.mood === m.key ? "p" : "g")}
+                style={pm.mood === m.key && m.key ? { borderColor: m.color, background: `${m.color}33` } : undefined}
+                onClick={() => setPm({ ...pm, mood: m.key })}
+              >
+                {m.icon} {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 10, marginBottom: 10 }}>
+            <div>
+              <label className="hint">📺 أنميي المفضّل #1</label>
+              <select
+                style={{ width: "100%", marginTop: 4 }}
+                value={pm.favAnimeId}
+                onChange={(e) => setPm({ ...pm, favAnimeId: e.target.value })}
+              >
+                <option value="">— بدون اختيار —</option>
+                {animeOptions.map((a) => (
+                  <option key={a.id} value={a.id}>{a.title}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="hint">🎵 أغنية البروفايل المفضّلة</label>
+              <select
+                style={{ width: "100%", marginTop: 4 }}
+                value={pm.favTrackId}
+                onChange={(e) => setPm({ ...pm, favTrackId: e.target.value })}
+              >
+                <option value="">— بدون اختيار —</option>
+                {trackOptions.map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.title}{tr.artist ? ` — ${tr.artist}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="hint">📌 عمل مثبّت في أعلى بروفايلي</label>
+              <select
+                style={{ width: "100%", marginTop: 4 }}
+                value={pm.pinnedWorkId}
+                onChange={(e) => setPm({ ...pm, pinnedWorkId: e.target.value })}
+              >
+                <option value="">— بدون تثبيت —</option>
+                {initialWorks.map((w) => (
+                  <option key={w.id} value={w.id}>{w.title} ({w.kind})</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div className="row" style={{ margin: 0, justifyContent: "space-between" }}>
+              <label className="hint">❝ اقتباس الأنمي المفضّل لديك</label>
+              <span className="hint" style={{ fontSize: 11 }}>{(pm.favQuote || "").length}/180</span>
+            </div>
+            <input
+              style={{ width: "100%", marginTop: 4 }}
+              maxLength={180}
+              placeholder="مثال: لو لم تخاطر، لن تصنع أبدًا مستقبلك!"
+              value={pm.favQuote}
+              onChange={(e) => setPm({ ...pm, favQuote: e.target.value })}
+            />
+          </div>
+        </div>
 
         {allowedSocials.length > 0 && (
           <>

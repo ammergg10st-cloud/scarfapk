@@ -11,6 +11,7 @@ import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
 import { computeBadges } from "@/lib/badges.mjs";
+import { computeLevel, moodInfo, nameEffectClass, parseProfileMeta } from "@/lib/profile-meta.mjs";
 import OtakuCardButton from "@/components/OtakuCardButton";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function PublicProfilePage({ params }) {
       bio: true,
       banner: true,
       bannerDeco: true,
+      profileMeta: true,
       adminTitle: true,
       statusText: true,
       social: true,
@@ -67,17 +69,43 @@ export default async function PublicProfilePage({ params }) {
   const themeObj = THEMES[user.theme] || THEMES.default;
   const socials = parseSocialLinks(user.social);
 
-  const works = await db.work
-    .findMany({
-      where: { userId: user.id, ...(isMe || canMod ? {} : { hidden: false }) },
-      orderBy: { createdAt: "desc" },
-      include: {
-        _count: { select: { likes: true, comments: true } },
-        ...(me ? { likes: { where: { userId: me.id }, select: { userId: true } } } : {}),
-      },
-    })
-    .catch(() => []);
+  const meta = parseProfileMeta(user.profileMeta);
+  const mood = moodInfo(meta.mood);
+  const nameCls = nameEffectClass(meta.nameEffect);
 
+  const [works, favAnime, favTrack, quizRow] = await Promise.all([
+    db.work
+      .findMany({
+        where: { userId: user.id, ...(isMe || canMod ? {} : { hidden: false }) },
+        orderBy: { createdAt: "desc" },
+        include: {
+          _count: { select: { likes: true, comments: true } },
+          ...(me ? { likes: { where: { userId: me.id }, select: { userId: true } } } : {}),
+        },
+      })
+      .catch(() => []),
+    meta.favAnimeId
+      ? db.anime
+          .findFirst({
+            where: { id: meta.favAnimeId, hidden: false },
+            select: { id: true, title: true, cover: true, category: true },
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    meta.favTrackId
+      ? db.track
+          .findFirst({
+            where: { id: meta.favTrackId, hidden: false },
+            select: { id: true, title: true, artist: true, cover: true },
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    db.quizScore
+      .findUnique({ where: { userId: user.id }, select: { totalPts: true, bestScore: true } })
+      .catch(() => null),
+  ]);
+
+  const pinnedWork = meta.pinnedWorkId ? works.find((w) => w.id === meta.pinnedWorkId) || null : null;
   const totalLikes = works.reduce((acc, w) => acc + (w._count?.likes || 0), 0);
   const activeDecoSet = new Set(
     decoRows
@@ -85,6 +113,15 @@ export default async function PublicProfilePage({ params }) {
       .map((r) => r.frameKey)
   );
   const hasUniqueOne = activeDecoSet.has("jjk_toji") || activeDecoSet.has("banner:jjk_toji_banner");
+  const levelInfo = computeLevel({
+    worksCount: works.length,
+    likesCount: totalLikes,
+    commentsCount: user._count?.comments || 0,
+    favsCount: user._count?.favorites || 0,
+    quizPts: quizRow?.totalPts || 0,
+    ownedDecos: ownedPaid.length + ownedBanners.length,
+    createdAt: user.createdAt,
+  });
   const badges = computeBadges({
     isAdmin: info.isAdmin,
     isStaff: info.canPanel,
@@ -148,10 +185,20 @@ export default async function PublicProfilePage({ params }) {
             <AvatarFrame src={user.photo} name={user.name} frameKey={displayFrameKey} size={102} className="prof-av" />
             <div className="prof-info">
               <div className="row" style={{ margin: 0, gap: 8 }}>
-                <h1 style={{ margin: 0, fontSize: 24 }}>{user.name} {tier || info.isAdmin ? "👑" : ""}</h1>
+                <h1 style={{ margin: 0, fontSize: 24 }} className={nameCls}>
+                  {user.name} {tier || info.isAdmin ? "👑" : ""}
+                </h1>
                 <span className={"tag" + (info.isAdmin ? " gold" : info.canPanel ? " ok" : tier > 0 ? " gold" : "")}>
-                  {(perks.canCustomTitle && user.adminTitle) || perks.rankLabel}
+                  {rankLabel}
                 </span>
+                {mood && (
+                  <span
+                    className="tag"
+                    style={{ borderColor: mood.color, color: mood.color, background: `${mood.color}1a`, fontSize: 11 }}
+                  >
+                    {mood.icon} {mood.label}
+                  </span>
+                )}
                 {user.banned && <span className="tag bad">محظور</span>}
               </div>
               {user.statusText && (
@@ -163,10 +210,44 @@ export default async function PublicProfilePage({ params }) {
             </div>
           </div>
 
+          {meta.favQuote && (
+            <div className="prof-quote">
+              <span aria-hidden="true">❝</span>
+              <p>{meta.favQuote}</p>
+            </div>
+          )}
+
           {user.bio ? (
-            <p style={{ margin: "14px 0 0", lineHeight: 1.7 }}>{user.bio}</p>
+            <p style={{ margin: "12px 0 0", lineHeight: 1.7 }}>{user.bio}</p>
           ) : (
             <p className="hint" style={{ margin: "12px 0 0" }}>لم يكتب هذا العضو نبذة بعد.</p>
+          )}
+
+          {(favAnime || favTrack) && (
+            <div className="fav-media-row">
+              {favAnime && (
+                <Link href={`/anime/${favAnime.id}`} className="fav-media-card">
+                  <span className="fav-media-cov">
+                    {favAnime.cover ? <img src={favAnime.cover} alt="" /> : "🧣"}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <small className="hint" style={{ fontSize: 10.5 }}>📺 أنمي مفضّل #1</small>
+                    <b>{favAnime.title}</b>
+                  </div>
+                </Link>
+              )}
+              {favTrack && (
+                <Link href={`/music/${favTrack.id}`} className="fav-media-card anthem">
+                  <span className="fav-media-cov round">
+                    {favTrack.cover ? <img src={favTrack.cover} alt="" /> : "🎵"}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <small className="hint" style={{ fontSize: 10.5 }}>🎵 أغنية البروفايل</small>
+                    <b>{favTrack.title}</b>
+                  </div>
+                </Link>
+              )}
+            </div>
           )}
 
           {socials.length > 0 && (
@@ -185,6 +266,19 @@ export default async function PublicProfilePage({ params }) {
               ))}
             </div>
           )}
+
+          <div className="xp-inline">
+            <div className="xp-head">
+              <div className="row" style={{ margin: 0, gap: 8 }}>
+                <span className="xp-lvl" style={{ background: levelInfo.color }}>LVL {levelInfo.level}</span>
+                <b style={{ fontSize: 13.5, color: levelInfo.color }}>{levelInfo.title}</b>
+              </div>
+              <span className="hint" style={{ fontSize: 11.5 }}>{levelInfo.xp} XP ({levelInfo.pct}%)</span>
+            </div>
+            <div className="xp-bar">
+              <div style={{ width: `${levelInfo.pct}%`, background: `linear-gradient(90deg,${levelInfo.color},var(--pink))` }} />
+            </div>
+          </div>
 
           <div className="badges-row">
             {badges.map((b) => (
@@ -222,6 +316,34 @@ export default async function PublicProfilePage({ params }) {
           )}
         </div>
       </div>
+
+      {/* Pinned Spotlight Work */}
+      {pinnedWork && (
+        <div className="box prof-spotlight">
+          <div className="row" style={{ margin: "0 0 8px", justifyContent: "space-between" }}>
+            <span className="tag gold" style={{ fontSize: 11 }}>📌 عمل مثبّت</span>
+            <Link href={`/work/${pinnedWork.id}`} className="btn c s">👁 فتح العمل</Link>
+          </div>
+          <Link href={`/work/${pinnedWork.id}`} className="prof-spot-inner">
+            {pinnedWork.image ? (
+              <img src={pinnedWork.image} alt={pinnedWork.title} />
+            ) : (
+              <div className="prof-spot-ph">{workMediaBadge(pinnedWork)?.icon || "🎨"}</div>
+            )}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h3 style={{ margin: "0 0 4px", fontSize: 19 }}>{pinnedWork.title}</h3>
+              <span className="tag ok" style={{ fontSize: 11 }}>{pinnedWork.kind}</span>
+              {pinnedWork.description && (
+                <p className="hint" style={{ margin: "6px 0 0", fontSize: 13 }}>{pinnedWork.description}</p>
+              )}
+              <div className="row" style={{ margin: "8px 0 0", gap: 6 }}>
+                <span className="chip" style={{ fontSize: 11 }}>❤️ {pinnedWork._count?.likes || 0}</span>
+                <span className="chip" style={{ fontSize: 11 }}>💬 {pinnedWork._count?.comments || 0}</span>
+              </div>
+            </div>
+          </Link>
+        </div>
+      )}
 
       {/* Member Showcase Works */}
       <div className="sec-h">

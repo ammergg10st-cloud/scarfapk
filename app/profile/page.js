@@ -4,6 +4,8 @@ import { getUser, isAdmin, isStaff, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys } from "@/lib/perks.mjs";
 import { UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS, BANNER_DECOS } from "@/lib/themes";
+import { computeLevel, parseProfileMeta } from "@/lib/profile-meta.mjs";
+import { computeBadges } from "@/lib/badges.mjs";
 import ProfileForm from "@/components/ProfileForm";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +27,7 @@ export default async function Profile() {
     ...UNIQUE_BANNER_KEYS.map((k) => ({ kind: "banner_deco", ref: { startsWith: `BDECO:${k}|` } })),
   ];
 
-  const [initialWorks, decoRows, uniqueRows, pendingUniquePays] = await Promise.all([
+  const [initialWorks, decoRows, uniqueRows, pendingUniquePays, animeOptions, trackOptions, userCounts, quizRow] = await Promise.all([
     db.work
       .findMany({
         where: { userId: u.id },
@@ -58,6 +60,31 @@ export default async function Profile() {
           })
           .catch(() => [])
       : Promise.resolve([]),
+    db.anime
+      .findMany({
+        where: { hidden: false },
+        orderBy: { title: "asc" },
+        select: { id: true, title: true },
+        take: 150,
+      })
+      .catch(() => []),
+    db.track
+      .findMany({
+        where: { hidden: false },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, title: true, artist: true },
+        take: 100,
+      })
+      .catch(() => []),
+    db.user
+      .findUnique({
+        where: { id: u.id },
+        select: { _count: { select: { comments: true, favorites: true } } },
+      })
+      .catch(() => null),
+    db.quizScore
+      .findUnique({ where: { userId: u.id }, select: { totalPts: true } })
+      .catch(() => null),
   ]);
 
   const nowTs = Date.now();
@@ -115,6 +142,32 @@ export default async function Profile() {
     stats = { anime, episodes, manga, users, pendingPay };
   }
 
+  const totalLikes = initialWorks.reduce((acc, w) => acc + (w._count?.likes || 0), 0);
+  const activeSet = new Set(activeDecos.map((d) => d.frameKey));
+  const hasUniqueOne = activeSet.has("jjk_toji") || activeSet.has("banner:jjk_toji_banner");
+  const levelInfo = computeLevel({
+    worksCount: initialWorks.length,
+    likesCount: totalLikes,
+    commentsCount: userCounts?._count?.comments || 0,
+    favsCount: userCounts?._count?.favorites || 0,
+    quizPts: quizRow?.totalPts || 0,
+    ownedDecos: ownedPaidKeys.length + ownedBannerKeys.length,
+    createdAt: u.createdAt,
+  });
+  const badges = computeBadges({
+    isAdmin: isAdmin(u),
+    isStaff: isStaff(u),
+    tier,
+    worksCount: initialWorks.length,
+    likesCount: totalLikes,
+    commentsCount: userCounts?._count?.comments || 0,
+    favsCount: userCounts?._count?.favorites || 0,
+    ownedPaidCount: ownedPaidKeys.length + ownedBannerKeys.length,
+    hasUniqueOne,
+    createdAt: u.createdAt,
+  });
+  const profileMeta = parseProfileMeta(u.profileMeta);
+
   return (
     <ProfileForm
       user={{
@@ -141,6 +194,11 @@ export default async function Profile() {
       stats={stats}
       activeDecorations={activeDecos}
       takenUnique={takenUnique}
+      profileMeta={profileMeta}
+      levelInfo={levelInfo}
+      badges={badges}
+      animeOptions={animeOptions}
+      trackOptions={trackOptions}
       payNumber={process.env.PAY_NUMBER || "01556582484"}
       initialWorks={JSON.parse(JSON.stringify(initialWorks))}
     />

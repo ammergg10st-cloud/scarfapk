@@ -9,6 +9,7 @@ import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
+import { moodInfo, nameEffectClass, parseProfileMeta } from "@/lib/profile-meta.mjs";
 
 export const dynamic = "force-dynamic";
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
@@ -31,6 +32,7 @@ export default async function MembersPage({ searchParams }) {
         bio: true,
         banner: true,
         bannerDeco: true,
+        profileMeta: true,
         adminTitle: true,
         statusText: true,
         social: true,
@@ -132,6 +134,9 @@ export default async function MembersPage({ searchParams }) {
             const displayFrameKey = isFrameAllowed(u.frameStyle, u, tier, ownedPaid) ? u.frameStyle : "default";
             const frame = FRAMES[displayFrameKey] || FRAMES.default;
             const socials = parseSocialLinks(u.social);
+            const uMeta = parseProfileMeta(u.profileMeta);
+            const uMood = moodInfo(uMeta.mood);
+            const uNameCls = nameEffectClass(uMeta.nameEffect);
             return (
               <div key={u.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
                 <Link href={`/u/${u.id}`} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
@@ -155,10 +160,15 @@ export default async function MembersPage({ searchParams }) {
                       <AvatarFrame src={u.photo} name={u.name} frameKey={displayFrameKey} size={62} />
                     </div>
                     <div className="row" style={{ margin: 0, gap: 6 }}>
-                      <b style={{ fontSize: 16 }}>{u.name} {tier || info.isAdmin ? "👑" : ""}</b>
+                      <b style={{ fontSize: 16 }} className={uNameCls}>{u.name} {tier || info.isAdmin ? "👑" : ""}</b>
                       <span className={"tag" + (info.isAdmin ? " gold" : info.canPanel ? " ok" : tier > 0 ? " gold" : "")} style={{ fontSize: 11 }}>
                         {(perks.canCustomTitle && u.adminTitle) || perks.rankLabel}
                       </span>
+                      {uMood && (
+                        <span className="tag" style={{ borderColor: uMood.color, color: uMood.color, fontSize: 10 }}>
+                          {uMood.icon} {uMood.label}
+                        </span>
+                      )}
                     </div>
                     {u.statusText && <span className="hint" style={{ color: "var(--cyan)", fontSize: 12 }}>● {u.statusText}</span>}
                     {u.bio && <p className="hint" style={{ margin: 0, fontSize: 12 }}>{u.bio.slice(0, 90)}{u.bio.length > 90 ? "…" : ""}</p>}
