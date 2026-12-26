@@ -2,121 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { playCuteSound } from "@/lib/cute-sound";
-
-const QUESTIONS = [
-  {
-    q: "ما هو اسم «ستاند» جوتارو كوجو في أنمي JoJo؟",
-    anime: "JoJo's Bizarre Adventure",
-    opts: ["The World", "Star Platinum", "Gold Experience", "Crazy Diamond"],
-    ans: 1,
-    info: "Star Platinum يتميز بسرعة خارقة وقوة مدمّرة وقدرة إيقاف الزمن!",
-  },
-  {
-    q: "ما هو الاسم الكامل لـ «الأسلوب اللانهائي» الذي يستخدمه ساتورو غوجو؟",
-    anime: "Jujutsu Kaisen",
-    opts: ["Limitless (المحدود/اللانهائي)", "Malevolent Shrine", "Ten Shadows", "Blood Manipulation"],
-    ans: 0,
-    info: "قدرة Limitless مع الست أعين (Six Eyes) تجعل غوجو شبه مستحيل لمسه!",
-  },
-  {
-    q: "من هو أول عضو انضم لطاقم قبعة القش بعد لوفي؟",
-    anime: "One Piece",
-    opts: ["نامي", "أوسوب", "رورونوا زورو", "سانجي"],
-    ans: 2,
-    info: "زورو هو اليد اليمنى للوفي وأول من انضم في رحلة البحث عن الون بيس.",
-  },
-  {
-    q: "ما هي التقنية التي اخترعها ميناتو ناميكازي (الهوكاجي الرابع)؟",
-    anime: "Naruto",
-    opts: ["تشيدوري", "راسينغان", "أماراتيراس", "الظل الناسخ"],
-    ans: 1,
-    info: "راسينغان استغرقت من ميناتو 3 سنوات لإتقانها بدون أختام يد!",
-  },
-  {
-    q: "ما اسم «الزانباكتو» الخاص بإيتشيغو كوروساكي؟",
-    anime: "Bleach",
-    opts: ["سينبونزاكورا", "زانغيتسو", "هيورينمارو", "بينيهيمي"],
-    ans: 1,
-    info: "زانغيتسو (القمر القاطع) هو سيف إيتشيغو الأيقوني!",
-  },
-  {
-    q: "ما هي القدرة المميزة لتوجي فوشيجورو؟",
-    anime: "Jujutsu Kaisen",
-    opts: ["طاقة ملعونة لا نهائية", "القيد السماوي (جسد بلا طاقة ملعونة)", "استدعاء الأرواح", "النسخ الزمني"],
-    ans: 1,
-    info: "القيد السماوي منح توجي قوة بدنية وسرعة وحواس خارقة بدل الطاقة الملعونة.",
-  },
-  {
-    q: "ما هو اسم «فيلق الاستكشاف» بالإنجليزية في Attack on Titan؟",
-    anime: "Attack on Titan",
-    opts: ["Garrison Regiment", "Military Police", "Survey Corps", "Titans Guard"],
-    ans: 2,
-    info: "فيلق الاستكشاف (أجنحة الحرية) هو من يخرج خارج الأسوار!",
-  },
-  {
-    q: "ما اسم «ستاند» ديو براندو في الجزء الثالث؟",
-    anime: "JoJo's Bizarre Adventure",
-    opts: ["The World", "Killer Queen", "King Crimson", "Made in Heaven"],
-    ans: 0,
-    info: "The World — ZA WARUDO! يوقف الزمن لثوانٍ كاملة!",
-  },
-  {
-    q: "من هو الشرير الذي يستخدم «توسيع المجال: الضريح الخبيث»؟",
-    anime: "Jujutsu Kaisen",
-    opts: ["ماهيتو", "ريومين سوكونا", "كينجاكو", "جوغو"],
-    ans: 1,
-    info: "Malevolent Shrine هو المجال الأسطوري لملك اللعنات سوكونا.",
-  },
-  {
-    q: "ما نوع «نين» غون فريكس في Hunter x Hunter؟",
-    anime: "Hunter x Hunter",
-    opts: ["التعزيز (Enhancer)", "التحوّل (Transmuter)", "التحكّم (Manipulator)", "التجسيد (Conjurer)"],
-    ans: 0,
-    info: "اختبار الماء والورقة كشف أن غون معزّز (Enhancer)!",
-  },
-  {
-    q: "ما اسم سيف رورونوا زورو الذي حصل عليه من مملكة وانو؟",
-    anime: "One Piece",
-    opts: ["شوسوي", "إنما (Enma)", "وادو إتشيمونجي", "سانداي كيتيتسو"],
-    ans: 1,
-    info: "إنما هو السيف الذي جرح به كوزوكي أودين الإمبراطور كايدو!",
-  },
-  {
-    q: "من هو صاحب «الستاند» Killer Queen في JoJo؟",
-    anime: "JoJo's Bizarre Adventure",
-    opts: ["ديافولو", "يوشيكاغي كيرا", "إينريكو بوتشي", "فاني فالنتاين"],
-    ans: 1,
-    info: "كيرا يعيش بهدوء في موريو ويحول أي شيء يلمسه إلى قنبلة.",
-  },
-  {
-    q: "ما هي أول «تنفس» يتعلّمها تانجيرو في Demon Slayer؟",
-    anime: "Demon Slayer",
-    opts: ["تنفس اللهب", "تنفس البرق", "تنفس الماء", "تنفس الرياح"],
-    ans: 2,
-    info: "درّبه أروكوداكي على تنفس الماء قبل أن يكتشف إتقانه لتنفس الشمس.",
-  },
-  {
-    q: "ما اسم الكاتب الحقيقي وراء اسم «L» في عالم Death Note؟",
-    anime: "Death Note",
-    opts: ["لايت ياغامي", "إل لوليت (L Lawliet)", "ميهيل كيهل", "نيت ريفر"],
-    ans: 1,
-    info: "أعظم محقق في العالم — إل لوليت!",
-  },
-  {
-    q: "من هو الشخص الذي يُلقّب بـ «الوميض الأصفر» في كونوها؟",
-    anime: "Naruto",
-    opts: ["كاكاشي هاتاكي", "جيرايا", "ميناتو ناميكازي", "توبيراما سينجو"],
-    ans: 2,
-    info: "سرعة ميناتو الخارقة مع الكوناي الموسوم أكسبته هذا اللقب المرعب.",
-  },
-  {
-    q: "أي شخصية من JoJo تمتلك جملة «Yare Yare Daze»؟",
-    anime: "JoJo's Bizarre Adventure",
-    opts: ["جوزيف جوستار", "جوتارو كوجو", "جيورنو جيوفانا", "جوني جوستار"],
-    ans: 1,
-    info: "الجملة الأشهر لجوتارو كوجو!",
-  },
-];
+import { STATIC_QUESTIONS } from "@/lib/quiz.mjs";
 
 function shuffle(arr) {
   const copy = [...arr];
@@ -127,15 +13,25 @@ function shuffle(arr) {
   return copy;
 }
 
-function rankForScore(score, maxScore) {
-  const ratio = maxScore ? score / maxScore : 0;
+function rankForScore(score, questionCount) {
+  const ratio = questionCount ? score / (questionCount * 100) : 0;
   if (ratio >= 0.9) return { title: "👑 إمبراطور الأنمي", color: "#ffc83d" };
   if (ratio >= 0.7) return { title: "💎 أوتاكو أسطوري", color: "#00e5ff" };
   if (ratio >= 0.45) return { title: "⚡ جونين مخضرم", color: "#a855f7" };
   return { title: "🌱 جينين صاعد", color: "#4ade80" };
 }
 
+const MODES = [
+  { key: "8", label: "8 أسئلة", count: 8 },
+  { key: "12", label: "12 سؤال", count: 12 },
+  { key: "20", label: "20 سؤال", count: 20 },
+  { key: "all", label: "🔥 الكل", count: 999 },
+];
+
 export default function AnimeQuiz() {
+  const [pool, setPool] = useState(STATIC_QUESTIONS);
+  const [dynamicCount, setDynamicCount] = useState(0);
+  const [mode, setMode] = useState("8");
   const [round, setRound] = useState([]);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState(null);
@@ -145,9 +41,16 @@ export default function AnimeQuiz() {
   const [done, setDone] = useState(false);
   const [copied, setCopied] = useState(false);
   const [bestEver, setBestEver] = useState(0);
+  const [signedIn, setSignedIn] = useState(false);
+  const [top, setTop] = useState([]);
+  const [savedMsg, setSavedMsg] = useState("");
+  const [myDbStats, setMyDbStats] = useState(null);
 
-  const startNew = () => {
-    setRound(shuffle(QUESTIONS).slice(0, 8));
+  const startNew = (srcPool = pool, targetMode = mode) => {
+    const cfg = MODES.find((m) => m.key === targetMode) || MODES[0];
+    const shuffled = shuffle(srcPool);
+    const chosen = cfg.key === "all" ? shuffled : shuffled.slice(0, Math.min(cfg.count, shuffled.length));
+    setRound(chosen);
     setIdx(0);
     setPicked(null);
     setScore(0);
@@ -155,6 +58,31 @@ export default function AnimeQuiz() {
     setBestStreak(0);
     setDone(false);
     setCopied(false);
+    setSavedMsg("");
+  };
+
+  const loadQuizMeta = async (startAfter = false) => {
+    try {
+      const r = await fetch("/api/quiz", { cache: "no-store" });
+      if (!r.ok) return;
+      const j = await r.json().catch(() => null);
+      if (!j) return;
+      const dyn = Array.isArray(j.dynamicQuestions) ? j.dynamicQuestions : [];
+      const merged = [...STATIC_QUESTIONS, ...dyn];
+      setPool(merged);
+      setDynamicCount(dyn.length);
+      setSignedIn(Boolean(j.signedIn));
+      if (Array.isArray(j.top)) setTop(j.top);
+      if (j.myScore) {
+        setMyDbStats(j.myScore);
+        setBestEver((prev) => Math.max(prev, Number(j.myScore.bestScore || 0)));
+      }
+      if (startAfter) {
+        startNew(merged, "8");
+      }
+    } catch {
+      if (startAfter) startNew(STATIC_QUESTIONS, "8");
+    }
   };
 
   useEffect(() => {
@@ -162,14 +90,43 @@ export default function AnimeQuiz() {
       const saved = Number(localStorage.getItem("scarf_quiz_best") || 0);
       if (saved > 0) setBestEver(saved);
     } catch {}
-    startNew();
+    startNew(STATIC_QUESTIONS, "8");
+    loadQuizMeta(false);
   }, []);
+
+  async function saveScoreToDb(finalScore, totalQuestions, finalBestStreak) {
+    if (!signedIn) {
+      setSavedMsg("سجّل دخولك ليُحفظ رقمك وتظهر في قائمة 🏆 المتصدرين!");
+      return;
+    }
+    try {
+      const r = await fetch("/api/quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          score: finalScore,
+          count: totalQuestions,
+          bestStreak: finalBestStreak,
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) {
+        setMyDbStats(j.stats);
+        setBestEver((prev) => Math.max(prev, j.stats.bestScore));
+        setSavedMsg(
+          j.isNewBest
+            ? "🎉 رقم قياسي جديد! تم تحديث ترتيبك في قائمة المتصدرين!"
+            : "✅ تم حفظ نتيجتك وإضافتها إلى مجموع نقاطك في المتصدرين!"
+        );
+        loadQuizMeta(false);
+      }
+    } catch {}
+  }
 
   if (!round.length) return null;
 
   const cur = round[idx];
-  const maxScore = round.length * 100 + 300; // generous bonus ceiling for streaks
-  const finalRank = rankForScore(score, round.length * 100);
+  const finalRank = rankForScore(score, round.length);
 
   function choose(optIdx) {
     if (picked !== null) return;
@@ -197,6 +154,7 @@ export default function AnimeQuiz() {
   function nextQuestion() {
     if (idx + 1 >= round.length) {
       setDone(true);
+      saveScoreToDb(score, round.length, bestStreak);
     } else {
       setIdx((i) => i + 1);
       setPicked(null);
@@ -206,85 +164,160 @@ export default function AnimeQuiz() {
   async function shareResult() {
     try {
       await navigator.clipboard.writeText(
-        `🧠 جبت ${score} نقطة في تحدّي الأنمي على Scarf Studio! رتبتي: ${finalRank.title} (أعلى ستريك: ${bestStreak}) — تحدّاني: ${location.href}`
+        `🧠 جبت ${score} نقطة في تحدّي الأنمي (${round.length} سؤال) على Scarf Studio! رتبتي: ${finalRank.title} (أعلى ستريك: ${bestStreak}) — تحدّاني: ${location.href}`
       );
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {}
   }
 
-  if (done) {
-    return (
-      <div className="box quiz-box" style={{ textAlign: "center" }}>
-        <div className="quiz-trophy" aria-hidden="true">🏆</div>
-        <h2 style={{ margin: "6px 0", color: finalRank.color }}>{finalRank.title}</h2>
-        <div className="quiz-score-big">{score} <small>نقطة</small></div>
-        <div className="row" style={{ justifyContent: "center", gap: 8, margin: "12px 0" }}>
-          <span className="chip">🔥 أعلى ستريك: {bestStreak}</span>
-          <span className="chip">🥇 رقمك القياسي: {bestEver}</span>
-        </div>
-        <div className="row" style={{ justifyContent: "center", gap: 8, marginTop: 16 }}>
-          <button type="button" className="btn c" onClick={startNew}>🔄 جولة جديدة</button>
-          <button type="button" className="btn p" onClick={shareResult}>
-            {copied ? "✔ تم نسخ نتيجتك!" : "📋 شارك نتيجتك"}
-          </button>
-          <Link href="/leaderboard" className="btn g">🏆 المتصدرون</Link>
-        </div>
-      </div>
-    );
-  }
-
-  const pct = Math.round(((idx + (picked !== null ? 1 : 0)) / round.length) * 100);
-
   return (
-    <div className="box quiz-box">
-      <div className="row" style={{ margin: "0 0 10px", justifyContent: "space-between" }}>
+    <>
+      {/* Bank Counter & Mode Selector */}
+      <div className="box" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between", padding: "12px 14px" }}>
         <div className="row" style={{ margin: 0, gap: 6 }}>
-          <span className="tag ok">سؤال {idx + 1} / {round.length}</span>
-          <span className="tag gold">{cur.anime}</span>
+          <span className="tag ok" style={{ fontSize: 11.5 }}>
+            📚 {pool.length} سؤال متاح
+          </span>
+          {dynamicCount > 0 && (
+            <span className="tag gold" style={{ fontSize: 11 }}>
+              +{dynamicCount} متجدد من أنميات Scarf
+            </span>
+          )}
+          {myDbStats && (
+            <span className="chip" style={{ fontSize: 11 }}>
+              🏆 مجموعك: {myDbStats.totalPts} • جولاتك: {myDbStats.rounds}
+            </span>
+          )}
         </div>
-        <div className="row" style={{ margin: 0, gap: 6 }}>
-          {streak >= 2 && <span className="tag" style={{ background: "#ff2e9333", color: "#ff7eb6" }}>🔥 x{streak}</span>}
-          <span className="chip" style={{ fontSize: 12 }}>⭐ {score}</span>
-        </div>
-      </div>
-
-      <div className="quiz-bar">
-        <div style={{ width: `${pct}%` }} />
-      </div>
-
-      <h2 className="quiz-q">{cur.q}</h2>
-
-      <div className="quiz-opts">
-        {cur.opts.map((opt, i) => {
-          const isCorrect = i === cur.ans;
-          const isPicked = i === picked;
-          let cls = "quiz-opt";
-          if (picked !== null) {
-            if (isCorrect) cls += " right";
-            else if (isPicked) cls += " wrong";
-            else cls += " dim";
-          }
-          return (
-            <button key={opt} type="button" className={cls} disabled={picked !== null} onClick={() => choose(i)}>
-              <span className="quiz-opt-idx">{["أ", "ب", "ج", "د"][i]}</span>
-              <span>{opt}</span>
+        <div className="row" style={{ margin: 0, gap: 5 }}>
+          {MODES.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              className={"btn s " + (mode === m.key ? "p" : "g")}
+              style={{ fontSize: 11.5, padding: "4px 10px" }}
+              onClick={() => {
+                setMode(m.key);
+                startNew(pool, m.key);
+              }}
+            >
+              {m.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
-      {picked !== null && (
-        <div className="quiz-feedback">
-          <p style={{ margin: 0, fontWeight: 700, color: picked === cur.ans ? "#4ade80" : "#ff9eb0" }}>
-            {picked === cur.ans ? "✅ إجابة صحيحة!" : "❌ إجابة خاطئة!"}
-          </p>
-          <p className="hint" style={{ margin: "4px 0 10px" }}>{cur.info}</p>
-          <button type="button" className="btn c" style={{ width: "100%" }} onClick={nextQuestion}>
-            {idx + 1 >= round.length ? "🏁 عرض النتيجة النهائية" : "السؤال التالي ←"}
-          </button>
+      {done ? (
+        <div className="box quiz-box" style={{ textAlign: "center" }}>
+          <div className="quiz-trophy" aria-hidden="true">🏆</div>
+          <h2 style={{ margin: "6px 0", color: finalRank.color }}>{finalRank.title}</h2>
+          <div className="quiz-score-big">{score} <small>نقطة</small></div>
+          <div className="row" style={{ justifyContent: "center", gap: 8, margin: "12px 0" }}>
+            <span className="chip">🔥 أعلى ستريك: {bestStreak}</span>
+            <span className="chip">🥇 رقمك القياسي: {bestEver}</span>
+            <span className="chip">📋 عدد الأسئلة: {round.length}</span>
+          </div>
+          {savedMsg && (
+            <p style={{ margin: "6px 0 12px", fontSize: 13, color: signedIn ? "#4ade80" : "var(--org)", fontWeight: 700 }}>
+              {savedMsg}{" "}
+              {!signedIn && (
+                <Link href="/login" style={{ color: "var(--cyan)", textDecoration: "underline" }}>
+                  سجّل الدخول الآن
+                </Link>
+              )}
+            </p>
+          )}
+          <div className="row" style={{ justifyContent: "center", gap: 8, marginTop: 14 }}>
+            <button type="button" className="btn c" onClick={() => startNew(pool, mode)}>🔄 جولة جديدة</button>
+            <button type="button" className="btn p" onClick={shareResult}>
+              {copied ? "✔ تم نسخ نتيجتك!" : "📋 شارك نتيجتك"}
+            </button>
+            <Link href="/leaderboard" className="btn g">🏆 المتصدرون</Link>
+          </div>
+        </div>
+      ) : (
+        <div className="box quiz-box">
+          <div className="row" style={{ margin: "0 0 10px", justifyContent: "space-between" }}>
+            <div className="row" style={{ margin: 0, gap: 6 }}>
+              <span className="tag ok">سؤال {idx + 1} / {round.length}</span>
+              <span className="tag gold">{cur.anime}</span>
+            </div>
+            <div className="row" style={{ margin: 0, gap: 6 }}>
+              {streak >= 2 && <span className="tag" style={{ background: "#ff2e9333", color: "#ff7eb6" }}>🔥 x{streak}</span>}
+              <span className="chip" style={{ fontSize: 12 }}>⭐ {score}</span>
+            </div>
+          </div>
+
+          <div className="quiz-bar">
+            <div style={{ width: `${Math.round(((idx + (picked !== null ? 1 : 0)) / round.length) * 100)}%` }} />
+          </div>
+
+          <h2 className="quiz-q">{cur.q}</h2>
+
+          <div className="quiz-opts">
+            {cur.opts.map((opt, i) => {
+              const isCorrect = i === cur.ans;
+              const isPicked = i === picked;
+              let cls = "quiz-opt";
+              if (picked !== null) {
+                if (isCorrect) cls += " right";
+                else if (isPicked) cls += " wrong";
+                else cls += " dim";
+              }
+              return (
+                <button key={opt + ":" + i} type="button" className={cls} disabled={picked !== null} onClick={() => choose(i)}>
+                  <span className="quiz-opt-idx">{["أ", "ب", "ج", "د"][i]}</span>
+                  <span>{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {picked !== null && (
+            <div className="quiz-feedback">
+              <p style={{ margin: 0, fontWeight: 700, color: picked === cur.ans ? "#4ade80" : "#ff9eb0" }}>
+                {picked === cur.ans ? "✅ إجابة صحيحة!" : "❌ إجابة خاطئة!"}
+              </p>
+              <p className="hint" style={{ margin: "4px 0 10px" }}>{cur.info}</p>
+              <button type="button" className="btn c" style={{ width: "100%" }} onClick={nextQuestion}>
+                {idx + 1 >= round.length ? "🏁 عرض النتيجة وحفظها" : "السؤال التالي ←"}
+              </button>
+            </div>
+          )}
         </div>
       )}
-    </div>
+
+      {/* Mini Live Quiz Leaderboard */}
+      <div className="box">
+        <div className="row" style={{ margin: "0 0 10px", justifyContent: "space-between" }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>🧠 أبطال تحدّي الأنمي (Top 5)</h3>
+          <Link href="/leaderboard" className="btn g s">كل المتصدرين ←</Link>
+        </div>
+        {top.length ? (
+          <div className="lb-list">
+            {top.map((r, i) => (
+              <Link key={r.userId} href={`/u/${r.userId}`} className="lb-row">
+                <span className="lb-rank">{["🥇", "🥈", "🥉"][i] || `#${i + 1}`}</span>
+                <span className="av" style={{ width: 34, height: 34, fontSize: 13, marginInlineStart: 0 }}>
+                  {r.photo ? <img src={r.photo} alt="" /> : (r.name || "S")[0].toUpperCase()}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <b>{r.name}</b>
+                  <div className="hint" style={{ fontSize: 11 }}>
+                    مجموع: {r.totalPts} • جولات: {r.rounds} • ستريك: {r.bestStreak}
+                  </div>
+                </div>
+                <span className="tag gold" style={{ fontSize: 11 }}>{r.bestScore}</span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="hint" style={{ margin: 0 }}>
+            كن أول من ينهي جولة ويحجز المركز الأول في قائمة أبطال تحدّي الأنمي!
+          </p>
+        )}
+      </div>
+    </>
   );
 }

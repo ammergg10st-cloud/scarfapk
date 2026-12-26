@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 export default async function LeaderboardPage() {
-  const [users, animeRows, likesGrouped] = await Promise.all([
+  const [users, animeRows, likesGrouped, quizRows] = await Promise.all([
     db.user.findMany({
       where: { banned: false },
       select: {
@@ -48,6 +48,27 @@ export default async function LeaderboardPage() {
       .findMany({
         where: { hidden: false },
         select: { userId: true, _count: { select: { likes: true } } },
+      })
+      .catch(() => []),
+    db.quizScore
+      .findMany({
+        orderBy: [{ bestScore: "desc" }, { totalPts: "desc" }],
+        take: 10,
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              photo: true,
+              role: true,
+              tier: true,
+              premiumUntil: true,
+              frameStyle: true,
+              decorations: { select: { frameKey: true, expiresAt: true } },
+            },
+          },
+        },
       })
       .catch(() => []),
   ]);
@@ -196,6 +217,43 @@ export default async function LeaderboardPage() {
           )}
         </section>
       </div>
+
+      {/* Quiz Champions Section */}
+      <section className="box" style={{ borderColor: "var(--cyan)" }}>
+        <div className="row" style={{ margin: "0 0 10px", justifyContent: "space-between" }}>
+          <h3 style={{ margin: 0 }}>🧠 أبطال تحدّي الأنمي</h3>
+          <Link href="/quiz" className="btn c s">🧠 العب التحدّي الآن</Link>
+        </div>
+        {quizRows.length ? (
+          <div className="lb-list">
+            {quizRows.map((q, i) => {
+              const u = q.user;
+              if (!u) return null;
+              const qInfo = permissionsFor(u);
+              const qTier = tierOf(u);
+              const qOwned = activePaidKeys(u.decorations || []);
+              const qFrame = isFrameAllowed(u.frameStyle, u, qTier, qOwned) ? u.frameStyle : "default";
+              return (
+                <Link key={q.id} href={`/u/${u.id}`} className="lb-row">
+                  <span className="lb-rank">{MEDALS[i] || `#${i + 1}`}</span>
+                  <AvatarFrame src={u.photo} name={u.name} frameKey={qFrame} size={42} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <b>{u.name} {qTier || qInfo.isAdmin ? "👑" : ""}</b>
+                    <div className="hint" style={{ fontSize: 11 }}>
+                      مجموع النقاط: {q.totalPts} • جولات: {q.rounds} • أعلى ستريك: {q.bestStreak}
+                    </div>
+                  </div>
+                  <span className="tag gold" style={{ fontSize: 11 }}>🏆 {q.bestScore}</span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="hint" style={{ margin: 0 }}>
+            لا توجد نتائج بعد — <Link href="/quiz" style={{ color: "var(--cyan)", fontWeight: 700 }}>ابدأ أول جولة في تحدّي الأنمي</Link> وتصدّر القائمة!
+          </p>
+        )}
+      </section>
 
       {/* Top Rated / Favorited Anime */}
       <section className="box">

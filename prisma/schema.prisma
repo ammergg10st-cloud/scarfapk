@@ -43,6 +43,17 @@ model User {
   trackComments TrackComment[]
   albumSaves   AlbumSave[]
   decorations  UserDecoration[]
+  quizScore    QuizScore?
+}
+model QuizScore {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bestScore  Int      @default(0)
+  totalPts   Int      @default(0)
+  rounds     Int      @default(0)
+  bestStreak Int      @default(0)
+  updatedAt  DateTime @updatedAt
 }
 model UserDecoration {
   id        String    @id @default(cuid())
