@@ -29,12 +29,21 @@ export const POST = guard(async (req) => {
   const title = String(b.title || "").trim().slice(0, 120);
   if (!title) return Response.json({ error: "اكتب عنوان المقطع" }, { status: 400 });
 
-  const artist = String(b.artist || "").trim().slice(0, 120);
-  const album = String(b.album || "").trim().slice(0, 120);
+  let artist = String(b.artist || "").trim().slice(0, 120);
+  let album = String(b.album || "").trim().slice(0, 120);
+  const albumId = typeof b.albumId === "string" && b.albumId.trim() ? b.albumId.trim() : null;
   const lyrics = String(b.lyrics || "").replace(/\r\n/g, "\n").slice(0, 10000);
-  const cover = cleanCover(b.cover);
+  let cover = cleanCover(b.cover);
   if (cover === null) {
     return Response.json({ error: "صورة الألبوم كبيرة جدًا أو الرابط غير صالح" }, { status: 400 });
+  }
+  if (albumId) {
+    const al = await db.album.findUnique({ where: { id: albumId } }).catch(() => null);
+    if (al) {
+      if (!album) album = al.title;
+      if (!artist && al.artist) artist = al.artist;
+      if (!cover && al.cover) cover = al.cover;
+    }
   }
 
   // Mode 1: chunked upload initialization (up to 25 MB directly in PostgreSQL without R2)
@@ -49,6 +58,7 @@ export const POST = guard(async (req) => {
         title,
         artist,
         album,
+        albumId,
         cover,
         lyrics,
         url: "/api/music/stream/pending",
@@ -84,6 +94,7 @@ export const POST = guard(async (req) => {
       title,
       artist,
       album,
+      albumId,
       cover,
       lyrics,
       url: cleanUrl,
@@ -112,6 +123,14 @@ export const PATCH = guard(async (req) => {
   if (typeof b.title === "string" && b.title.trim()) d.title = b.title.trim().slice(0, 120);
   if (typeof b.artist === "string") d.artist = b.artist.trim().slice(0, 120);
   if (typeof b.album === "string") d.album = b.album.trim().slice(0, 120);
+  if ("albumId" in b) {
+    const aid = typeof b.albumId === "string" && b.albumId.trim() ? b.albumId.trim() : null;
+    d.albumId = aid;
+    if (aid) {
+      const al = await db.album.findUnique({ where: { id: aid } }).catch(() => null);
+      if (al && !d.album) d.album = al.title;
+    }
+  }
   if (typeof b.lyrics === "string") d.lyrics = b.lyrics.replace(/\r\n/g, "\n").slice(0, 10000);
   if ("cover" in b) {
     const c = cleanCover(b.cover);

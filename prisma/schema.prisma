@@ -146,11 +146,23 @@ model Rating {
   anime   Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
   @@id([userId, animeId])
 }
+model Album {
+  id          String   @id @default(cuid())
+  title       String
+  artist      String   @default("")
+  description String   @default("")
+  cover       String   @default("")
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  tracks      Track[]
+}
 model Track {
   id        String         @id @default(cuid())
   title     String
   artist    String         @default("")
   album     String         @default("")
+  albumId   String?
+  albumRef  Album?         @relation(fields: [albumId], references: [id], onDelete: SetNull)
   cover     String         @default("")
   lyrics    String         @default("")
   url       String

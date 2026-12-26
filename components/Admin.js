@@ -73,7 +73,7 @@ const fileToBase64 = (blob) =>
     r.readAsDataURL(blob);
   });
 
-async function uploadTrackChunked({ file, title, artist, album, cover, lyrics, onProgress }) {
+async function uploadTrackChunked({ file, title, artist, album, albumId = null, cover, lyrics, onProgress }) {
   if (file.size > MAX_CHUNKED_AUDIO_BYTES) {
     throw new Error("الحد الأقصى للرفع المباشر بدون Cloudflare R2 هو 25MB.");
   }
@@ -81,6 +81,7 @@ async function uploadTrackChunked({ file, title, artist, album, cover, lyrics, o
     title,
     artist,
     album,
+    albumId,
     cover,
     lyrics,
     chunked: true,
@@ -158,6 +159,11 @@ export default function Admin({ me, initialTab = "" }) {
   const [users, setUsers] = useState([]);
   const [pays, setPays] = useState([]);
   const [tracks, setTracks] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  const [alForm, setAlForm] = useState({ title: "", artist: "", description: "", cover: "" });
+  const [alCoverFile, setAlCoverFile] = useState(null);
+  const [editAlbum, setEditAlbum] = useState(null);
+  const [editAlbumCoverFile, setEditAlbumCoverFile] = useState(null);
   const [news, setNews] = useState([]);
   const [events, setEvents] = useState([]);
   const [ads, setAds] = useState([]);
@@ -175,7 +181,7 @@ export default function Admin({ me, initialTab = "" }) {
   const [editManga, setEditManga] = useState(null);
   const [ch, setCh] = useState({ mangaId: "", num: "", title: "", pages: "" });
 
-  const [tr, setTr] = useState({ title: "", artist: "", album: "", cover: "", lyrics: "", url: "", file: null });
+  const [tr, setTr] = useState({ title: "", artist: "", album: "", albumId: "", cover: "", lyrics: "", url: "", file: null });
   const [trCoverFile, setTrCoverFile] = useState(null);
   const [editTrack, setEditTrack] = useState(null);
   const [editTrackCoverFile, setEditTrackCoverFile] = useState(null);
@@ -207,6 +213,7 @@ export default function Admin({ me, initialTab = "" }) {
     if (has("anime:create") || has("episodes:upload")) tasks.push(J("/api/anime").then((r) => Array.isArray(r) && setAnime(r)));
     if (has("manga:manage")) tasks.push(J("/api/manga").then((r) => Array.isArray(r) && setManga(r)));
     if (has("music:manage")) tasks.push(J("/api/music").then((r) => Array.isArray(r) && setTracks(r)));
+    if (has("music:manage")) tasks.push(J("/api/albums").then((r) => Array.isArray(r) && setAlbums(r)));
     if (has("news:manage")) tasks.push(J("/api/news").then((r) => Array.isArray(r) && setNews(r)));
     if (isSuper) tasks.push(J("/api/events").then((r) => Array.isArray(r) && setEvents(r)));
     if (isSuper) tasks.push(J("/api/settings/discord").then((r) => r && !r.error && setDiscordCfg({ enabled: !!r.enabled, url: r.url || "", label: r.label || "ديسكورد التيم", visibility: r.visibility || "team", allowedUserIds: Array.isArray(r.allowedUserIds) ? r.allowedUserIds : [] })));
@@ -289,6 +296,41 @@ export default function Admin({ me, initialTab = "" }) {
     load();
   }
 
+  async function addAlbum() {
+    if (!alForm.title.trim()) return say("اكتب اسم الألبوم أولًا", true);
+    try {
+      let coverUrl = alForm.cover.trim();
+      if (alCoverFile) {
+        coverUrl = await compressImage(alCoverFile, { maxW: 600, maxH: 600, maxBytes: 380000, crop: true });
+      }
+      const r = await J("/api/albums", "POST", { ...alForm, cover: coverUrl });
+      if (r.error) return say(r.error, true);
+      setAlForm({ title: "", artist: "", description: "", cover: "" });
+      setAlCoverFile(null);
+      say("✅ تم إنشاء الألبوم بنجاح! تقدر دلوقتي تنزل جواه أغاني.");
+      load();
+    } catch (e) {
+      say(e.message || "تعذر إنشاء الألبوم", true);
+    }
+  }
+
+  async function saveEditAlbum() {
+    try {
+      const payload = { ...editAlbum };
+      if (editAlbumCoverFile) {
+        payload.cover = await compressImage(editAlbumCoverFile, { maxW: 600, maxH: 600, maxBytes: 380000, crop: true });
+      }
+      const r = await J("/api/albums", "PATCH", payload);
+      if (r.error) return say(r.error, true);
+      setEditAlbum(null);
+      setEditAlbumCoverFile(null);
+      say("✅ تم تعديل الألبوم");
+      load();
+    } catch (e) {
+      say(e.message || "تعذر التعديل", true);
+    }
+  }
+
   async function addTrack() {
     if (!tr.title.trim()) return say("اكتب عنوان المقطع", true);
     if (!tr.file && !tr.url.trim()) return say("اختر ملف MP3 / فيديو بصوت أو ضع رابطًا مباشرًا", true);
@@ -297,6 +339,11 @@ export default function Admin({ me, initialTab = "" }) {
       if (trCoverFile) {
         coverUrl = await compressImage(trCoverFile, { maxW: 600, maxH: 600, maxBytes: 380000, crop: true });
       }
+      const selectedAlbum = tr.albumId ? albums.find((al) => al.id === tr.albumId) : null;
+      const finalAlbum = tr.album.trim() || selectedAlbum?.title || "";
+      const finalArtist = tr.artist.trim() || selectedAlbum?.artist || "";
+      const finalCover = coverUrl || selectedAlbum?.cover || "";
+
       if (tr.file) {
         // 1) Try Cloudflare R2 first (unlimited size, fastest CDN)
         let uploadedUrl = "";
@@ -308,9 +355,10 @@ export default function Admin({ me, initialTab = "" }) {
         if (uploadedUrl) {
           const r = await J("/api/music", "POST", {
             title: tr.title,
-            artist: tr.artist,
-            album: tr.album,
-            cover: coverUrl,
+            artist: finalArtist,
+            album: finalAlbum,
+            albumId: tr.albumId || null,
+            cover: finalCover,
             lyrics: tr.lyrics,
             url: uploadedUrl,
             mimeType: tr.file.type || "",
@@ -323,9 +371,10 @@ export default function Admin({ me, initialTab = "" }) {
           await uploadTrackChunked({
             file: tr.file,
             title: tr.title,
-            artist: tr.artist,
-            album: tr.album,
-            cover: coverUrl,
+            artist: finalArtist,
+            album: finalAlbum,
+            albumId: tr.albumId || null,
+            cover: finalCover,
             lyrics: tr.lyrics,
             onProgress: setProg,
           });
@@ -333,15 +382,16 @@ export default function Admin({ me, initialTab = "" }) {
       } else {
         const r = await J("/api/music", "POST", {
           title: tr.title,
-          artist: tr.artist,
-          album: tr.album,
-          cover: coverUrl,
+          artist: finalArtist,
+          album: finalAlbum,
+          albumId: tr.albumId || null,
+          cover: finalCover,
           lyrics: tr.lyrics,
           url: tr.url.trim(),
         });
         if (r.error) return say(r.error, true);
       }
-      setTr({ title: "", artist: "", album: "", cover: "", lyrics: "", url: "", file: null });
+      setTr({ ...tr, title: "", cover: "", lyrics: "", url: "", file: null });
       setTrCoverFile(null);
       setProg(0);
       say("✅ تمت إضافة المقطع والألبوم بنجاح!");
@@ -683,19 +733,84 @@ export default function Admin({ me, initialTab = "" }) {
       {/* MUSIC TAB */}
       {tab === "music" && has("music:manage") && (
         <div className="box">
-          <h3>🎵 إدارة الموسيقى والألبومات (MP3 أو فيديو بصوت حتى 25MB)</h3>
+          <h3>💿 إنشاء وإدارة الألبومات</h3>
+          <p className="hint" style={{ margin: "0 0 8px" }}>
+            اعمل ألبوم بغلافه الأول، وبعدها نزّل جواه كل الأغاني — وأي أغنية تضيفها جوه الألبوم هتاخد صورته واسمه تلقائيًا وتظهر في صفحة الألبوم <code>/music/album/...</code>!
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8, marginBottom: 8 }}>
+            <input placeholder="اسم الألبوم" value={alForm.title} onChange={(x) => setAlForm({ ...alForm, title: x.target.value })} />
+            <input placeholder="الفنان / الأنمي" value={alForm.artist} onChange={(x) => setAlForm({ ...alForm, artist: x.target.value })} />
+            <input placeholder="وصف قصير (اختياري)" value={alForm.description} onChange={(x) => setAlForm({ ...alForm, description: x.target.value })} />
+          </div>
+          <div className="row">
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط غلاف الألبوم https://..." value={alForm.cover} onChange={(x) => setAlForm({ ...alForm, cover: x.target.value })} />
+            <label className="btn g s file-btn">
+              {alCoverFile ? `🖼 ${alCoverFile.name}` : "🖼 رفع غلاف الألبوم"}
+              <input type="file" accept="image/*" onChange={(x) => setAlCoverFile(x.target.files?.[0] || null)} />
+            </label>
+            <button className="btn p" onClick={addAlbum}>💿 إنشاء الألبوم</button>
+          </div>
+          {albums.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
+              {albums.map((al) => (
+                <div key={al.id} className="row" style={{ margin: 0, padding: "6px 8px", borderRadius: 10, border: "1px solid var(--line)", background: "#090924" }}>
+                  {al.cover ? <img src={al.cover} alt="" style={{ width: 42, height: 42, objectFit: "cover", borderRadius: 8 }} /> : <span>💿</span>}
+                  <div style={{ flex: 1, minWidth: 140 }}>
+                    <b>{al.title}</b> {al.hidden && <span className="tag bad">مخفي</span>}
+                    <div className="hint" style={{ fontSize: 12 }}>{al.artist || "—"} • {al.trackCount || 0} أغنية</div>
+                  </div>
+                  <button className="btn s c" onClick={() => setTr({ ...tr, albumId: al.id, album: al.title, artist: al.artist || tr.artist })}>+ أغنية جواه</button>
+                  <button className="btn s g" onClick={() => { setEditAlbumCoverFile(null); setEditAlbum({ id: al.id, title: al.title, artist: al.artist || "", description: al.description || "", cover: al.cover || "" }); }}>✏</button>
+                  <button className="btn s g" onClick={async () => { await J("/api/albums", "PATCH", { id: al.id, hidden: !al.hidden }); load(); }}>{al.hidden ? "👁" : "🙈"}</button>
+                  <button className="btn s g" style={{ color: "#ff8da1" }} onClick={() => del("/api/albums?id=" + al.id, "حذف الألبوم؟ (الأغاني لن تُحذف)")}>🗑</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {editAlbum && (
+            <div className="box" style={{ borderColor: "var(--pink)", marginTop: 10 }}>
+              <h4>✏ تعديل الألبوم</h4>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8, marginBottom: 8 }}>
+                <input value={editAlbum.title} onChange={(x) => setEditAlbum({ ...editAlbum, title: x.target.value })} placeholder="اسم الألبوم" />
+                <input value={editAlbum.artist} onChange={(x) => setEditAlbum({ ...editAlbum, artist: x.target.value })} placeholder="الفنان" />
+                <input value={editAlbum.description} onChange={(x) => setEditAlbum({ ...editAlbum, description: x.target.value })} placeholder="الوصف" />
+              </div>
+              <div className="row">
+                <input dir="ltr" style={{ flex: 1, textAlign: "left" }} value={editAlbum.cover?.startsWith("data:") ? "" : editAlbum.cover || ""} placeholder="رابط غلاف جديد" onChange={(x) => setEditAlbum({ ...editAlbum, cover: x.target.value })} />
+                <label className="btn g s file-btn">
+                  {editAlbumCoverFile ? `🖼 ${editAlbumCoverFile.name}` : "🖼 غلاف جديد"}
+                  <input type="file" accept="image/*" onChange={(x) => setEditAlbumCoverFile(x.target.files?.[0] || null)} />
+                </label>
+                <button className="btn c s" onClick={saveEditAlbum}>💾 حفظ</button>
+                <button className="btn g s" onClick={() => { setEditAlbum(null); setEditAlbumCoverFile(null); }}>إلغاء</button>
+              </div>
+            </div>
+          )}
+
+          <hr style={{ borderColor: "var(--line)", margin: "18px 0" }} />
+          <h3>🎵 إضافة أغنية / مقطع صوتي (MP3 أو فيديو بصوت حتى 25MB)</h3>
           <p className="hint" style={{ margin: "0 0 10px" }}>
-            ارفع <b>MP3 / WAV / OGG / M4A / FLAC</b> أو <b>فيديو بصوت (MP4 / WebM / MOV)</b> حتى <b>25MB</b> مباشرةً (بث سريع يدعم التقديم والتأخير)، أو ضع رابط Google Drive / Dropbox / رابط مباشر، وأضف <b>صورة الألبوم</b>!
+            اختر ألبوم من القائمة (أو سيبها فاضية لأغنية مفردة)، وارفع <b>MP3 / WAV / OGG / M4A / FLAC</b> أو <b>فيديو بصوت</b> حتى <b>25MB</b>!
           </p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8, marginBottom: 8 }}>
             <input placeholder="عنوان الأغنية / المقطع" value={tr.title} onChange={(x) => setTr({ ...tr, title: x.target.value })} />
             <input placeholder="الفنان / الأنمي" value={tr.artist} onChange={(x) => setTr({ ...tr, artist: x.target.value })} />
-            <input placeholder="اسم الألبوم (اختياري)" value={tr.album} onChange={(x) => setTr({ ...tr, album: x.target.value })} />
+            <select
+              value={tr.albumId}
+              onChange={(x) => {
+                const aid = x.target.value;
+                const found = albums.find((al) => al.id === aid);
+                setTr({ ...tr, albumId: aid, album: found?.title || "", artist: tr.artist || found?.artist || "" });
+              }}
+            >
+              <option value="">بدون ألبوم (مفردة)</option>
+              {albums.map((al) => <option key={al.id} value={al.id}>💿 {al.title}</option>)}
+            </select>
           </div>
           <div className="row">
-            <input dir="ltr" style={{ flex: 1, minWidth: 200, textAlign: "left" }} placeholder="رابط صورة الألبوم https://... (اختياري)" value={tr.cover} onChange={(x) => setTr({ ...tr, cover: x.target.value })} />
+            <input dir="ltr" style={{ flex: 1, minWidth: 200, textAlign: "left" }} placeholder="رابط صورة خاصة https://... (اختياري — لو فاضية تاخد غلاف الألبوم)" value={tr.cover} onChange={(x) => setTr({ ...tr, cover: x.target.value })} />
             <label className="btn g s file-btn">
-              {trCoverFile ? `🖼 ${trCoverFile.name}` : "🖼 رفع صورة ألبوم"}
+              {trCoverFile ? `🖼 ${trCoverFile.name}` : "🖼 صورة خاصة"}
               <input type="file" accept="image/*" onChange={(x) => setTrCoverFile(x.target.files?.[0] || null)} />
             </label>
             {trCoverFile && <button type="button" className="btn g s" onClick={() => setTrCoverFile(null)}>إزالة الصورة</button>}
@@ -748,7 +863,7 @@ export default function Admin({ me, initialTab = "" }) {
                 className="btn s g"
                 onClick={() => {
                   setEditTrackCoverFile(null);
-                  setEditTrack({ id: t.id, title: t.title, artist: t.artist || "", album: t.album || "", cover: t.cover || "", lyrics: t.lyrics || "", url: t.url || "" });
+                  setEditTrack({ id: t.id, title: t.title, artist: t.artist || "", album: t.album || "", albumId: t.albumId || "", cover: t.cover || "", lyrics: t.lyrics || "", url: t.url || "" });
                 }}
               >
                 ✏ تعديل
@@ -767,7 +882,17 @@ export default function Admin({ me, initialTab = "" }) {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8, marginBottom: 8 }}>
                 <input placeholder="العنوان" value={editTrack.title} onChange={(x) => setEditTrack({ ...editTrack, title: x.target.value })} />
                 <input placeholder="الفنان / الأنمي" value={editTrack.artist} onChange={(x) => setEditTrack({ ...editTrack, artist: x.target.value })} />
-                <input placeholder="الألبوم" value={editTrack.album} onChange={(x) => setEditTrack({ ...editTrack, album: x.target.value })} />
+                <select
+                  value={editTrack.albumId || ""}
+                  onChange={(x) => {
+                    const aid = x.target.value;
+                    const found = albums.find((al) => al.id === aid);
+                    setEditTrack({ ...editTrack, albumId: aid, album: found?.title || "" });
+                  }}
+                >
+                  <option value="">بدون ألبوم</option>
+                  {albums.map((al) => <option key={al.id} value={al.id}>💿 {al.title}</option>)}
+                </select>
               </div>
               <div className="row">
                 <input dir="ltr" style={{ flex: 1, textAlign: "left" }} placeholder="رابط صورة الألبوم https://..." value={editTrack.cover.startsWith("data:") ? "" : editTrack.cover} onChange={(x) => setEditTrack({ ...editTrack, cover: x.target.value })} />

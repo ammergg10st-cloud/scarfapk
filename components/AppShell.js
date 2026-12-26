@@ -4,7 +4,8 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import NotifBell from "./NotifBell";
 import ScarfIcon from "./ScarfIcon";
-import { CATEGORIES } from "@/lib/categories.mjs";
+import { useLang } from "./LangProvider";
+import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
 const CATS = CATEGORIES;
 
@@ -16,10 +17,18 @@ function DiscordSvg({ size = 20 }) {
   );
 }
 
+function genreLabel(cat, lang) {
+  const full = CATEGORY_LABELS[cat];
+  if (!full || lang !== "en") return cat;
+  const m = full.match(/\(([^)]+)\)/);
+  return m ? m[1] : cat;
+}
+
 function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
+  const { lang, t, toggleLang } = useLang();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState(params.get("q") || "");
   const [liveDiscord, setLiveDiscord] = useState(discord || null);
@@ -93,7 +102,7 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
   return (
     <>
       <header className="top">
-        <button className="ib" aria-label="القائمة" onClick={() => setOpen((v) => !v)}>
+        <button className="ib" aria-label="Menu" onClick={() => setOpen((v) => !v)}>
           ☰
         </button>
         <Link href="/" className="brand no-sel" onClick={close} onMouseDown={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()} aria-label="Scarf">
@@ -103,25 +112,33 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="🔍 ابحث عن أنمي…"
-            aria-label="بحث"
+            placeholder={t.searchPlaceholder}
+            aria-label="search"
           />
         </form>
         <div className="hact">
+          <button
+            type="button"
+            className="lang-btn no-sel"
+            onClick={toggleLang}
+            title={lang === "en" ? "التبديل إلى العربية" : "Switch to English"}
+          >
+            🌐 {t.switchTo}
+          </button>
           {liveDiscord?.url && (
             <a
               href={liveDiscord.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="discord-btn"
-              title={liveDiscord.label || "ديسكورد التيم"}
-              aria-label={liveDiscord.label || "ديسكورد التيم"}
+              className="discord-btn no-sel"
+              title={liveDiscord.label || "Team Discord"}
+              aria-label={liveDiscord.label || "Team Discord"}
             >
               <DiscordSvg size={19} />
             </a>
           )}
           <NotifBell signedIn={!!user} />
-          <Link href="/premium#donate" className="don no-sel" title="ادعم Scarf" aria-label="تبرع">
+          <Link href="/premium#donate" className="don no-sel" title={t.donate} aria-label={t.donate}>
             💖
           </Link>
           {user && (
@@ -133,11 +150,11 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           )}
           {user ? (
             <Link className="btn p s" href="/profile">
-              👤 حسابي
+              👤 {t.account}
             </Link>
           ) : (
             <Link className="btn p s" href="/login">
-              تسجيل الدخول
+              {t.login}
             </Link>
           )}
         </div>
@@ -157,89 +174,92 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
                     {user.name} {tier ? "👑" : ""}
                   </b>
                   {user.email && (
-                    <span className="hint" style={{ display: "block", fontSize: 11, direction: "ltr", textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span className="hint" style={{ display: "block", fontSize: 11, direction: "ltr", textAlign: lang === "en" ? "left" : "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {user.email}
                     </span>
                   )}
                   <span className={"tag" + (isAdmin ? " gold" : canPanel ? " ok" : "")} style={{ fontSize: 10, marginTop: 3 }}>
-                    {user.roleLabel || "عضو"}
+                    {user.roleLabel || (lang === "en" ? "Member" : "عضو")}
                   </span>
                 </div>
               </div>
               <div className="row" style={{ margin: "8px 0 0", gap: 6 }}>
                 <Link href="/profile" className="btn c s" style={{ flex: 1, padding: "4px 8px", fontSize: 12 }} onClick={close}>
-                  حسابي
+                  {t.account}
                 </Link>
                 <Link href={`/u/${user.id}`} className="btn g s" style={{ flex: 1, padding: "4px 8px", fontSize: 12 }} onClick={close}>
-                  بروفايلي
+                  {t.myProfile}
                 </Link>
               </div>
             </div>
           )}
           <Link href="/" className={isHome ? "on" : ""} onClick={close}>
-            🏠 الرئيسية
+            🏠 {t.home}
           </Link>
           <Link href="/?sort=latest" className={pathname === "/" && sort === "latest" ? "on" : ""} onClick={close}>
-            🆕 أحدث الحلقات
+            🆕 {t.latestEps}
           </Link>
           <Link href="/?sort=top" className={pathname === "/" && sort === "top" ? "on" : ""} onClick={close}>
-            🔥 الأكثر مشاهدة
+            🔥 {t.topViewed}
           </Link>
           <Link href="/favorites" className={pathname === "/favorites" ? "on" : ""} onClick={close}>
-            ♥ قائمة المفضلة
+            ♥ {t.favorites}
           </Link>
           <Link href="/?view=soon" className={pathname === "/" && view === "soon" ? "on" : ""} onClick={close}>
-            ⏳ قريبًا
+            ⏳ {t.comingSoon}
           </Link>
           <Link href="/?type=movie" className={pathname === "/" && type === "movie" ? "on" : ""} onClick={close}>
-            🎬 الأفلام
+            🎬 {t.movies}
           </Link>
           <Link href="/?type=series" className={pathname === "/" && type === "series" ? "on" : ""} onClick={close}>
-            📺 المسلسلات
+            📺 {t.series}
           </Link>
-          <Link href="/music" className={pathname === "/music" ? "on" : ""} onClick={close}>
-            🎵 الموسيقى
+          <Link href="/music" className={pathname.startsWith("/music") ? "on" : ""} onClick={close}>
+            🎵 {t.music}
           </Link>
           <Link href="/manga" className={pathname.startsWith("/manga") ? "on" : ""} onClick={close}>
-            📚 المانجا
+            📚 {t.manga}
           </Link>
           <Link href="/events" className={pathname === "/events" ? "on" : ""} onClick={close}>
-            🏆 المسابقات والأحداث
+            🏆 {t.events}
           </Link>
           <Link href="/members" className={pathname === "/members" || pathname.startsWith("/u/") ? "on" : ""} onClick={close}>
-            👥 الأعضاء والمبدعون
+            👥 {t.members}
           </Link>
           {liveDiscord?.url && (
             <a href={liveDiscord.url} target="_blank" rel="noopener noreferrer" onClick={close} style={{ color: "#98a4ff" }}>
-              <DiscordSvg size={16} /> <span>{liveDiscord.label || "ديسكورد التيم"}</span>
+              <DiscordSvg size={16} /> <span>{liveDiscord.label || "Team Discord"}</span>
             </a>
           )}
           <Link href="/premium#donate" onClick={close}>
-            💖 تبرع
+            💖 {t.donate}
           </Link>
           <Link href="/news" className={pathname === "/news" ? "on" : ""} onClick={close}>
-            📣 الأخبار والمجتمع
+            📣 {t.news}
           </Link>
           <Link href="/download" className={pathname === "/download" ? "on" : ""} onClick={close}>
-            ⬇ تحميل التطبيق
+            ⬇ {t.download}
           </Link>
           <Link href="/profile" className={pathname === "/profile" ? "on" : ""} onClick={close}>
-            👤 ملفي
+            👤 {t.profile}
           </Link>
+          <button type="button" onClick={toggleLang}>
+            🌐 {lang === "en" ? "العربية (Arabic)" : "English (الإنجليزي)"}
+          </button>
           {(isAdmin || canPanel) && (
             <>
-              <h4 style={{ color: "var(--org)" }}>أدوات النشر والإدارة</h4>
+              <h4 style={{ color: "var(--org)" }}>{t.staffTools}</h4>
               <Link href="/admin?tab=anime" className={pathname === "/admin" && params.get("tab") === "anime" ? "on" : ""} onClick={close}>
-                ➕ إضافة أنمي
+                ➕ {t.addAnime}
               </Link>
               <Link href="/admin?tab=ep" className={pathname === "/admin" && params.get("tab") === "ep" ? "on" : ""} onClick={close}>
-                📤 رفع حلقة
+                📤 {t.uploadEp}
               </Link>
               <Link href="/admin?tab=manga" className={pathname === "/admin" && params.get("tab") === "manga" ? "on" : ""} onClick={close}>
-                📚 إدارة المانجا
+                📚 {t.manageManga}
               </Link>
               <Link href="/admin" className={pathname === "/admin" && !params.get("tab") ? "on" : ""} onClick={close}>
-                ⚙ {isAdmin ? "لوحة الإدارة الكاملة" : "لوحة الطاقم"}
+                ⚙ {isAdmin ? t.adminPanel : t.staffPanel}
               </Link>
             </>
           )}
@@ -248,11 +268,11 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           </Link>
           {user && (
             <button onClick={logout} style={{ color: "#ff99b8" }}>
-              🚪 تسجيل الخروج
+              🚪 {t.logout}
             </button>
           )}
 
-          <h4>التصنيفات</h4>
+          <h4>{t.categories}</h4>
           <div className="cats">
             {CATS.map((c) => (
               <Link
@@ -261,16 +281,16 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
                 className={pathname === "/" && cat === c ? "on" : ""}
                 onClick={close}
               >
-                {c}
+                {genreLabel(c, lang)}
               </Link>
             ))}
           </div>
 
           <div className="prem">
             <b>👑 Scarf Premium</b>
-            <p>من 10 ج.م: بدون إعلانات، تاج، جودة أعلى</p>
+            <p>{t.premiumSub}</p>
             <Link href="/premium" className="btn s" style={{ width: "100%" }} onClick={close}>
-              اعرف المزيد
+              {t.learnMore}
             </Link>
           </div>
         </aside>
@@ -278,26 +298,26 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
         <main className="content">{children}</main>
       </div>
 
-      <nav className="bn" aria-label="التنقل السريع">
+      <nav className="bn" aria-label="Quick navigation">
         <Link href="/" className={isHome ? "on" : ""}>
           <span className="ic">🏠</span>
-          <span>الرئيسية</span>
+          <span>{t.home}</span>
         </Link>
         <Link href="/?type=series" className={pathname === "/" && type === "series" ? "on" : ""}>
           <span className="ic">📺</span>
-          <span>المسلسلات</span>
+          <span>{t.series}</span>
         </Link>
-        <Link href="/music" className={pathname === "/music" ? "on" : ""}>
+        <Link href="/music" className={pathname.startsWith("/music") ? "on" : ""}>
           <span className="ic">🎵</span>
-          <span>الموسيقى</span>
+          <span>{t.music}</span>
         </Link>
         <Link href="/premium#donate" className={pathname === "/premium" ? "on" : ""}>
           <span className="ic">💖</span>
-          <span>تبرع</span>
+          <span>{t.donate}</span>
         </Link>
         <Link href={user ? "/profile" : "/login"} className={pathname === "/profile" || pathname === "/login" ? "on" : ""}>
           <span className="ic">👤</span>
-          <span>{user ? "ملفي" : "دخول"}</span>
+          <span>{user ? t.profile : t.login}</span>
         </Link>
       </nav>
     </>

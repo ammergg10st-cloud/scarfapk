@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { playCuteSound } from "@/lib/cute-sound";
+import { useLang } from "./LangProvider";
 
 export default function Hero({ firstAnimeId }) {
+  const { t } = useLang();
   const ref = useRef(null);
   const [fx, setFx] = useState(null);
 
@@ -64,13 +66,13 @@ export default function Hero({ firstAnimeId }) {
           )}
         </div>
         <h1 className="no-sel">Anime Dubbing Studio</h1>
-        <span className="no-sel">أصواتنا .. تحيي عالمك المفضل</span>
+        <span className="no-sel">{t.slogan}</span>
         <div className="cta">
           <Link className="btn p" href={firstAnimeId ? `/anime/${firstAnimeId}` : "/?sort=latest"}>
-            ابدأ المشاهدة
+            {t.startWatching}
           </Link>
           <Link className="btn g" href="/favorites">
-            ♡ قائمتي
+            {t.myList}
           </Link>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { extractFranchiseStem, findRelatedAnime, inferVideoMime } from "../lib/related.mjs";
+import { extractFranchiseStem, findRelatedAnime, groupFranchises, inferVideoMime } from "../lib/related.mjs";
 
 let n = 0;
 const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
@@ -32,6 +32,21 @@ await t("findRelatedAnime prioritizes seriesGroup and matching titles before sam
   assert.equal(gRes.length, 1);
   assert.equal(gRes[0].id, "g2");
   assert.equal(gRes[0]._relation, "part");
+});
+
+await t("groupFranchises keeps only Part 1 on listings with partsCount badge", () => {
+  const list = [
+    { id: "j3", title: "جوجو الجزء 3", orig: "JoJo Part 3", year: 2014 },
+    { id: "j1", title: "جوجو الجزء 1", orig: "JoJo Part 1", year: 2012 },
+    { id: "j2", title: "جوجو الجزء 2", orig: "JoJo Part 2", year: 2013 },
+    { id: "n1", title: "ناروتو", orig: "Naruto", year: 2002 },
+  ];
+  const grouped = groupFranchises(list);
+  assert.equal(grouped.length, 2);
+  assert.equal(grouped[0].id, "j1");
+  assert.equal(grouped[0]._partsCount, 3);
+  assert.equal(grouped[1].id, "n1");
+  assert.equal(grouped[1]._partsCount, 1);
 });
 
 await t("inferVideoMime maps extensions cleanly", () => {

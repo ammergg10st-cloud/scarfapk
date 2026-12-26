@@ -24,6 +24,19 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
   const [lyricsMsg, setLyricsMsg] = useState("");
   const [fullLyrics, setFullLyrics] = useState(false);
   const [userScrolling, setUserScrolling] = useState(false);
+  const [lyStyle, setLyStyle] = useState("drop"); // drop | shimmer | cinema | glow
+
+  useEffect(() => {
+    try {
+      const savedStyle = localStorage.getItem("scarf_lyrics_style");
+      if (["drop", "shimmer", "cinema", "glow"].includes(savedStyle)) setLyStyle(savedStyle);
+    } catch {}
+  }, []);
+
+  const pickLyStyle = (st) => {
+    setLyStyle(st);
+    try { localStorage.setItem("scarf_lyrics_style", st); } catch {}
+  };
 
   const stageRef = useRef(null);
   const lineRefs = useRef([]);
@@ -189,7 +202,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
   }
 
   const lyricsStage = (
-    <section className={"sp-lyrics-stage" + (fullLyrics ? " full" : "") + (isPlaying ? " is-playing" : "")}>
+    <section className={`sp-lyrics-stage fx-${lyStyle}${fullLyrics ? " full" : ""}${isPlaying ? " is-playing" : ""}`}>
       {track.cover && (
         <div className="sp-ly-bg" style={{ backgroundImage: `url(${track.cover})` }} aria-hidden="true" />
       )}
@@ -219,6 +232,25 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
         </div>
 
         <div className="row" style={{ margin: 0, gap: 6 }}>
+          {parsed.lines.length > 0 && !editingLyrics && (
+            <div className="sp-fx-pills" role="group" aria-label="حركة الكلمات">
+              {[
+                ["drop", "⬇ سقوط"],
+                ["shimmer", "✨ لمعان"],
+                ["cinema", "🎬 سينما"],
+                ["glow", "💫 توهج"],
+              ].map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={"sp-fx-pill" + (lyStyle === k ? " on" : "")}
+                  onClick={() => pickLyStyle(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          )}
           {fullLyrics && (
             <button type="button" className="sp-play-btn" style={{ width: 34, height: 34, fontSize: 13 }} onClick={onPlay} title="تشغيل/إيقاف">
               {isPlaying ? "❚❚" : "▶"}

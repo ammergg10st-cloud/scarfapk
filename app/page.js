@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getUser, isAdmin, isStaff, can } from "@/lib/auth";
@@ -6,13 +7,24 @@ import AdBanner from "@/components/AdBanner";
 import Hero from "@/components/Hero";
 import Card from "@/components/Card";
 import { pickDbUrl } from "@/lib/pure.mjs";
+import { groupFranchises } from "@/lib/related.mjs";
+import { normalizeLang, tOf } from "@/lib/i18n.mjs";
+import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
 export const dynamic = "force-dynamic";
-import { CATEGORIES } from "@/lib/categories.mjs";
 
 const CATS = CATEGORIES;
 
+function genreLabel(cat, lang) {
+  const full = CATEGORY_LABELS[cat];
+  if (!full || lang !== "en") return cat;
+  const m = full.match(/\(([^)]+)\)/);
+  return m ? m[1] : cat;
+}
+
 async function HomeInner({ searchParams }) {
+  const lang = normalizeLang(cookies().get("scarf_lang")?.value);
+  const t = tOf(lang);
   const u = await getUser();
   const cat = searchParams.cat || "";
   const q = searchParams.q?.trim() || "";
@@ -30,11 +42,11 @@ async function HomeInner({ searchParams }) {
   };
 
   const now = new Date();
-  const [anime, eps, upcoming, cw, ad, animeCount, epCount, userCount, sampleUsers] = await Promise.all([
+  const [rawAnime, eps, upcoming, cw, ad, animeCount, epCount, userCount, sampleUsers] = await Promise.all([
     db.anime.findMany({
       where,
       orderBy: sort === "top" ? { favorites: { _count: "desc" } } : { createdAt: "desc" },
-      take: 24,
+      take: 80,
     }),
     db.episode.findMany({
       where: { hidden: false, publishAt: { lte: now }, uploadStatus: "ready", anime: { hidden: false } },
@@ -62,6 +74,9 @@ async function HomeInner({ searchParams }) {
     db.user.count(),
     db.user.findMany({ select: { id: true, name: true, photo: true }, take: 5, orderBy: { createdAt: "asc" } }),
   ]);
+
+  // Collapse sequels/parts into Part 1 card unless the user is actively searching by keyword
+  const anime = q ? rawAnime : groupFranchises(rawAnime);
 
   if (view === "soon") {
     return (
@@ -102,18 +117,18 @@ async function HomeInner({ searchParams }) {
 
   const heading =
     type === "movie"
-      ? "🎬 الأفلام"
+      ? `🎬 ${t.movies}`
       : type === "series"
-      ? "📺 المسلسلات"
+      ? `📺 ${t.series}`
       : sort === "top"
-      ? "🔥 الأكثر مشاهدة"
+      ? `🔥 ${t.topViewed}`
       : sort === "latest"
-      ? "🆕 أحدث الحلقات"
+      ? `🆕 ${t.latestEps}`
       : q
-      ? `نتائج البحث: ${q}`
+      ? `${lang === "en" ? "Search" : "نتائج البحث"}: ${q}`
       : cat
-      ? `تصنيف: ${cat}`
-      : "🆕 أحدث الأنميات";
+      ? `${lang === "en" ? "Genre" : "تصنيف"}: ${genreLabel(cat, lang)}`
+      : t.latestAnime;
 
   return (
     <>
@@ -176,15 +191,15 @@ async function HomeInner({ searchParams }) {
                 <h2>{heading}</h2>
                 {filtered && (
                   <Link className="btn g s" href="/">
-                    عرض الكل
+                    {t.viewAll}
                   </Link>
                 )}
               </div>
               <div className="grid">
                 {anime.map((a) => (
-                  <Card key={a.id} a={a} />
+                  <Card key={a.id} a={a} lang={lang} />
                 ))}
-                {!anime.length && <p className="hint">لا توجد نتائج.</p>}
+                {!anime.length && <p className="hint">{lang === "en" ? "No results found." : "لا توجد نتائج."}</p>}
               </div>
             </>
           )}
@@ -216,15 +231,15 @@ async function HomeInner({ searchParams }) {
           <AdBanner ad={ad && { id: ad.id, title: ad.title, url: ad.url, img: ad.img }} />
 
           <div className="sec-h">
-            <h2>{sort === "latest" ? "🆕 أحدث الحلقات المضافة" : "أحدث الحلقات المضافة"}</h2>
+            <h2>{sort === "latest" ? `🆕 ${t.latestAdded}` : t.latestAdded}</h2>
           </div>
           <div className="chips">
             <Link className={"btn s " + (!cat ? "p" : "g")} href="/">
-              الكل
+              {t.all}
             </Link>
             {CATS.map((c) => (
               <Link key={c} className={"btn s " + (cat === c ? "p" : "g")} href={"/?cat=" + encodeURIComponent(c)}>
-                {c}
+                {genreLabel(c, lang)}
               </Link>
             ))}
           </div>
@@ -249,7 +264,7 @@ async function HomeInner({ searchParams }) {
 
         <aside className="rt">
           <div className="box">
-            <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>📅 مواعيد الحلقات القادمة</h3>
+            <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>{t.upcomingSchedule}</h3>
             {upcoming.length ? (
               upcoming.map((e) => (
                 <div key={e.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)", fontSize: 13 }}>
@@ -268,9 +283,9 @@ async function HomeInner({ searchParams }) {
           </div>
 
           <div className="box" style={{ textAlign: "center" }}>
-            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>انضم إلى مجتمع Scarf</h3>
+            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{t.joinCommunity}</h3>
             <div style={{ fontSize: 30, fontWeight: 700, color: "var(--pink)", lineHeight: 1.1 }}>{userCount}</div>
-            <span className="hint">عضو مسجّل</span>
+            <span className="hint">{t.registeredMembers}</span>
             <div className="avs" style={{ justifyContent: "center" }}>
               {sampleUsers.map((su) => (
                 <Link key={su.id} href={`/u/${su.id}`} className="av" title={su.name}>
@@ -280,19 +295,19 @@ async function HomeInner({ searchParams }) {
               {!sampleUsers.length && <span className="av">S</span>}
             </div>
             <Link href="/members" className="btn p s" style={{ width: "100%" }}>
-              👥 تصفح الأعضاء وأعمالهم
+              {t.browseMembers}
             </Link>
           </div>
 
           <div className="box">
-            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>اشترك في نشرتنا</h3>
+            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{t.subscribeNews}</h3>
             <p className="hint" style={{ margin: "0 0 10px" }}>
-              كل جديد عن الحلقات والدبلجة والمواعيد
+              {t.subscribeSub}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <input type="email" placeholder="البريد الإلكتروني" />
+              <input type="email" placeholder={t.email} />
               <Link href={u ? "/news" : "/login"} className="btn s" style={{ width: "100%" }}>
-                اشترك
+                {t.subscribe}
               </Link>
             </div>
           </div>
@@ -302,15 +317,15 @@ async function HomeInner({ searchParams }) {
       <footer className="stats">
         <div>
           <b>{animeCount}</b>
-          <span>أنمي</span>
+          <span>{t.animeCount}</span>
         </div>
         <div>
           <b>{epCount}</b>
-          <span>حلقة</span>
+          <span>{t.epCount}</span>
         </div>
         <div>
           <b>{userCount}</b>
-          <span>عضو مسجّل</span>
+          <span>{t.registeredMembers}</span>
         </div>
       </footer>
     </>

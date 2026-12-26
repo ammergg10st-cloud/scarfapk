@@ -1,16 +1,19 @@
+import { cookies } from "next/headers";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
 import InstallProvider from "@/components/InstallProvider";
+import LangProvider from "@/components/LangProvider";
 import MusicPlayer from "@/components/MusicPlayer";
 import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks } from "@/lib/perks.mjs";
 import { THEMES } from "@/lib/themes";
 import { getDiscordForUser } from "@/lib/settings";
+import { normalizeLang } from "@/lib/i18n.mjs";
 
 export const metadata = {
   title: "Scarf — Anime Dubbing Studio",
-  description: "أنمي مدبلج بالعربية",
+  description: "أنمي مدبلج بالعربية • Arabic Dubbed Anime",
   appleWebApp: { title: "Scarf", capable: true, statusBarStyle: "black-translucent" },
 };
 export const viewport = { themeColor: "#07071a", viewportFit: "cover" };
@@ -18,6 +21,8 @@ export const viewport = { themeColor: "#07071a", viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
 export default async function Root({ children }) {
+  const cookieStore = cookies();
+  const lang = normalizeLang(cookieStore.get("scarf_lang")?.value);
   const u = await getUser();
   const tier = tierOf(u);
   const perks = profilePerks(u, tier);
@@ -37,14 +42,16 @@ export default async function Root({ children }) {
       }
     : null;
   return (
-    <html lang="ar" dir="rtl" data-theme={themeKey}>
+    <html lang={lang} dir={lang === "en" ? "ltr" : "rtl"} data-theme={themeKey}>
       <body style={vars}>
-        <InstallProvider>
-          <AppShell user={safeUser} isAdmin={info.isAdmin} canPanel={info.canPanel} tier={tier} discord={discord}>
-            {children}
-          </AppShell>
-          <MusicPlayer />
-        </InstallProvider>
+        <LangProvider initialLang={lang}>
+          <InstallProvider>
+            <AppShell user={safeUser} isAdmin={info.isAdmin} canPanel={info.canPanel} tier={tier} discord={discord}>
+              {children}
+            </AppShell>
+            <MusicPlayer />
+          </InstallProvider>
+        </LangProvider>
       </body>
     </html>
   );
