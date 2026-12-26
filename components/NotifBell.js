@@ -11,6 +11,9 @@ const META = {
   event: { icon: "🎉", label: "حدث وإيفنت", color: "#00e5ff" },
   contest: { icon: "🏆", label: "مسابقة", color: "#ffc83d" },
   work: { icon: "🎨", label: "عمل عضو", color: "#ff2e93" },
+  sub_removed: { icon: "⛔", label: "إلغاء الاشتراك", color: "#ff5c7a" },
+  sub_expired: { icon: "⌛", label: "انتهاء الاشتراك", color: "#ffc83d" },
+  sub_admin: { icon: "👑", label: "إدارة الاشتراكات", color: "#ffc83d" },
   info: { icon: "🔔", label: "تنبيه", color: "#00e5ff" },
 };
 

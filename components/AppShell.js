@@ -4,6 +4,7 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import NotifBell from "./NotifBell";
 import ScarfIcon from "./ScarfIcon";
+import BackButton from "./BackButton";
 import { useLang } from "./LangProvider";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
@@ -292,7 +293,10 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           </div>
         </aside>
 
-        <main className="content">{children}</main>
+        <main className="content">
+          <BackButton />
+          {children}
+        </main>
       </div>
 
       <nav className="bn" aria-label="Quick navigation">

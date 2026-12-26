@@ -5,6 +5,7 @@ import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import { pickAd } from "@/lib/ads";
 import { syncEpisode } from "@/lib/stream";
 import { findRelatedAnime, shuffleItems } from "@/lib/related.mjs";
+import { checkAndExpirePremium } from "@/lib/notify";
 import Player from "@/components/Player";
 import PosterBackdrop from "@/components/PosterBackdrop";
 import PosterRail from "@/components/PosterRail";
@@ -14,6 +15,10 @@ export const dynamic = "force-dynamic";
 export default async function Watch({ params }) {
   const u = await getUser();
   if (!u) redirect("/login");
+  // Opportunistically expire overdue subscriptions so both user & admin are notified right away
+  if (u.tier > 0 && u.premiumUntil && u.premiumUntil <= new Date()) {
+    await checkAndExpirePremium();
+  }
   const canHidden = can(u, "anime:read_hidden");
   let e = await db.episode.findUnique({
     where: { id: params.id },
@@ -112,7 +117,7 @@ export default async function Watch({ params }) {
           ep={e.id}
           animeId={e.animeId}
           ad={ad && { id: ad.id, title: ad.title, url: ad.url, img: ad.img }}
-          canDl={isAdmin(u) || tierOf(u) >= 3}
+          canDl={tierOf(u) >= 3}
           dlName={`${e.anime.title}-S${e.season}E${e.num}.mp4`.replace(/[\\/:*?"<>|]+/g, "_")}
           src={e.hlsUrl || e.videoUrl}
           poster={e.thumbnailUrl || e.anime.cover}

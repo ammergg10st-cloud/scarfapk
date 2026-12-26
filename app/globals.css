@@ -394,6 +394,64 @@ aside.sd .sd-acc a{display:inline-flex;justify-content:center;width:auto;transfo
 
 main.content{padding:16px;min-width:0;max-width:100%;width:100%;padding-bottom:92px}
 
+/* Creative Animated Back Button */
+.back-bar{
+  display:flex;align-items:center;justify-content:flex-start;
+  margin:0 0 10px;
+}
+.back-pill{
+  position:relative;overflow:hidden;
+  display:inline-flex;align-items:center;gap:7px;
+  padding:6px 15px 6px 11px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--cyan) 48%,var(--line));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--card) 86%,black),color-mix(in srgb,var(--bg) 82%,black));
+  backdrop-filter:blur(12px);
+  color:#fff;font-size:13px;font-weight:800;letter-spacing:.2px;
+  cursor:pointer;
+  box-shadow:0 6px 18px #00000066,0 0 16px color-mix(in srgb,var(--cyan) 18%,transparent);
+  transition:transform .2s cubic-bezier(.22,1,.36,1),border-color .2s ease,box-shadow .2s ease;
+}
+html[dir="rtl"] .back-pill{padding:6px 11px 6px 15px}
+.back-pill-glow{
+  position:absolute;inset:-2px;pointer-events:none;border-radius:999px;
+  background:linear-gradient(110deg,transparent 20%,color-mix(in srgb,var(--cyan) 34%,transparent) 48%,color-mix(in srgb,var(--pink) 34%,transparent) 60%,transparent 82%);
+  transform:translateX(-120%);transition:transform .55s ease;
+}
+.back-pill:hover .back-pill-glow{transform:translateX(120%)}
+.back-pill:hover{
+  transform:translateY(-2px) scale(1.04);
+  border-color:var(--cyan);
+  box-shadow:0 10px 24px #0008,0 0 22px color-mix(in srgb,var(--cyan) 36%,transparent);
+}
+.back-pill:active{transform:scale(.94)}
+.back-pill-ic{
+  position:relative;z-index:2;
+  width:24px;height:24px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--cyan),var(--pink));
+  color:#fff;box-shadow:0 2px 10px color-mix(in srgb,var(--cyan) 45%,transparent);
+  transition:transform .2s cubic-bezier(.22,1,.36,1);
+}
+html[dir="rtl"] .back-pill-ic svg{transform:rotate(180deg)}
+.back-pill:hover .back-pill-ic{transform:translateX(-3px)}
+html[dir="rtl"] .back-pill:hover .back-pill-ic{transform:translateX(3px)}
+.back-pill-tx{position:relative;z-index:2;white-space:nowrap}
+.back-pill-wave{
+  position:absolute;inset:0;border-radius:999px;pointer-events:none;
+  border:2px solid var(--cyan);
+  animation:backWave .45s ease-out forwards;
+}
+@keyframes backWave{
+  from{transform:scale(.92);opacity:.95}
+  to{transform:scale(1.22);opacity:0}
+}
+@media(max-width:800px){
+  .back-bar{margin:0 0 8px}
+  .back-pill{padding:5px 13px 5px 9px;font-size:12.5px}
+  html[dir="rtl"] .back-pill{padding:5px 9px 5px 13px}
+  .back-pill-ic{width:22px;height:22px}
+}
+
 /* Hero Banner */
 .hero{
   --tx:0px;--ty:0px;

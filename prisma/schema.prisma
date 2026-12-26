@@ -246,6 +246,7 @@ model Notification {
   link      String   @default("/")
   kind      String   @default("info")
   removed   Boolean  @default(false)
+  userId    String?
   createdAt DateTime @default(now())
 }
 model Event {

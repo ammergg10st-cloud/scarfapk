@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { getUser, isAdmin, tierOf } from "@/lib/auth";
+import { getUser, tierOf } from "@/lib/auth";
 import { parseByteRange } from "@/lib/music.mjs";
 import { inferVideoMime, MAX_VIDEO_RANGE_BYTES, VIDEO_CHUNK_BYTES } from "@/lib/related.mjs";
 
@@ -27,7 +27,7 @@ async function handleStream(req, params, headOnly = false) {
     if (!u) {
       return Response.json({ error: "يجب تسجيل الدخول أولًا" }, { status: 401 });
     }
-    if (!isAdmin(u) && tierOf(u) < 3) {
+    if (tierOf(u) < 3) {
       return Response.json(
         { error: "التحميل متاح لمشتركي باقة Max أو Annual VIP فقط" },
         { status: 403 }

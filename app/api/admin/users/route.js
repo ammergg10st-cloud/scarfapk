@@ -1,9 +1,19 @@
 import { db } from "@/lib/db";
 import { needAdmin, needPerm, isAdmin, effectiveRole, isAllowedAdminEmail, ROLES, guard } from "@/lib/auth";
 import { ASSIGNABLE_ROLES } from "@/lib/roles.mjs";
+import { checkAndExpirePremium, notifyAdmins, notifyUser } from "@/lib/notify";
+import { logActivity } from "@/lib/activity";
+
+const TIER_NAMES = {
+  1: "Lite",
+  2: "Plus",
+  3: "Max",
+  4: "Annual VIP",
+};
 
 export const GET = guard(async () => {
   await needPerm("users:view");
+  await checkAndExpirePremium();
   const rows = await db.user.findMany({
     orderBy: { createdAt: "desc" },
     select: {
@@ -84,6 +94,34 @@ export const PATCH = guard(async (req) => {
     data: d,
     select: { id: true, email: true, name: true, role: true, banned: true, banReason: true, tier: true, premiumUntil: true },
   });
+
+  if (b.clearPremium && (u.tier > 0 || u.premiumUntil)) {
+    const oldPlan = TIER_NAMES[u.tier] || "Premium";
+    await Promise.all([
+      notifyUser({
+        userId: u.id,
+        title: `تم إلغاء اشتراكك في ${oldPlan}`,
+        body: "تم إزالة باقتك من Scarf Premium. يمكنك إعادة الاشتراك في أي وقت لفتح التحميل وإزالة الإعلانات.",
+        link: "/premium",
+        kind: "sub_removed",
+      }),
+      notifyAdmins({
+        title: `تم إزالة اشتراك: ${u.name}`,
+        body: `تم إلغاء باقة ${oldPlan} للمستخدم ${u.name} (${u.email}) بواسطة ${me.name}.`,
+        link: "/admin?tab=users",
+        kind: "sub_admin",
+      }),
+      logActivity({
+        user: me,
+        action: "update",
+        entityType: "user",
+        entityId: u.id,
+        title: u.name,
+        details: `إلغاء اشتراك ${oldPlan}`,
+      }),
+    ]);
+  }
+
   return Response.json(updated);
 });
 

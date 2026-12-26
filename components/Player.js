@@ -31,7 +31,12 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
   const [dlPct, setDlPct] = useState(null);
   const [dlErr, setDlErr] = useState("");
   const [showSubAd, setShowSubAd] = useState(false);
+  const [lockedDl, setLockedDl] = useState(!canDl);
   const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setLockedDl(!canDl);
+  }, [canDl]);
 
   useEffect(() => {
     setMounted(true);
@@ -125,7 +130,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
   }
 
   async function download() {
-    if (!canDl) {
+    if (lockedDl) {
       setShowSubAd(true);
       return;
     }
@@ -155,9 +160,10 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
             return;
           }
           if (r.status === 403) {
-            const j = await r.json().catch(() => ({}));
-            setDlErr(j.error || "التحميل متاح لمشتركي باقة Max و Annual VIP فقط.");
+            setLockedDl(true);
             setDlPct(null);
+            setDlErr("");
+            setShowSubAd(true);
             return;
           }
           if (!r.ok && r.status !== 206) {
@@ -238,9 +244,9 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
           src={isHls ? undefined : src}
           poster={poster || undefined}
           controls
-          controlsList={canDl ? undefined : "nodownload noremoteplayback"}
+          controlsList={lockedDl ? "nodownload noremoteplayback" : undefined}
           onContextMenu={(e) => {
-            if (!canDl) e.preventDefault();
+            if (lockedDl) e.preventDefault();
           }}
           playsInline
           preload="metadata"
@@ -284,7 +290,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
             </label>
           </>
         )}
-        {!canDl ? (
+        {lockedDl ? (
           <button
             type="button"
             className="btn g s"

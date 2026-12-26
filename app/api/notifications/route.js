@@ -1,11 +1,17 @@
 import { db } from "@/lib/db";
 import { getUser, needUser, guard } from "@/lib/auth";
+import { checkAndExpirePremium } from "@/lib/notify";
 
 export const GET = guard(async () => {
+  await checkAndExpirePremium();
   const u = await getUser();
+  const where = u
+    ? { OR: [{ userId: null }, { userId: u.id }] }
+    : { userId: null };
   const raw = await db.notification.findMany({
+    where,
     orderBy: { createdAt: "desc" },
-    take: 25,
+    take: 30,
   });
 
   // Also detect deleted items even if they were deleted earlier
