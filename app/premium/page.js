@@ -112,6 +112,14 @@ export default function Premium() {
           ملاحظة: بدون اشتراك يظهر إعلان قصير (5 ثوانٍ) مرة واحدة عند بدء كل أنمي.
         </p>
       </div>
+
+      <div className="box" id="donate" style={{ textAlign: "center" }}>
+        <h3 style={{ margin: "0 0 4px" }}>💖 ادعم Scarf</h3>
+        <p className="hint" style={{ margin: "0 0 12px" }}>
+          تبرعك يساعدنا نطوّر الموقع ونقدّم أفضل دوبلاج عربي.
+        </p>
+        <PayForm kind="donation" number={number} label="تبرع الآن" />
+      </div>
     </>
   );
 }

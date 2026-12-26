@@ -139,6 +139,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
             </a>
           )}
           <NotifBell signedIn={!!user} />
+          <Link href="/premium#donate" className="don no-sel" title={t.donate} aria-label={t.donate}>
+            💖
+          </Link>
           {user ? (
             <Link href="/profile" className="chip in" title={t.myProfile}>
               {user.photo ? <img src={user.photo} alt="" /> : "👤"} {tier ? "👑 " : ""}
@@ -232,6 +235,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
               <DiscordSvg size={16} /> <span>{liveDiscord.label || "Team Discord"}</span>
             </a>
           )}
+          <Link href="/premium#donate" onClick={close}>
+            💖 {t.donate}
+          </Link>
           <Link href="/news" className={pathname === "/news" ? "on" : ""} onClick={close}>
             📣 {t.news}
           </Link>
