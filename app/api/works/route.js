@@ -90,6 +90,7 @@ export const POST = guard(async (req) => {
 
   const kind = KINDS.includes(b.kind) ? b.kind : "أخرى";
   const description = String(b.description || "").trim().slice(0, 600);
+  const chunked = Boolean(b.chunked);
 
   const work = await db.work.create({
     data: {
@@ -99,15 +100,20 @@ export const POST = guard(async (req) => {
       kind,
       image,
       link,
+      hidden: chunked ? true : false,
+      mediaMime: typeof b.mediaMime === "string" ? b.mediaMime.slice(0, 100) : "",
+      mediaName: typeof b.mediaName === "string" ? b.mediaName.slice(0, 140) : "",
     },
   });
 
-  await notifyNewContent({
-    title: `${me.name} نشر عملًا جديدًا: ${title}`,
-    body: `${kind}${description ? " • " + description.slice(0, 100) : ""}`,
-    link: `/work/${work.id}`,
-    kind: "work",
-  });
+  if (!chunked) {
+    await notifyNewContent({
+      title: `${me.name} نشر عملًا جديدًا: ${title}`,
+      body: `${kind}${description ? " • " + description.slice(0, 100) : ""}`,
+      link: `/work/${work.id}`,
+      kind: "work",
+    });
+  }
   await logActivity({ user: me, action: "create", entityType: "work", entityId: work.id, title, details: kind });
 
   return Response.json({ ...work, likeCount: 0, commentCount: 0, liked: false });
@@ -138,6 +144,14 @@ export const PATCH = guard(async (req) => {
     const lnk = cleanLink(b.link);
     if (lnk === null) return Response.json({ error: "الرابط يجب أن يبدأ بـ https://" }, { status: 400 });
     d.link = lnk;
+  }
+  if (b.clearMedia) {
+    await db.workChunk.deleteMany({ where: { workId: cur.id } }).catch(() => {});
+    d.mediaUrl = "";
+    d.mediaMime = "";
+    d.mediaName = "";
+    d.hasChunks = false;
+    d.sizeBytes = 0;
   }
 
   return Response.json(await db.work.update({ where: { id: cur.id }, data: d }));

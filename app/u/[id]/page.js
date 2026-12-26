@@ -9,6 +9,7 @@ import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
+import { workMediaBadge } from "@/lib/works.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -173,15 +174,23 @@ export default async function PublicProfilePage({ params }) {
 
       {works.length > 0 ? (
         <div className="dl-grid" style={{ marginTop: 0 }}>
-          {works.map((w) => (
+          {works.map((w) => {
+            const badge = workMediaBadge(w);
+            return (
             <div key={w.id} className="dl-card" style={{ padding: 0, overflow: "hidden" }}>
-              <Link href={`/work/${w.id}`} style={{ display: "block" }}>
+              <Link href={`/work/${w.id}`} style={{ display: "block", position: "relative" }}>
                 {w.image ? (
                   <img src={w.image} alt={w.title} style={{ width: "100%", height: 190, objectFit: "cover", display: "block" }} />
                 ) : (
-                  <div style={{ height: 130, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 40, background: "linear-gradient(135deg,color-mix(in srgb,var(--accent2) 30%,var(--card)),var(--bg))" }}>
-                    🎨
+                  <div style={{ height: 130, display: "flex", flexDirection: "column", gap: 4, alignItems: "center", justifyContent: "center", fontSize: 40, background: "linear-gradient(135deg,color-mix(in srgb,var(--accent2) 30%,var(--card)),var(--bg))" }}>
+                    <span>{badge ? badge.icon : "🎨"}</span>
+                    {badge && <span className="hint" style={{ fontSize: 12 }}>{badge.label}</span>}
                   </div>
+                )}
+                {w.image && badge && (
+                  <span className="tag gold" style={{ position: "absolute", bottom: 8, insetInlineStart: 8, fontSize: 11, background: "#07071acc" }}>
+                    {badge.icon} {badge.label}
+                  </span>
                 )}
               </Link>
               <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
@@ -204,7 +213,8 @@ export default async function PublicProfilePage({ params }) {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="box" style={{ textAlign: "center" }}>

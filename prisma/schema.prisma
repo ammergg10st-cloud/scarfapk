@@ -313,10 +313,24 @@ model Work {
   kind        String        @default("تصميم")
   image       String        @default("")
   link        String        @default("")
+  mediaUrl    String        @default("")
+  mediaMime   String        @default("")
+  mediaName   String        @default("")
+  hasChunks   Boolean       @default(false)
+  sizeBytes   Int           @default(0)
   hidden      Boolean       @default(false)
   createdAt   DateTime      @default(now())
   likes       WorkLike[]
   comments    WorkComment[]
+  chunks      WorkChunk[]
+}
+model WorkChunk {
+  id     String @id @default(cuid())
+  workId String
+  work   Work   @relation(fields: [workId], references: [id], onDelete: Cascade)
+  idx    Int
+  data   String
+  @@unique([workId, idx])
 }
 model WorkLike {
   userId    String

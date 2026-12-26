@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useConfirm } from "./ConfirmProvider";
+import { formatBytes, workMediaCategory } from "@/lib/works.mjs";
 
 export default function WorkDetailClient({ work, initialLiked, initialLikeCount, initialComments, me }) {
   const { confirm: askConfirm } = useConfirm();
@@ -93,9 +94,87 @@ export default function WorkDetailClient({ work, initialLiked, initialLikeCount,
     } catch {}
   }
 
+  const mediaCat = work.mediaUrl ? workMediaCategory(work.mediaMime, work.mediaName || work.mediaUrl) : null;
+  const downloadHref = work.mediaUrl ? `${work.mediaUrl}${work.mediaUrl.includes("?") ? "&" : "?"}download=1` : "";
+
   return (
     <>
-      {work.image && (
+      {work.mediaUrl && mediaCat === "video" && (
+        <div className="box" style={{ padding: 10 }}>
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            poster={work.image || undefined}
+            src={work.mediaUrl}
+            style={{ width: "100%", maxHeight: "72vh", borderRadius: 12, background: "#000" }}
+          />
+          <div className="row" style={{ marginTop: 8, marginBottom: 0, justifyContent: "space-between" }}>
+            <span className="hint" style={{ fontSize: 12 }}>
+              🎬 {work.mediaName || "فيديو"} {work.sizeBytes ? `• ${formatBytes(work.sizeBytes)}` : ""}
+            </span>
+            <a href={downloadHref} className="btn g s">⬇ تحميل الفيديو</a>
+          </div>
+        </div>
+      )}
+
+      {work.mediaUrl && mediaCat === "audio" && (
+        <div className="box" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="row" style={{ margin: 0, gap: 12, alignItems: "center" }}>
+            {work.image ? (
+              <img src={work.image} alt={work.title} style={{ width: 72, height: 72, borderRadius: 14, objectFit: "cover", border: "1px solid var(--line)" }} />
+            ) : (
+              <div style={{ width: 72, height: 72, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30, background: "linear-gradient(135deg,var(--accent2),var(--pink))" }}>
+                🎵
+              </div>
+            )}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b style={{ display: "block", fontSize: 15, wordBreak: "break-word" }}>{work.mediaName || work.title}</b>
+              <span className="hint" style={{ fontSize: 12 }}>
+                ملف صوتي {work.sizeBytes ? `• ${formatBytes(work.sizeBytes)}` : ""}
+              </span>
+            </div>
+            <a href={downloadHref} className="btn g s">⬇ تحميل</a>
+          </div>
+          <audio controls preload="metadata" src={work.mediaUrl} style={{ width: "100%" }} />
+        </div>
+      )}
+
+      {work.mediaUrl && mediaCat === "pdf" && (
+        <div className="box" style={{ padding: 10 }}>
+          <iframe
+            src={work.mediaUrl}
+            title={work.mediaName || work.title}
+            style={{ width: "100%", height: "72vh", border: 0, borderRadius: 12, background: "#fff" }}
+          />
+          <div className="row" style={{ marginTop: 8, marginBottom: 0, justifyContent: "space-between" }}>
+            <span className="hint" style={{ fontSize: 12 }}>
+              📄 {work.mediaName || "PDF"} {work.sizeBytes ? `• ${formatBytes(work.sizeBytes)}` : ""}
+            </span>
+            <div className="row" style={{ margin: 0, gap: 6 }}>
+              <a href={work.mediaUrl} target="_blank" rel="noopener noreferrer" className="btn c s">↗ فتح في تبويب</a>
+              <a href={downloadHref} className="btn g s">⬇ تحميل PDF</a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {work.mediaUrl && mediaCat === "file" && (
+        <div className="box" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div className="row" style={{ margin: 0, gap: 10 }}>
+            <span style={{ fontSize: 30 }}>📎</span>
+            <div>
+              <b style={{ display: "block", wordBreak: "break-word" }}>{work.mediaName || "ملف مرفق"}</b>
+              <span className="hint" style={{ fontSize: 12 }}>
+                {work.sizeBytes ? formatBytes(work.sizeBytes) : "ملف جاهز للتحميل"}
+              </span>
+            </div>
+          </div>
+          <a href={downloadHref} className="btn c s">⬇ تحميل الملف</a>
+        </div>
+      )}
+
+      {work.image && mediaCat !== "video" && mediaCat !== "audio" && (
         <div className="box" style={{ padding: 10, textAlign: "center" }}>
           <img
             src={work.image}

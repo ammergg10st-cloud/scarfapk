@@ -92,7 +92,17 @@ export default async function WorkPage({ params }) {
       </div>
 
       <WorkDetailClient
-        work={{ id: work.id, title: work.title, image: work.image, link: work.link, userId: work.userId }}
+        work={{
+          id: work.id,
+          title: work.title,
+          image: work.image,
+          link: work.link,
+          userId: work.userId,
+          mediaUrl: work.mediaUrl || "",
+          mediaMime: work.mediaMime || "",
+          mediaName: work.mediaName || "",
+          sizeBytes: work.sizeBytes || 0,
+        }}
         initialLiked={!!likedRow}
         initialLikeCount={work._count.likes}
         initialComments={initialComments}
