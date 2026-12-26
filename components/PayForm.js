@@ -42,7 +42,7 @@ export default function PayForm({ kind, plan, number, label }) {
 
   if (!open) {
     return (
-      <button className={"btn " + (plan === 30 ? "p" : "g")} onClick={() => setOpen(true)}>
+      <button className={"btn " + (plan === 250 ? "" : plan === 30 ? "p" : "g")} onClick={() => setOpen(true)}>
         {label}
       </button>
     );

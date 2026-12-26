@@ -1340,7 +1340,7 @@ export default function Admin({ me, initialTab = "" }) {
           {pays.map((p) => (
             <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <b>{p.user.name}</b>
-              <span className="tag">{p.kind === "premium" ? "Premium " + p.plan : "تبرع"} {p.amount} ج</span>
+              <span className="tag">{p.kind === "premium" ? (p.plan === 250 ? "Annual VIP (سنة)" : "Premium " + p.plan) : "تبرع"} {p.amount} ج</span>
               <span className="hint">{p.phone} • {p.ref} • {p.status}</span>
               {p.status === "pending" && (
                 <>

@@ -193,7 +193,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, initia
           <div><b style={{ fontSize: 13, color: "var(--cyan)" }}>{user.name}</b><span>الاسم</span></div>
           <div><b style={{ fontSize: 12, direction: "ltr", wordBreak: "break-all" }}>{user.email}</b><span>البريد الإلكتروني ({user.emailVerified ? "✔ مؤكد" : "غير مؤكد"})</span></div>
           <div><b style={{ fontSize: 13, color: "var(--org)" }}>{p.rankLabel}</b><span>الرتبة / الصلاحية</span></div>
-          <div><b style={{ fontSize: 13, color: "var(--pink)" }}>{tier === 3 ? "Premium Max" : tier === 2 ? "Premium Plus" : tier === 1 ? "Premium Lite" : "مجانية"}</b><span>الباقة{user.premiumUntil ? ` • حتى ${new Date(user.premiumUntil).toLocaleDateString("ar-EG")}` : ""}</span></div>
+          <div><b style={{ fontSize: 13, color: "var(--pink)" }}>{tier === 4 ? "Premium Annual VIP 💎" : tier === 3 ? "Premium Max" : tier === 2 ? "Premium Plus" : tier === 1 ? "Premium Lite" : "مجانية"}</b><span>الباقة{user.premiumUntil ? ` • حتى ${new Date(user.premiumUntil).toLocaleDateString("ar-EG")}` : ""}</span></div>
           <div><b style={{ fontSize: 13 }}>{user.createdAt ? new Date(user.createdAt).toLocaleDateString("ar-EG") : "—"}</b><span>تاريخ الانضمام</span></div>
           <div><b style={{ fontSize: 11, direction: "ltr", wordBreak: "break-all" }}>{user.id}</b><span>معرّف الحساب (ID)</span></div>
         </div>

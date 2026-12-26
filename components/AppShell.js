@@ -138,19 +138,11 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
             </a>
           )}
           <NotifBell signedIn={!!user} />
-          <Link href="/premium#donate" className="don no-sel" title={t.donate} aria-label={t.donate}>
-            💖
-          </Link>
-          {user && (
-            <span className="chip in">
+          {user ? (
+            <Link href="/profile" className="chip in" title={t.myProfile}>
               {user.photo ? <img src={user.photo} alt="" /> : "👤"} {tier ? "👑 " : ""}
               {user.name}
               {user.roleLabel && user.role !== "USER" ? ` • ${user.roleLabel}` : ""}
-            </span>
-          )}
-          {user ? (
-            <Link className="btn p s" href="/profile">
-              👤 {t.account}
             </Link>
           ) : (
             <Link className="btn p s" href="/login">
@@ -163,6 +155,17 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
       <div className="shell">
         <div className={"sd-bg" + (open ? " open" : "")} onClick={close} />
         <aside className={"sd" + (open ? " open" : "")}>
+          <div className="sd-close-row">
+            <b style={{ fontSize: 13, color: "var(--cyan)" }}>Scarf Studio</b>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close menu"
+              style={{ width: 32, height: 32, padding: 0, justifyContent: "center", borderRadius: "50%", background: "#ffffff12", color: "#fff" }}
+            >
+              ✕
+            </button>
+          </div>
           {user && (
             <div className="sd-acc">
               <div className="row" style={{ margin: 0, gap: 10, flexWrap: "nowrap" }}>
@@ -184,10 +187,7 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
                 </div>
               </div>
               <div className="row" style={{ margin: "8px 0 0", gap: 6 }}>
-                <Link href="/profile" className="btn c s" style={{ flex: 1, padding: "4px 8px", fontSize: 12 }} onClick={close}>
-                  {t.account}
-                </Link>
-                <Link href={`/u/${user.id}`} className="btn g s" style={{ flex: 1, padding: "4px 8px", fontSize: 12 }} onClick={close}>
+                <Link href={`/u/${user.id}`} className="btn c s" style={{ flex: 1, padding: "4px 8px", fontSize: 12 }} onClick={close}>
                   {t.myProfile}
                 </Link>
               </div>
@@ -231,9 +231,6 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
               <DiscordSvg size={16} /> <span>{liveDiscord.label || "Team Discord"}</span>
             </a>
           )}
-          <Link href="/premium#donate" onClick={close}>
-            💖 {t.donate}
-          </Link>
           <Link href="/news" className={pathname === "/news" ? "on" : ""} onClick={close}>
             📣 {t.news}
           </Link>
@@ -243,7 +240,7 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <Link href="/profile" className={pathname === "/profile" ? "on" : ""} onClick={close}>
             👤 {t.profile}
           </Link>
-          <button type="button" onClick={toggleLang}>
+          <button type="button" onClick={() => { close(); toggleLang(); }}>
             🌐 {lang === "en" ? "العربية (Arabic)" : "English (الإنجليزي)"}
           </button>
           {(isAdmin || canPanel) && (
@@ -311,9 +308,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <span className="ic">🎵</span>
           <span>{t.music}</span>
         </Link>
-        <Link href="/premium#donate" className={pathname === "/premium" ? "on" : ""}>
-          <span className="ic">💖</span>
-          <span>{t.donate}</span>
+        <Link href="/manga" className={pathname.startsWith("/manga") ? "on" : ""}>
+          <span className="ic">📚</span>
+          <span>{t.manga}</span>
         </Link>
         <Link href={user ? "/profile" : "/login"} className={pathname === "/profile" || pathname === "/login" ? "on" : ""}>
           <span className="ic">👤</span>

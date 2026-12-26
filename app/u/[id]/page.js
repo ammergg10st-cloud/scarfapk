@@ -137,7 +137,7 @@ export default async function PublicProfilePage({ params }) {
               <div className="row" style={{ gap: 8, margin: 0 }}>
                 <span className="chip" style={{ direction: "ltr", fontSize: 12 }}>✉ {user.email}</span>
                 <span className="chip" style={{ fontSize: 12 }}>
-                  👑 {tier === 3 ? "Premium Max" : tier === 2 ? "Premium Plus" : tier === 1 ? "Premium Lite" : "مجانية"}
+                  👑 {tier === 4 ? "Premium Annual VIP 💎" : tier === 3 ? "Premium Max" : tier === 2 ? "Premium Plus" : tier === 1 ? "Premium Lite" : "مجانية"}
                   {user.premiumUntil ? ` • حتى ${new Date(user.premiumUntil).toLocaleDateString("ar-EG")}` : ""}
                 </span>
                 <span className="chip" style={{ direction: "ltr", fontSize: 11 }}>ID: {user.id}</span>
