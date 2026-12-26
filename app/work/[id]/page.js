@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import WorkDetailClient from "@/components/WorkDetailClient";
+import PosterBackdrop from "@/components/PosterBackdrop";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,7 @@ export default async function WorkPage({ params }) {
 
   return (
     <div style={{ maxWidth: 880, margin: "8px auto" }}>
+      {work.image && <PosterBackdrop src={work.image} />}
       <div className="row" style={{ marginTop: 0 }}>
         <Link href="/members?tab=works" className="btn g s">← كل أعمال الأعضاء</Link>
         <Link href={`/u/${work.user.id}`} className="btn g s">👤 بروفايل {work.user.name}</Link>

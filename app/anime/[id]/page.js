@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getUser, can } from "@/lib/auth";
 import { pickAd } from "@/lib/ads";
-import { findRelatedAnime } from "@/lib/related.mjs";
+import { findRelatedAnime, shuffleItems } from "@/lib/related.mjs";
 import FavBtn from "@/components/FavBtn";
 import Social from "@/components/Social";
 import AdBanner from "@/components/AdBanner";
+import PosterBackdrop from "@/components/PosterBackdrop";
+import PosterRail from "@/components/PosterRail";
 
 export const dynamic = "force-dynamic";
 
@@ -48,12 +50,29 @@ export default async function AnimePage({ params }) {
   const eps = a.episodes.filter((e) => canHidden || (!e.hidden && e.publishAt <= new Date() && e.uploadStatus === "ready"));
   const avg = a.ratings.length ? (a.ratings.reduce((n, r) => n + r.value, 0) / a.ratings.length).toFixed(1) : 0;
   const mine = a.ratings.find((r) => r.userId === u?.id)?.value || 0;
-  const related = findRelatedAnime(a, allAnime, 10);
-  const parts = related.filter((r) => r._relation === "part");
-  const similar = related.filter((r) => r._relation === "similar");
+  const related = findRelatedAnime(a, allAnime, 12);
+  const parts = shuffleItems(related.filter((r) => r._relation === "part")).map((r) => ({
+    key: r.id,
+    id: r.id,
+    href: `/anime/${r.id}`,
+    title: r.title,
+    sub: `${r.type === "movie" ? "فيلم" : `${r._count?.episodes || 0} حلقة`}${r.year ? ` • ${r.year}` : ""}`,
+    cover: r.cover || "",
+    icon: "🧣",
+  }));
+  const similar = shuffleItems(related.filter((r) => r._relation === "similar")).map((r) => ({
+    key: r.id,
+    id: r.id,
+    href: `/anime/${r.id}`,
+    title: r.title,
+    sub: `${r.category} • ${r._count?.episodes || 0} حلقة`,
+    cover: r.cover || "",
+    icon: "🧣",
+  }));
 
   return (
     <>
+      <PosterBackdrop src={a.cover} />
       {/* Anime Poster Hero Banner */}
       <div className="anime-hero">
         {a.cover && (
@@ -134,21 +153,7 @@ export default async function AnimePage({ params }) {
       {parts.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>🔗 أجزاء ومواسم مرتبطة</h3>
-          <div className="grid">
-            {parts.map((r) => (
-              <Link key={r.id} href={`/anime/${r.id}`} className="card">
-                <div className="cov" style={r.cover ? { backgroundImage: `url(${r.cover})` } : undefined}>
-                  {!r.cover && "🧣"}
-                </div>
-                <div className="i">
-                  <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</b>
-                  <span className="hint" style={{ fontSize: 11 }}>
-                    {r.type === "movie" ? "فيلم" : `${r._count?.episodes || 0} حلقة`}{r.year ? ` • ${r.year}` : ""}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <PosterRail items={parts} autoScroll speed={24} />
         </div>
       )}
 
@@ -156,21 +161,7 @@ export default async function AnimePage({ params }) {
       {similar.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>✨ أنميات مشابهة</h3>
-          <div className="grid">
-            {similar.slice(0, 6).map((r) => (
-              <Link key={r.id} href={`/anime/${r.id}`} className="card">
-                <div className="cov" style={r.cover ? { backgroundImage: `url(${r.cover})` } : undefined}>
-                  {!r.cover && "🧣"}
-                </div>
-                <div className="i">
-                  <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</b>
-                  <span className="hint" style={{ fontSize: 11 }}>
-                    {r.category} • {r._count?.episodes || 0} حلقة
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <PosterRail items={similar} autoScroll speed={22} />
         </div>
       )}
 

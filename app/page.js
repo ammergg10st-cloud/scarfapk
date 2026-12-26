@@ -6,8 +6,10 @@ import { pickAd } from "@/lib/ads";
 import AdBanner from "@/components/AdBanner";
 import Hero from "@/components/Hero";
 import Card from "@/components/Card";
+import PosterBackdrop from "@/components/PosterBackdrop";
+import PosterRail from "@/components/PosterRail";
 import { pickDbUrl } from "@/lib/pure.mjs";
-import { groupFranchises } from "@/lib/related.mjs";
+import { groupFranchises, shuffleItems } from "@/lib/related.mjs";
 import { normalizeLang, tOf } from "@/lib/i18n.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
@@ -76,7 +78,43 @@ async function HomeInner({ searchParams }) {
   ]);
 
   // Collapse sequels/parts into Part 1 card unless the user is actively searching by keyword
-  const anime = q ? rawAnime : groupFranchises(rawAnime);
+  const groupedAnime = q ? rawAnime : groupFranchises(rawAnime);
+  // Randomize poster order by default (preserve explicit sorts like "top")
+  const anime = sort === "top" ? groupedAnime : shuffleItems(groupedAnime);
+  const shuffledEps = sort === "latest" ? eps : shuffleItems(eps);
+  const initialPosterCover = anime.find((a) => a.cover)?.cover || shuffledEps.find((e) => e.thumbnailUrl || e.anime?.cover)?.thumbnailUrl || shuffledEps.find((e) => e.anime?.cover)?.anime?.cover || "";
+
+  const animeRailItems = anime.map((a) => ({
+    key: a.id,
+    id: a.id,
+    href: `/anime/${a.id}`,
+    title: a.title,
+    sub: `${genreLabel(a.category, lang)} • ${a.status}`,
+    cover: a.cover || "",
+    partsCount: Number(a._partsCount || 1),
+    icon: "🧣",
+  }));
+
+  const epRailItems = shuffledEps.map((e) => ({
+    key: e.id,
+    id: e.id,
+    href: `/watch/${e.id}`,
+    title: e.anime.title,
+    sub: lang === "en" ? `S${e.season} • Ep ${e.num}` : `الموسم ${e.season} – الحلقة ${e.num}`,
+    badge: lang === "en" ? `S${e.season} E${e.num}` : `م${e.season} ح${e.num}`,
+    cover: e.thumbnailUrl || e.anime.cover || "",
+    icon: "🧣",
+  }));
+
+  const cwRailItems = cw.map((p) => ({
+    key: p.episodeId,
+    id: p.episodeId,
+    href: `/watch/${p.episodeId}`,
+    title: p.episode.anime.title,
+    sub: `${lang === "en" ? `S${p.episode.season} E${p.episode.num}` : `م${p.episode.season} ح${p.episode.num}`} • ${p.duration ? Math.round((p.time / p.duration) * 100) : 0}%`,
+    cover: p.episode.thumbnailUrl || p.episode.anime.cover || "",
+    icon: "🧣",
+  }));
 
   if (view === "soon") {
     return (
@@ -132,6 +170,7 @@ async function HomeInner({ searchParams }) {
 
   return (
     <>
+      <PosterBackdrop src={initialPosterCover} listenEvents />
       {!filtered && <Hero firstAnimeId={anime[0]?.id} />}
 
       {isStaff(u) && (
@@ -195,12 +234,14 @@ async function HomeInner({ searchParams }) {
                   </Link>
                 )}
               </div>
-              <div className="grid">
-                {anime.map((a) => (
-                  <Card key={a.id} a={a} lang={lang} />
-                ))}
-                {!anime.length && <p className="hint">{lang === "en" ? "No results found." : "لا توجد نتائج."}</p>}
-              </div>
+              <PosterRail
+                items={animeRailItems}
+                lang={lang}
+                autoScroll={sort !== "top"}
+                speed={30}
+                tintPage
+                emptyText={lang === "en" ? "No results found." : "لا توجد نتائج."}
+              />
             </>
           )}
 
@@ -209,22 +250,7 @@ async function HomeInner({ searchParams }) {
               <div className="sec-h">
                 <h2>▶ استمر في المشاهدة</h2>
               </div>
-              <div className="grid">
-                {cw.map((p) => (
-                  <Link key={p.episodeId} href={`/watch/${p.episodeId}`} className="card">
-                    <div className="cov" style={p.episode.anime.cover ? { backgroundImage: `url(${p.episode.anime.cover})` } : {}}>
-                      {p.episode.anime.cover ? "" : "🧣"}
-                    </div>
-                    <div className="i">
-                      <b>{p.episode.anime.title}</b>
-                      <br />
-                      <span className="hint">
-                        م{p.episode.season} ح{p.episode.num} • {p.duration ? Math.round((p.time / p.duration) * 100) : 0}%
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
+              <PosterRail items={cwRailItems} lang={lang} autoScroll={false} tintPage showControls={cwRailItems.length > 2} />
             </>
           )}
 
@@ -243,23 +269,14 @@ async function HomeInner({ searchParams }) {
               </Link>
             ))}
           </div>
-          <div className="grid">
-            {eps.map((e) => (
-              <Link key={e.id} href={`/watch/${e.id}`} className="card">
-                <div className="cov" style={e.thumbnailUrl || e.anime.cover ? { backgroundImage: `url(${e.thumbnailUrl || e.anime.cover})` } : {}}>
-                  {e.thumbnailUrl || e.anime.cover ? "" : "🧣"}
-                </div>
-                <div className="i">
-                  <b>{e.anime.title}</b>
-                  <br />
-                  <span className="hint">
-                    الموسم {e.season} – الحلقة {e.num}
-                  </span>
-                </div>
-              </Link>
-            ))}
-            {!eps.length && <p className="hint">لا توجد حلقات مضافة بعد.</p>}
-          </div>
+          <PosterRail
+            items={epRailItems}
+            lang={lang}
+            autoScroll
+            speed={24}
+            tintPage
+            emptyText={lang === "en" ? "No episodes added yet." : "لا توجد حلقات مضافة بعد."}
+          />
         </div>
 
         <aside className="rt">

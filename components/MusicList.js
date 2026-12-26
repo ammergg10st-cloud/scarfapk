@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLang } from "./LangProvider";
+import PosterBackdrop from "./PosterBackdrop";
 
 function EqBars() {
   return (
@@ -179,6 +180,7 @@ export default function MusicList({ tracks = [], albums = [], featuredAlbum = nu
 
   return (
     <div className="sp-page">
+      <PosterBackdrop src={heroCover} />
       {/* Polished Hero Banner */}
       <div className="sp-hero">
         {heroCover && (

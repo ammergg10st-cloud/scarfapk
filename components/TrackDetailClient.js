@@ -9,6 +9,7 @@ import {
   lyricSeekTime,
   parseLyricsLines,
 } from "@/lib/music.mjs";
+import PosterBackdrop from "./PosterBackdrop";
 
 export default function TrackDetailClient({ track, queue, me, canManage, initialSaved, initialSaveCount, initialComments }) {
   const [saved, setSaved] = useState(Boolean(initialSaved));
@@ -327,6 +328,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
 
   return (
     <div className="sp-page">
+      <PosterBackdrop src={track.cover} />
       <div className="row" style={{ marginTop: 0 }}>
         <Link href="/music" className="btn g s">← العودة للموسيقى</Link>
         {canManage && <Link href="/admin?tab=music" className="btn g s">⚙ إدارة الأغاني</Link>}

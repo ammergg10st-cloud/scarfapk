@@ -4,8 +4,10 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import { pickAd } from "@/lib/ads";
 import { syncEpisode } from "@/lib/stream";
-import { findRelatedAnime } from "@/lib/related.mjs";
+import { findRelatedAnime, shuffleItems } from "@/lib/related.mjs";
 import Player from "@/components/Player";
+import PosterBackdrop from "@/components/PosterBackdrop";
+import PosterRail from "@/components/PosterRail";
 
 export const dynamic = "force-dynamic";
 
@@ -56,12 +58,29 @@ export default async function Watch({ params }) {
     }),
   ]);
 
-  const related = findRelatedAnime(e.anime, allAnime, 10);
-  const parts = related.filter((r) => r._relation === "part");
-  const similar = related.filter((r) => r._relation === "similar");
+  const related = findRelatedAnime(e.anime, allAnime, 12);
+  const parts = shuffleItems(related.filter((r) => r._relation === "part")).map((r) => ({
+    key: r.id,
+    id: r.id,
+    href: `/anime/${r.id}`,
+    title: r.title,
+    sub: `${r.type === "movie" ? "فيلم" : `${r._count?.episodes || 0} حلقة`}${r.year ? ` • ${r.year}` : ""}`,
+    cover: r.cover || "",
+    icon: "🧣",
+  }));
+  const similar = shuffleItems(related.filter((r) => r._relation === "similar")).map((r) => ({
+    key: r.id,
+    id: r.id,
+    href: `/anime/${r.id}`,
+    title: r.title,
+    sub: `${r.category} • ${r._count?.episodes || 0} حلقة`,
+    cover: r.cover || "",
+    icon: "🧣",
+  }));
 
   return (
     <>
+      <PosterBackdrop src={e.thumbnailUrl || e.anime.cover} />
       <div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}>
         <Link className="btn g s" href={`/anime/${e.animeId}`}>
           ← {e.anime.title}
@@ -142,21 +161,7 @@ export default async function Watch({ params }) {
       {parts.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>🔗 أجزاء ومواسم مرتبطة ({parts.length})</h3>
-          <div className="grid">
-            {parts.map((r) => (
-              <Link key={r.id} href={`/anime/${r.id}`} className="card">
-                <div className="cov" style={r.cover ? { backgroundImage: `url(${r.cover})` } : undefined}>
-                  {!r.cover && "🧣"}
-                </div>
-                <div className="i">
-                  <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</b>
-                  <span className="hint" style={{ fontSize: 11 }}>
-                    {r.type === "movie" ? "فيلم" : `${r._count?.episodes || 0} حلقة`}{r.year ? ` • ${r.year}` : ""}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <PosterRail items={parts} autoScroll speed={24} />
         </div>
       )}
 
@@ -164,21 +169,7 @@ export default async function Watch({ params }) {
       {similar.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>✨ قد يعجبك أيضًا</h3>
-          <div className="grid">
-            {similar.slice(0, 6).map((r) => (
-              <Link key={r.id} href={`/anime/${r.id}`} className="card">
-                <div className="cov" style={r.cover ? { backgroundImage: `url(${r.cover})` } : undefined}>
-                  {!r.cover && "🧣"}
-                </div>
-                <div className="i">
-                  <b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</b>
-                  <span className="hint" style={{ fontSize: 11 }}>
-                    {r.category} • {r._count?.episodes || 0} حلقة
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <PosterRail items={similar} autoScroll speed={22} />
         </div>
       )}
     </>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getUser, can } from "@/lib/auth";
+import PosterBackdrop from "@/components/PosterBackdrop";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function MangaDetail({ params, searchParams }) {
 
   return (
     <>
+      <PosterBackdrop src={m.cover} />
       <Link href="/manga" className="btn g s">← العودة للمانجا</Link>
       <div className="box">
         <h1 style={{ margin: "0 0 4px" }}>{m.title}</h1>
