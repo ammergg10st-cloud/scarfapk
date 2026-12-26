@@ -1,23 +1,44 @@
 import { db } from "@/lib/db";
 import { needAdmin, guard } from "@/lib/auth";
-import { FRAMES, PAID_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, PAID_FRAME_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
 import { notifyUser } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
 
+function isActiveRow(r, now = Date.now()) {
+  return !r.expiresAt || new Date(r.expiresAt).getTime() > now;
+}
+
 export const GET = guard(async (req) => {
   await needAdmin();
-  const userId = new URL(req.url).searchParams.get("userId") || "";
+  const sp = new URL(req.url).searchParams;
+  const now = Date.now();
+
+  if (sp.get("unique") === "1") {
+    const rows = await db.userDecoration.findMany({
+      where: { frameKey: { in: UNIQUE_FRAME_KEYS } },
+      include: { user: { select: { id: true, name: true } } },
+    });
+    const out = {};
+    for (const r of rows) {
+      if (!isActiveRow(r, now)) continue;
+      out[r.frameKey] = {
+        userId: r.userId,
+        userName: r.user?.name || "عضو",
+        expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
+      };
+    }
+    return Response.json(out);
+  }
+
+  const userId = sp.get("userId") || "";
   const rows = await db.userDecoration.findMany({
     where: userId ? { userId } : {},
     orderBy: { createdAt: "desc" },
   });
-  const now = Date.now();
-  return Response.json(
-    rows.filter((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > now)
-  );
+  return Response.json(rows.filter((r) => isActiveRow(r, now)));
 });
 
-// Grant one or ALL paid JoJo frames for a custom duration (hours/days) or permanent
+// Grant one or ALL paid frames for a custom duration (hours/days) or permanent
 export const POST = guard(async (req) => {
   const me = await needAdmin();
   const b = await req.json();
@@ -25,13 +46,45 @@ export const POST = guard(async (req) => {
   const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
   if (!target) return Response.json({ error: "المستخدم غير موجود" }, { status: 404 });
 
-  const keys =
+  const requestedKeys =
     b.frameKey === "ALL"
       ? PAID_FRAME_KEYS
       : PAID_FRAME_KEYS.includes(b.frameKey)
       ? [b.frameKey]
       : [];
-  if (!keys.length) return Response.json({ error: "اختر إطارًا صالحًا" }, { status: 400 });
+  if (!requestedKeys.length) return Response.json({ error: "اختر إطارًا صالحًا" }, { status: 400 });
+
+  // Enforce 1-of-1 exclusivity for UNIQUE_FRAME_KEYS (e.g. Toji Fushiguro)
+  const now = Date.now();
+  const uniqueRequested = requestedKeys.filter((k) => UNIQUE_FRAME_KEYS.includes(k));
+  const blockedUnique = [];
+  if (uniqueRequested.length) {
+    const existing = await db.userDecoration.findMany({
+      where: { frameKey: { in: uniqueRequested } },
+      include: { user: { select: { name: true } } },
+    });
+    for (const r of existing) {
+      if (isActiveRow(r, now) && r.userId !== userId) {
+        blockedUnique.push({ frameKey: r.frameKey, ownerName: r.user?.name || "عضو آخر" });
+      }
+    }
+  }
+
+  const blockedSet = new Set(blockedUnique.map((x) => x.frameKey));
+  if (b.frameKey !== "ALL" && blockedUnique.length) {
+    const x = blockedUnique[0];
+    return Response.json(
+      {
+        error: `الإطار الحصري (1/1) «${FRAMES[x.frameKey]?.n || x.frameKey}» مملوك حاليًا لـ «${x.ownerName}» — اسحبه أولًا لإعطائه لشخص آخر.`,
+      },
+      { status: 409 }
+    );
+  }
+
+  const keys = requestedKeys.filter((k) => !blockedSet.has(k));
+  if (!keys.length) {
+    return Response.json({ error: "لا توجد إطارات متاحة للمنح" }, { status: 409 });
+  }
 
   const permanent = Boolean(b.permanent);
   let expiresAt = null;
@@ -57,8 +110,8 @@ export const POST = guard(async (req) => {
   );
 
   const label =
-    keys.length === PAID_FRAME_KEYS.length
-      ? "جميع إطارات JoJo (10 إطارات)"
+    keys.length > 1
+      ? `مجموعة الإطارات الحصرية (${keys.length} إطار)`
       : FRAMES[keys[0]]?.n || keys[0];
 
   await Promise.all([
@@ -81,7 +134,13 @@ export const POST = guard(async (req) => {
     }),
   ]);
 
-  return Response.json({ ok: true, count: keys.length, expiresAt, durationLabel });
+  return Response.json({
+    ok: true,
+    count: keys.length,
+    expiresAt,
+    durationLabel,
+    skipped: blockedUnique.map((x) => `${FRAMES[x.frameKey]?.n || x.frameKey} (مملوك لـ ${x.ownerName})`),
+  });
 });
 
 // Revoke one or ALL granted paid frames from a user
@@ -112,7 +171,7 @@ export const DELETE = guard(async (req) => {
     entityType: "user",
     entityId: userId,
     title: `سحب إطار من ${u?.name || userId}`,
-    details: frameKey === "ALL" ? "جميع إطارات JoJo" : FRAMES[frameKey]?.n || frameKey,
+    details: frameKey === "ALL" ? "جميع الإطارات المدفوعة" : FRAMES[frameKey]?.n || frameKey,
   });
 
   return Response.json({ ok: true });

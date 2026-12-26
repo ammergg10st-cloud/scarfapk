@@ -1349,6 +1349,20 @@ nav.bn a.on{color:var(--cyan);font-weight:700}
   background:linear-gradient(135deg,#facc15,#f97316);color:#1c1200;font-size:10px;font-weight:900;
   border:1.5px solid #111218;z-index:6;box-shadow:0 2px 10px #000a;white-space:nowrap;
 }
+.deco-price-badge.sold{
+  background:#2d2638;color:#fca5a5;border-color:#ef444488;
+}
+.deco-unique-pill{
+  position:absolute;top:-7px;inset-inline-start:-5px;padding:2px 6px;border-radius:999px;
+  background:linear-gradient(135deg,#9333ea,#ec4899);color:#fff;font-size:9.5px;font-weight:900;
+  border:1.5px solid #111218;z-index:6;box-shadow:0 2px 10px #9333ea88;white-space:nowrap;
+}
+.deco-tile-unique{
+  border-color:#a855f788;box-shadow:0 0 14px #9333ea33;
+}
+.deco-tile-unique.sold-out{
+  opacity:.62;filter:grayscale(.35);
+}
 .deco-tile-vip.locked .deco-tile-art{opacity:.9}
 .deco-tile-art{
   width:68px;height:68px;display:flex;align-items:center;justify-content:center;

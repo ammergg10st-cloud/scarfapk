@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { needUser, needAdmin, guard } from "@/lib/auth";
-import { FRAMES, PAID_FRAME_KEYS, PAID_FRAME_PRICE } from "@/lib/themes";
+import { FRAMES, PAID_FRAME_KEYS, PAID_FRAME_PRICE, UNIQUE_FRAME_KEYS } from "@/lib/themes";
 import { notifyAdmins, notifyUser } from "@/lib/notify";
 
 const PLAN_CONFIG = {
@@ -34,6 +34,38 @@ export const POST = guard(async (req) => {
     const frameKey = String(b.frameKey || "").trim();
     if (!PAID_FRAME_KEYS.includes(frameKey)) {
       return Response.json({ error: "إطار غير صالح" }, { status: 400 });
+    }
+    if (UNIQUE_FRAME_KEYS.includes(frameKey)) {
+      const now = Date.now();
+      const [owners, pendingOrders] = await Promise.all([
+        db.userDecoration.findMany({ where: { frameKey }, select: { userId: true, expiresAt: true } }),
+        db.payment.findMany({
+          where: { kind: "decoration", status: "pending", ref: { startsWith: `DECO:${frameKey}|` } },
+          select: { userId: true },
+        }),
+      ]);
+      const activeOwner = owners.find((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > now);
+      if (activeOwner) {
+        return Response.json(
+          {
+            error:
+              activeOwner.userId === u.id
+                ? "أنت تمتلك هذا الإطار الحصري (1/1) بالفعل!"
+                : "هذا الإطار حصري لشخص واحد فقط (1/1) وتم امتلاكه بالفعل!",
+          },
+          { status: 409 }
+        );
+      }
+      if (pendingOrders.length) {
+        return Response.json(
+          {
+            error: pendingOrders.some((x) => x.userId === u.id)
+              ? "لديك طلب شراء قيد المراجعة لهذا الإطار بالفعل."
+              : "هذا الإطار الحصري (1/1) محجوز حاليًا بطلب شراء قيد المراجعة!",
+          },
+          { status: 409 }
+        );
+      }
     }
     const cleanRef = b.ref.trim().slice(0, 40);
     const p = await db.payment.create({
@@ -101,6 +133,44 @@ export const PATCH = guard(async (req) => {
     } else if (p.kind === "decoration") {
       const info = parseDecoRef(p.ref);
       if (info && PAID_FRAME_KEYS.includes(info.frameKey)) {
+        if (UNIQUE_FRAME_KEYS.includes(info.frameKey)) {
+          const now = Date.now();
+          const result = await db.$transaction(async (tx) => {
+            const existing = await tx.userDecoration.findMany({
+              where: { frameKey: info.frameKey },
+              include: { user: { select: { name: true } } },
+            });
+            const otherOwner = existing.find(
+              (r) => r.userId !== p.userId && (!r.expiresAt || new Date(r.expiresAt).getTime() > now)
+            );
+            if (otherOwner) {
+              return { blocked: true, ownerName: otherOwner.user?.name || "عضو آخر" };
+            }
+            await tx.userDecoration.upsert({
+              where: { userId_frameKey: { userId: p.userId, frameKey: info.frameKey } },
+              create: { userId: p.userId, frameKey: info.frameKey, expiresAt: null, grantedBy: me.name || "Admin" },
+              update: { expiresAt: null, grantedBy: me.name || "Admin" },
+            });
+            await tx.payment.update({ where: { id }, data: { status: "approved" } });
+            return { blocked: false };
+          });
+          if (result.blocked) {
+            return Response.json(
+              {
+                error: `الإطار الحصري (1/1) مملوك حاليًا لـ «${result.ownerName}» — ارفض هذا الطلب أو اسحبه منه أولًا.`,
+              },
+              { status: 409 }
+            );
+          }
+          await notifyUser({
+            userId: p.userId,
+            title: `🎉 تم تفعيل إطار ${FRAMES[info.frameKey]?.n || info.frameKey} (1/1 حصري)`,
+            body: "مبروك! أصبحت المالك الوحيد لهذا الإطار الحصري بشكل دائم — ادخل بروفايلك لتطبيقه.",
+            link: "/profile",
+            kind: "deco_gift",
+          });
+          return Response.json({ ok: true });
+        }
         await db.userDecoration.upsert({
           where: { userId_frameKey: { userId: p.userId, frameKey: info.frameKey } },
           create: { userId: p.userId, frameKey: info.frameKey, expiresAt: null, grantedBy: me.name || "Admin" },

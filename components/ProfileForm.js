@@ -8,7 +8,7 @@ import WorksManager from "./WorksManager";
 import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
 
-export default function ProfileForm({ user, tier, roleInfo, perks, stats, activeDecorations = [], payNumber = "01556582484", initialWorks = [] }) {
+export default function ProfileForm({ user, tier, roleInfo, perks, stats, activeDecorations = [], takenUnique = {}, payNumber = "01556582484", initialWorks = [] }) {
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
   const isSuper = !!roleInfo?.isAdmin;
   const p = perks || {
@@ -395,6 +395,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
         currentKey={f.frameStyle}
         unlockedKeys={p.frames}
         activeDecorations={activeDecorations}
+        takenUnique={takenUnique}
         isAdmin={isSuper}
         tier={tier}
         payNumber={payNumber}

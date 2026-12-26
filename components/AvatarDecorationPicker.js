@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { DECO_TIERS, FRAMES, FREE_FRAME_KEYS, PAID_FRAME_KEYS, PAID_FRAME_PRICE } from "@/lib/themes";
+import { DECO_TIERS, FRAMES, FREE_FRAME_KEYS, PAID_COLLECTIONS, PAID_FRAME_KEYS, PAID_FRAME_PRICE } from "@/lib/themes";
 import AvatarFrame from "./AvatarFrame";
 
 const TIER_NAMES = {
@@ -20,6 +20,7 @@ export default function AvatarDecorationPicker({
   currentKey = "default",
   unlockedKeys = FREE_FRAME_KEYS,
   activeDecorations = [],
+  takenUnique = {},
   isAdmin = false,
   tier = 0,
   payNumber = "01556582484",
@@ -68,6 +69,12 @@ export default function AvatarDecorationPicker({
 
   const previewFrame = FRAMES[previewKey] || FRAMES.default;
   const isPaidPreview = Boolean(previewFrame.paid);
+  const isUniquePreview = Boolean(previewFrame.unique);
+  const previewUniqueState = isUniquePreview ? takenUnique?.[previewKey] || null : null;
+  const previewTakenByOther = Boolean(!isAdmin && previewUniqueState?.taken && !previewUniqueState?.byMe);
+  const previewPendingByOther = Boolean(!isAdmin && previewUniqueState?.pending && !previewUniqueState?.pendingByMe);
+  const previewPendingByMe = Boolean(!isAdmin && previewUniqueState?.pending && previewUniqueState?.pendingByMe);
+  const previewBlockedUnique = previewTakenByOther || previewPendingByOther;
   const previewLocked = Boolean((previewFrame.premium || previewFrame.paid) && !unlocked.has(previewKey));
   const previewExpiry = ownedMap.has(previewKey) ? ownedMap.get(previewKey) : undefined;
   const requiredTier = Number(previewFrame.minTier || 1);
@@ -132,6 +139,14 @@ export default function AvatarDecorationPicker({
             <button type="button" className="deco-save-btn" onClick={applySelection}>
               اختيار
             </button>
+          ) : isPaidPreview && previewBlockedUnique ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#fca5a5", cursor: "not-allowed" }}>
+              1/1 محجوز
+            </span>
+          ) : isPaidPreview && previewPendingByMe ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#facc15", cursor: "default" }}>
+              قيد المراجعة
+            </span>
           ) : isPaidPreview ? (
             <button type="button" className="deco-save-btn vip" onClick={() => setBuying(true)}>
               {PAID_FRAME_PRICE} ج.م
@@ -164,7 +179,24 @@ export default function AvatarDecorationPicker({
 
         <div className="deco-preview-label">
           <b>{previewFrame.n}</b>
-          {previewLocked && isPaidPreview ? (
+          {isUniquePreview && (
+            <span className="tag" style={{ fontSize: 10.5, background: "linear-gradient(135deg,#9333ea,#ec4899)", color: "#fff", border: 0 }}>
+              1/1 حصري لشخص واحد
+            </span>
+          )}
+          {previewLocked && isPaidPreview && previewTakenByOther ? (
+            <span className="tag" style={{ fontSize: 11, background: "#3b1721", color: "#fca5a5", borderColor: "#ef444488" }}>
+              ⛔ تم استخدامه/امتلاكه بالفعل (1/1)
+            </span>
+          ) : previewLocked && isPaidPreview && previewPendingByOther ? (
+            <span className="tag" style={{ fontSize: 11, background: "#332814", color: "#fcd34d", borderColor: "#f59e0b88" }}>
+              ⏳ محجوز بطلب شراء قيد المراجعة
+            </span>
+          ) : previewLocked && isPaidPreview && previewPendingByMe ? (
+            <span className="tag gold" style={{ fontSize: 11 }}>
+              ⏳ طلبك قيد مراجعة الأدمن
+            </span>
+          ) : previewLocked && isPaidPreview ? (
             <span className="tag gold" style={{ fontSize: 11 }}>
               💎 مدفوع • {PAID_FRAME_PRICE} ج.م (أو تجربة من الأدمن)
             </span>
@@ -194,51 +226,76 @@ export default function AvatarDecorationPicker({
         </div>
 
         <div className="deco-scroll">
-          {/* Paid Limited JoJo Collection (25 EGP each — Free for Super Admin!) */}
-          <div className="deco-sec-row" style={{ marginTop: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <h4 className="deco-sec-title" style={{ margin: 0, color: "#facc15" }}>
-                ⭐ مجموعة JoJo الحصرية (مدفوعة)
-              </h4>
-              <span className="deco-tier-pill" style={{ borderColor: "#facc15", color: "#facc15" }}>
-                {isAdmin ? "مجانية لك (أدمن)" : `${PAID_FRAME_PRICE} ج.م للإطار`}
-              </span>
+          {/* Paid Limited Collections (JoJo & Jujutsu Kaisen — 25 EGP each, Toji is 1/1 exclusive, Free for Super Admin!) */}
+          {PAID_COLLECTIONS.map((col, idx) => (
+            <div key={col.id}>
+              <div className="deco-sec-row" style={{ marginTop: idx === 0 ? 0 : 18 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <h4 className="deco-sec-title" style={{ margin: 0, color: col.color }}>
+                    {col.title}
+                  </h4>
+                  <span className="deco-tier-pill" style={{ borderColor: col.color, color: col.color }}>
+                    {isAdmin ? "مجانية لك (أدمن)" : `${PAID_FRAME_PRICE} ج.م للإطار`}
+                  </span>
+                </div>
+              </div>
+              <div className="deco-grid">
+                {col.keys.map((k) => {
+                  const f = FRAMES[k];
+                  if (!f) return null;
+                  const locked = !unlocked.has(k);
+                  const exp = ownedMap.get(k);
+                  const isUq = Boolean(f.unique);
+                  const uqState = isUq ? takenUnique?.[k] : null;
+                  const soldOut = Boolean(isUq && locked && uqState?.taken && !uqState?.byMe);
+                  const pendingOther = Boolean(isUq && locked && uqState?.pending && !uqState?.pendingByMe);
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      className={
+                        "deco-tile deco-tile-jojo" +
+                        (isUq ? " deco-tile-unique" : "") +
+                        (soldOut || pendingOther ? " sold-out" : "") +
+                        (previewKey === k ? " on" : "") +
+                        (locked ? " locked" : "")
+                      }
+                      style={
+                        previewKey === k
+                          ? { borderColor: isUq ? "#ec4899" : col.color, boxShadow: `0 0 0 2px ${isUq ? "#ec489966" : col.color + "55"}, 0 8px 22px #a855f744` }
+                          : undefined
+                      }
+                      onClick={() => {
+                        setPreviewKey(k);
+                        setBuying(false);
+                        setPayMsg("");
+                      }}
+                      title={`${f.n}${isUq ? " (1/1 حصري لشخص واحد)" : ""} — ${PAID_FRAME_PRICE} ج.م`}
+                    >
+                      {isUq && (
+                        <span className="deco-unique-pill">1/1</span>
+                      )}
+                      {soldOut ? (
+                        <span className="deco-price-badge sold">مباع</span>
+                      ) : pendingOther ? (
+                        <span className="deco-price-badge sold">محجوز</span>
+                      ) : locked ? (
+                        <span className="deco-price-badge">{PAID_FRAME_PRICE}ج</span>
+                      ) : exp ? (
+                        <span className="deco-lock-badge" style={{ borderColor: "#facc15" }} title="فترة تجربة">
+                          ⏳
+                        </span>
+                      ) : null}
+                      <div className="deco-tile-art">
+                        <AvatarFrame src={photo} name={name} frameKey={k} size={50} />
+                      </div>
+                      <span className="deco-tile-name">{f.n}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-          <div className="deco-grid">
-            {PAID_FRAME_KEYS.map((k) => {
-              const f = FRAMES[k];
-              if (!f) return null;
-              const locked = !unlocked.has(k);
-              const exp = ownedMap.get(k);
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  className={"deco-tile deco-tile-jojo" + (previewKey === k ? " on" : "") + (locked ? " locked" : "")}
-                  style={previewKey === k ? { borderColor: "#facc15", boxShadow: "0 0 0 2px #facc1555, 0 8px 22px #a855f744" } : undefined}
-                  onClick={() => {
-                    setPreviewKey(k);
-                    setBuying(false);
-                    setPayMsg("");
-                  }}
-                  title={`${f.n} — ${PAID_FRAME_PRICE} ج.م`}
-                >
-                  {locked ? (
-                    <span className="deco-price-badge">{PAID_FRAME_PRICE}ج</span>
-                  ) : exp ? (
-                    <span className="deco-lock-badge" style={{ borderColor: "#facc15" }} title="فترة تجربة">
-                      ⏳
-                    </span>
-                  ) : null}
-                  <div className="deco-tile-art">
-                    <AvatarFrame src={photo} name={name} frameKey={k} size={50} />
-                  </div>
-                  <span className="deco-tile-name">{f.n}</span>
-                </button>
-              );
-            })}
-          </div>
+          ))}
 
           {/* Free / Basic Frames */}
           <h4 className="deco-sec-title" style={{ marginTop: 18 }}>إطارات مجانية للجميع</h4>
@@ -325,7 +382,7 @@ export default function AvatarDecorationPicker({
 
         {/* Sticky action bar at bottom (with inline 25 EGP payment form for JoJo frames) */}
         <div className="deco-footer">
-          {buying && previewLocked && isPaidPreview ? (
+          {buying && previewLocked && isPaidPreview && !previewBlockedUnique && !previewPendingByMe ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div className="row" style={{ margin: 0, justifyContent: "space-between", background: "#090924", padding: "8px 12px", borderRadius: 12, border: "1px solid #facc1566" }}>
                 <div>
@@ -359,9 +416,30 @@ export default function AvatarDecorationPicker({
               </div>
               {payMsg && <p style={{ margin: 0, fontSize: 12, color: "var(--cyan)", textAlign: "center" }}>{payMsg}</p>}
             </div>
+          ) : previewLocked && isPaidPreview && previewBlockedUnique ? (
+            <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.72, cursor: "not-allowed", color: "#fca5a5" }}>
+              {previewTakenByOther
+                ? "⛔ هذا الإطار (1/1) تم استخدامه وامتلاكه لشخص واحد فقط"
+                : "⏳ هذا الإطار (1/1) محجوز حاليًا بطلب قيد المراجعة"}
+            </button>
+          ) : previewLocked && isPaidPreview && previewPendingByMe ? (
+            <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.85, color: "#facc15" }}>
+              ⏳ تم إرسال طلبك وهو قيد مراجعة الأدمن
+            </button>
           ) : previewLocked && isPaidPreview ? (
-            <button type="button" className="btn" style={{ width: "100%", background: "linear-gradient(135deg,#facc15,#f97316)", color: "#1c1200" }} onClick={() => setBuying(true)}>
-              💎 شراء «{previewFrame.n}» دائمًا — {PAID_FRAME_PRICE} ج.م
+            <button
+              type="button"
+              className="btn"
+              style={{
+                width: "100%",
+                background: isUniquePreview ? "linear-gradient(135deg,#9333ea,#ec4899)" : "linear-gradient(135deg,#facc15,#f97316)",
+                color: isUniquePreview ? "#fff" : "#1c1200",
+              }}
+              onClick={() => setBuying(true)}
+            >
+              {isUniquePreview
+                ? `⛓️ احجز النسخة الوحيدة (1/1) — ${PAID_FRAME_PRICE} ج.م`
+                : `💎 شراء «${previewFrame.n}» دائمًا — ${PAID_FRAME_PRICE} ج.م`}
             </button>
           ) : previewLocked ? (
             <Link href="/premium" className="btn p" style={{ width: "100%" }} onClick={onClose}>

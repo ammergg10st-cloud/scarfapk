@@ -5,7 +5,7 @@ import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
 import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
-import { FRAMES, PAID_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, PAID_FRAME_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
 import CategoryPicker from "./CategoryPicker";
 import ImagePreview from "./ImagePreview";
 
@@ -238,6 +238,7 @@ export default function Admin({ me, initialTab = "" }) {
   const [discordCfg, setDiscordCfg] = useState({ enabled: false, url: "", label: "ديسكورد التيم", visibility: "team", allowedUserIds: [] });
   const [decoGrant, setDecoGrant] = useState(null); // { userId, userName, frameKey, amount, unit, permanent }
   const [userDecos, setUserDecos] = useState([]);
+  const [uniqueOwners, setUniqueOwners] = useState({});
   const [discordSearch, setDiscordSearch] = useState("");
   const [activity, setActivity] = useState({ logs: [], summary: [] });
   const [actFilter, setActFilter] = useState("");
@@ -1579,11 +1580,15 @@ export default function Admin({ me, initialTab = "" }) {
                     className="btn s c"
                     onClick={async () => {
                       setDecoGrant({ userId: u.id, userName: u.name, frameKey: "jojo_jotaro", amount: 3, unit: "days", permanent: false });
-                      const list = await J(`/api/admin/decorations?userId=${encodeURIComponent(u.id)}`);
+                      const [list, uq] = await Promise.all([
+                        J(`/api/admin/decorations?userId=${encodeURIComponent(u.id)}`),
+                        J(`/api/admin/decorations?unique=1`),
+                      ]);
                       setUserDecos(Array.isArray(list) ? list : []);
+                      setUniqueOwners(uq && !uq.error ? uq : {});
                     }}
                   >
-                    🎨 إطارات JoJo
+                    🎨 إطارات حصرية
                   </button>
                 )}
                 {isSuper && !lockedAdmin && u.id !== me.id && (
@@ -1596,7 +1601,7 @@ export default function Admin({ me, initialTab = "" }) {
           {isSuper && decoGrant && (
             <div className="box" style={{ borderColor: "#facc15", marginTop: 14 }}>
               <div className="row" style={{ margin: "0 0 8px", justifyContent: "space-between" }}>
-                <h4 style={{ margin: 0, color: "#facc15" }}>🎁 إعطاء إطارات JoJo لـ {decoGrant.userName}</h4>
+                <h4 style={{ margin: 0, color: "#facc15" }}>🎁 إعطاء إطارات حصرية (JoJo & JJK) لـ {decoGrant.userName}</h4>
                 <button type="button" className="btn g s" onClick={() => setDecoGrant(null)}>✕ إغلاق</button>
               </div>
               <div className="row">
@@ -1604,10 +1609,21 @@ export default function Admin({ me, initialTab = "" }) {
                   value={decoGrant.frameKey}
                   onChange={(e) => setDecoGrant({ ...decoGrant, frameKey: e.target.value })}
                 >
-                  <option value="ALL">⭐ جميع إطارات JoJo (10 إطارات)</option>
-                  {PAID_FRAME_KEYS.map((k) => (
-                    <option key={k} value={k}>{FRAMES[k]?.n || k}</option>
-                  ))}
+                  <option value="ALL">⭐ جميع الإطارات الحصرية المتاحة ({PAID_FRAME_KEYS.length} إطار)</option>
+                  {PAID_FRAME_KEYS.map((k) => {
+                    const isUq = UNIQUE_FRAME_KEYS.includes(k);
+                    const owner = isUq ? uniqueOwners[k] : null;
+                    const suffix = isUq
+                      ? owner
+                        ? ` — [1/1 مملوك لـ ${owner.userName}]`
+                        : " — [1/1 حصري لشخص واحد]"
+                      : "";
+                    return (
+                      <option key={k} value={k}>
+                        {FRAMES[k]?.n || k}{suffix}
+                      </option>
+                    );
+                  })}
                 </select>
                 <label className="row" style={{ margin: 0, gap: 5, fontSize: 13 }}>
                   <input
@@ -1642,9 +1658,14 @@ export default function Admin({ me, initialTab = "" }) {
                   onClick={async () => {
                     const r = await J("/api/admin/decorations", "POST", decoGrant);
                     if (r?.error) return say(r.error, true);
-                    say(`✅ تم فتح الإطار لـ ${decoGrant.userName} (${r.durationLabel})`);
-                    const list = await J(`/api/admin/decorations?userId=${encodeURIComponent(decoGrant.userId)}`);
+                    const skippedNote = r.skipped?.length ? ` (تم تخطي: ${r.skipped.join("، ")})` : "";
+                    say(`✅ تم فتح ${r.count > 1 ? r.count + " إطارات" : "الإطار"} لـ ${decoGrant.userName} (${r.durationLabel})${skippedNote}`);
+                    const [list, uq] = await Promise.all([
+                      J(`/api/admin/decorations?userId=${encodeURIComponent(decoGrant.userId)}`),
+                      J(`/api/admin/decorations?unique=1`),
+                    ]);
                     setUserDecos(Array.isArray(list) ? list : []);
+                    setUniqueOwners(uq && !uq.error ? uq : {});
                   }}
                 >
                   🎁 تفعيل الآن
@@ -1668,6 +1689,8 @@ export default function Admin({ me, initialTab = "" }) {
                             const r = await J(`/api/admin/decorations?userId=${encodeURIComponent(decoGrant.userId)}&frameKey=${encodeURIComponent(d.frameKey)}`, "DELETE");
                             if (r?.error) return say(r.error, true);
                             setUserDecos((cur) => cur.filter((x) => x.frameKey !== d.frameKey));
+                            const uq = await J(`/api/admin/decorations?unique=1`);
+                            setUniqueOwners(uq && !uq.error ? uq : {});
                             say("تم سحب الإطار");
                           }}
                         >
@@ -1682,7 +1705,9 @@ export default function Admin({ me, initialTab = "" }) {
                       onClick={async () => {
                         await J(`/api/admin/decorations?userId=${encodeURIComponent(decoGrant.userId)}&frameKey=ALL`, "DELETE");
                         setUserDecos([]);
-                        say("تم سحب جميع إطارات JoJo");
+                        const uq = await J(`/api/admin/decorations?unique=1`);
+                        setUniqueOwners(uq && !uq.error ? uq : {});
+                        say("تم سحب جميع الإطارات المدفوعة");
                       }}
                     >
                       سحب الكل

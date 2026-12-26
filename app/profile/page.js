@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, isStaff, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys } from "@/lib/perks.mjs";
+import { UNIQUE_FRAME_KEYS } from "@/lib/themes";
 import ProfileForm from "@/components/ProfileForm";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function Profile() {
   const perks = profilePerks(u, tier);
   const staff = isStaff(u) || isAdmin(u);
 
-  const [initialWorks, decoRows] = await Promise.all([
+  const [initialWorks, decoRows, uniqueRows, pendingUniquePays] = await Promise.all([
     db.work
       .findMany({
         where: { userId: u.id },
@@ -29,9 +30,50 @@ export default async function Profile() {
         select: { frameKey: true, expiresAt: true },
       })
       .catch(() => []),
+    db.userDecoration
+      .findMany({
+        where: { frameKey: { in: UNIQUE_FRAME_KEYS } },
+        select: { frameKey: true, userId: true, expiresAt: true },
+      })
+      .catch(() => []),
+    db.payment
+      .findMany({
+        where: {
+          kind: "decoration",
+          status: "pending",
+          OR: UNIQUE_FRAME_KEYS.map((k) => ({ ref: { startsWith: `DECO:${k}|` } })),
+        },
+        select: { userId: true, ref: true },
+      })
+      .catch(() => []),
   ]);
 
   const nowTs = Date.now();
+  const takenUnique = {};
+  for (const r of uniqueRows) {
+    if (r.expiresAt && new Date(r.expiresAt).getTime() <= nowTs) continue;
+    takenUnique[r.frameKey] = {
+      taken: true,
+      byMe: r.userId === u.id,
+      pending: false,
+      pendingByMe: false,
+      expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
+    };
+  }
+  for (const p of pendingUniquePays) {
+    const m = String(p.ref || "").match(/^DECO:([a-z0-9_]+)\|/i);
+    if (!m) continue;
+    const fk = m[1];
+    if (takenUnique[fk]?.taken) continue;
+    takenUnique[fk] = {
+      taken: false,
+      byMe: false,
+      pending: true,
+      pendingByMe: p.userId === u.id,
+      expiresAt: null,
+    };
+  }
+
   const activeDecos = decoRows
     .filter((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > nowTs)
     .map((r) => ({ frameKey: r.frameKey, expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null }));
@@ -76,6 +118,7 @@ export default async function Profile() {
       perks={perks}
       stats={stats}
       activeDecorations={activeDecos}
+      takenUnique={takenUnique}
       payNumber={process.env.PAY_NUMBER || "01556582484"}
       initialWorks={JSON.parse(JSON.stringify(initialWorks))}
     />

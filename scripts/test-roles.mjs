@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { can, effectiveRole, isAllowedAdminEmail, ROLES, ASSIGNABLE_ROLES } from "../lib/roles.mjs";
-import { activePaidKeys, isFrameAllowed, profilePerks } from "../lib/perks.mjs";
+import { activePaidKeys, isFrameAllowed, profilePerks, UNIQUE_DECO_KEYS } from "../lib/perks.mjs";
 
 const ENV = "mhanedeman@gmail.com";
 let n = 0;
@@ -99,15 +99,24 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
     assert.equal(p.themes.length, 20);
     assert.equal(p.socialKeys.length, 4);
   }
-  // Super Admin gets ALL 10 free + 17 Premium + 10 paid JoJo frames FREE (37 total)!
-  assert.equal(pAdmin.frames.length, 37);
+  // Super Admin gets ALL 10 free + 17 Premium + 16 paid JoJo/JJK frames FREE (43 total)!
+  assert.equal(pAdmin.frames.length, 43);
   assert.equal(pAdmin.frames.includes("jojo_jotaro"), true);
   assert.equal(pAdmin.frames.includes("jojo_dio"), true);
+  assert.equal(pAdmin.frames.includes("jojo_joseph_egypt"), true);
+  assert.equal(pAdmin.frames.includes("jojo_kars"), true);
+  assert.equal(pAdmin.frames.includes("jjk_toji"), true);
+  assert.equal(pAdmin.frames.includes("jjk_gojo"), true);
+  assert.equal(pAdmin.frames.includes("jjk_maki"), true);
+  assert.equal(pAdmin.frames.includes("jjk_yuji"), true);
+  assert.equal(UNIQUE_DECO_KEYS.includes("jjk_toji"), true);
   assert.equal(pLite.frames.length, 13); // 10 free + 3 Lite
   assert.equal(pPlus.frames.length, 17); // +4 Plus
   assert.equal(pMax.frames.length, 22);  // +5 Max
   assert.equal(pVip.frames.length, 27);  // +5 Annual VIP (all 17 PNG decorations!)
-  assert.equal(pVip.frames.includes("jojo_jotaro"), false); // Paid JoJo frames NOT free even for VIP
+  assert.equal(pVip.frames.includes("jojo_jotaro"), false); // Paid frames NOT free even for VIP
+  assert.equal(pVip.frames.includes("jjk_toji"), false);
+  assert.equal(pVip.frames.includes("jjk_gojo"), false);
   assert.equal(pLite.frames.includes("deco_sakura"), true);
   assert.equal(pLite.frames.includes("deco_fangs"), false);
   assert.equal(pPlus.frames.includes("deco_fangs"), true);
@@ -130,7 +139,10 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
   assert.equal(isFrameAllowed("jojo_dio", user, 0, owned, ENV), true);
   assert.equal(isFrameAllowed("jojo_bruno", user, 0, owned, ENV), true);
   assert.equal(isFrameAllowed("jojo_kira", user, 0, owned, ENV), false);
+  assert.equal(isFrameAllowed("jjk_toji", user, 0, owned, ENV), false);
+  assert.equal(isFrameAllowed("jjk_toji", user, 0, ["jjk_toji"], ENV), true);
   assert.equal(isFrameAllowed("jojo_jotaro", superAdmin, 0, [], ENV), true);
+  assert.equal(isFrameAllowed("jjk_toji", superAdmin, 0, [], ENV), true);
   assert.equal(pAdmin.canCustomTitle, true);
   assert.equal(pMini.canCustomTitle, true);
   assert.equal(pUser.canCustomTitle, false);
