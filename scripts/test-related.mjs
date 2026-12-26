@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { extractFranchiseStem, findRelatedAnime, inferVideoMime } from "../lib/related.mjs";
+
+let n = 0;
+const t = async (name, fn) => { await fn(); n++; console.log("✓", name); };
+
+await t("extractFranchiseStem strips part and season suffixes", () => {
+  assert.equal(extractFranchiseStem("جوجو الجزء 1"), "جوجو");
+  assert.equal(extractFranchiseStem("جوجو الجزء 2"), "جوجو");
+  assert.equal(extractFranchiseStem("JoJo Part 3"), "jojo");
+  assert.equal(extractFranchiseStem("Attack on Titan Season 2"), "attack on titan");
+});
+
+await t("findRelatedAnime prioritizes seriesGroup and matching titles before same category", () => {
+  const cur = { id: "a1", title: "جوجو الجزء 1", orig: "JoJo Part 1", seriesGroup: "", category: "أكشن", year: 2012 };
+  const all = [
+    cur,
+    { id: "a2", title: "جوجو الجزء 2", orig: "JoJo Part 2", seriesGroup: "", category: "أكشن", year: 2013 },
+    { id: "a3", title: "ناروتو", orig: "Naruto", seriesGroup: "", category: "أكشن", year: 2002 },
+    { id: "a4", title: "فيلم رومانسي", orig: "Love", seriesGroup: "", category: "رومانسي", year: 2020 },
+  ];
+  const res = findRelatedAnime(cur, all, 10);
+  assert.equal(res.length, 2);
+  assert.equal(res[0].id, "a2");
+  assert.equal(res[0]._relation, "part");
+  assert.equal(res[1].id, "a3");
+  assert.equal(res[1]._relation, "similar");
+
+  const g1 = { id: "g1", title: "مغامرة غريبة", orig: "Stardust", seriesGroup: "JJBA", category: "خيال" };
+  const g2 = { id: "g2", title: "الماس لا ينكسر", orig: "Diamond", seriesGroup: "JJBA", category: "أكشن" };
+  const gRes = findRelatedAnime(g1, [g1, g2], 10);
+  assert.equal(gRes.length, 1);
+  assert.equal(gRes[0].id, "g2");
+  assert.equal(gRes[0]._relation, "part");
+});
+
+await t("inferVideoMime maps extensions cleanly", () => {
+  assert.equal(inferVideoMime("", "ep1.mp4"), "video/mp4");
+  assert.equal(inferVideoMime("", "ep1.webm"), "video/webm");
+  assert.equal(inferVideoMime("video/webm", "x"), "video/webm");
+});
+
+console.log(`\nكل اختبارات الحلقات والأنمي المرتبط نجحت (${n})`);

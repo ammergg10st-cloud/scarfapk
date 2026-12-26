@@ -11,7 +11,7 @@ export const POST = guard(async (req) => {
   const me = await needPerm("anime:create");
   const b = await req.json();
   if (!b.title?.trim()) return Response.json({ error: "اكتب الاسم" }, { status: 400 });
-  const a = await db.anime.create({ data: { title: b.title.trim(), orig: b.orig || "", description: b.description || "", year: b.year ? +b.year : null, category: b.category || "أكشن", type: b.type || "series", status: b.status || "مستمر", cover: b.cover || "" } });
+  const a = await db.anime.create({ data: { title: b.title.trim(), orig: b.orig || "", seriesGroup: String(b.seriesGroup || "").trim().slice(0, 100), description: b.description || "", year: b.year ? +b.year : null, category: b.category || "أكشن", type: b.type || "series", status: b.status || "مستمر", cover: b.cover || "" } });
   await notifyNewContent({ title: a.title, body: `${a.category} • ${a.type === "movie" ? "فيلم" : "مسلسل"} جديد على Scarf`, link: `/anime/${a.id}`, kind: "anime" });
   await logActivity({ user: me, action: "create", entityType: "anime", entityId: a.id, title: a.title, details: `${a.category} • ${a.type === "movie" ? "فيلم" : "مسلسل"}` });
   return Response.json(a);

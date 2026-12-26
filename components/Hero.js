@@ -33,26 +33,38 @@ export default function Hero({ firstAnimeId }) {
     }
   }
 
+  const preventSelect = (e) => e.preventDefault();
+
   return (
     <section className="hero" ref={ref} onMouseMove={onMove} onMouseLeave={onLeave}>
       <div className="hc">
-        <div style={{ position: "relative", display: "inline-flex", justifyContent: "center" }}>
+        <div
+          className="no-sel"
+          style={{ position: "relative", display: "inline-flex", justifyContent: "center" }}
+          onMouseDown={preventSelect}
+          onDragStart={preventSelect}
+          onContextMenu={preventSelect}
+        >
           <img
-            className="wm"
+            className="wm no-sel"
             src="/wordmark.png"
             alt="Scarf"
+            draggable={false}
             style={{ cursor: "pointer" }}
+            onMouseDown={preventSelect}
+            onDragStart={preventSelect}
+            onContextMenu={preventSelect}
             onClick={onLogoTap}
             title="اضغط عليّ! ✨"
           />
           {fx && (
-            <span key={fx.id} className="s-sound-tag" style={{ bottom: -16, fontSize: 12 }}>
+            <span key={fx.id} className="s-sound-tag no-sel" style={{ bottom: -16, fontSize: 12 }}>
               {fx.name}
             </span>
           )}
         </div>
-        <h1>Anime Dubbing Studio</h1>
-        <span>أصواتنا .. تحيي عالمك المفضل</span>
+        <h1 className="no-sel">Anime Dubbing Studio</h1>
+        <span className="no-sel">أصواتنا .. تحيي عالمك المفضل</span>
         <div className="cta">
           <Link className="btn p" href={firstAnimeId ? `/anime/${firstAnimeId}` : "/?sort=latest"}>
             ابدأ المشاهدة

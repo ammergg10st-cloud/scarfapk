@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { useInstall } from "./InstallProvider";
 import NotifBell from "./NotifBell";
 import ScarfIcon from "./ScarfIcon";
 
@@ -20,7 +19,6 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
-  const { triggerInstall, installed } = useInstall();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState(params.get("q") || "");
   const [liveDiscord, setLiveDiscord] = useState(discord || null);
@@ -32,8 +30,40 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
   useEffect(() => {
     const onDiscord = (e) => setLiveDiscord(e.detail || null);
     window.addEventListener("scarf-discord-updated", onDiscord);
-    return () => window.removeEventListener("scarf-discord-updated", onDiscord);
+
+    const refreshDiscord = async () => {
+      try {
+        const r = await fetch("/api/settings/discord", { cache: "no-store" });
+        if (!r.ok) return;
+        const j = await r.json().catch(() => null);
+        if (!j) return;
+        setLiveDiscord(j.enabled && j.url ? { url: j.url, label: j.label || "ديسكورد التيم" } : null);
+      } catch {}
+    };
+
+    const onVis = () => {
+      if (document.visibilityState === "visible") refreshDiscord();
+    };
+    window.addEventListener("focus", refreshDiscord);
+    document.addEventListener("visibilitychange", onVis);
+    const timer = setInterval(refreshDiscord, 20000);
+
+    return () => {
+      window.removeEventListener("scarf-discord-updated", onDiscord);
+      window.removeEventListener("focus", refreshDiscord);
+      document.removeEventListener("visibilitychange", onVis);
+      clearInterval(timer);
+    };
   }, []);
+
+  useEffect(() => {
+    fetch("/api/settings/discord", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j) setLiveDiscord(j.enabled && j.url ? { url: j.url, label: j.label || "ديسكورد التيم" } : null);
+      })
+      .catch(() => {});
+  }, [pathname, user?.id]);
 
   const cat = params.get("cat") || "";
   const type = params.get("type") || "";
@@ -61,7 +91,7 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
         <button className="ib" aria-label="القائمة" onClick={() => setOpen((v) => !v)}>
           ☰
         </button>
-        <Link href="/" className="brand" onClick={close} aria-label="Scarf">
+        <Link href="/" className="brand no-sel" onClick={close} onMouseDown={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()} aria-label="Scarf">
           <ScarfIcon size={38} sound />
         </Link>
         <form className="hsearch" onSubmit={onSearch}>
@@ -86,14 +116,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
             </a>
           )}
           <NotifBell signedIn={!!user} />
-          <Link href="/premium#donate" className="don" title="ادعم Scarf" aria-label="تبرع">
+          <Link href="/premium#donate" className="don no-sel" title="ادعم Scarf" aria-label="تبرع">
             💖
           </Link>
-          {!installed && (
-            <button className="btn g s ins-only" onClick={triggerInstall}>
-              ⬇ تثبيت
-            </button>
-          )}
           {user && (
             <span className="chip in">
               {user.photo ? <img src={user.photo} alt="" /> : "👤"} {tier ? "👑 " : ""}

@@ -45,6 +45,7 @@ model Anime {
   id          String     @id @default(cuid())
   title       String
   orig        String     @default("")
+  seriesGroup String     @default("")
   description String     @default("")
   year        Int?
   category    String     @default("أكشن")
@@ -59,26 +60,38 @@ model Anime {
   ratings     Rating[]
 }
 model Episode {
-  id        String     @id @default(cuid())
-  animeId   String
-  anime     Anime      @relation(fields: [animeId], references: [id], onDelete: Cascade)
-  season    Int        @default(1)
-  num       Int
-  title        String     @default("")
-  description  String     @default("")
-  videoUrl     String     @default("")
-  hqUrl        String     @default("")
-  streamUid    String     @default("")
-  uploadStatus String     @default("ready")
-  uploadError  String     @default("")
-  uploadUrl    String     @default("")
-  thumbnailUrl String     @default("")
-  hlsUrl       String     @default("")
+  id           String         @id @default(cuid())
+  animeId      String
+  anime        Anime          @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  season       Int            @default(1)
+  num          Int
+  title        String         @default("")
+  description  String         @default("")
+  videoUrl     String         @default("")
+  hqUrl        String         @default("")
+  streamUid    String         @default("")
+  uploadStatus String         @default("ready")
+  uploadError  String         @default("")
+  uploadUrl    String         @default("")
+  thumbnailUrl String         @default("")
+  hlsUrl       String         @default("")
+  mimeType     String         @default("")
+  sizeBytes    Int            @default(0)
+  hasChunks    Boolean        @default(false)
   duration     Float?
-  hidden       Boolean    @default(false)
-  publishAt    DateTime   @default(now())
-  createdAt DateTime   @default(now())
-  progress  Progress[]
+  hidden       Boolean        @default(false)
+  publishAt    DateTime       @default(now())
+  createdAt    DateTime       @default(now())
+  progress     Progress[]
+  chunks       EpisodeChunk[]
+}
+model EpisodeChunk {
+  id        String  @id @default(cuid())
+  episodeId String
+  episode   Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  idx       Int
+  data      String
+  @@unique([episodeId, idx])
 }
 model Favorite {
   userId  String

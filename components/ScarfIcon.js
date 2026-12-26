@@ -29,6 +29,10 @@ export default function ScarfIcon({ size = 40, interactive = true, sound = true,
     wrapRef.current.style.setProperty("--my", "0px");
   }
 
+  function preventSelect(e) {
+    e.preventDefault();
+  }
+
   function onBurst() {
     if (!interactive) return;
     const id = Date.now();
@@ -57,24 +61,34 @@ export default function ScarfIcon({ size = 40, interactive = true, sound = true,
   return (
     <span
       ref={wrapRef}
-      className={`s-icon ${burst ? "pop" : ""} ${className}`}
+      className={`s-icon no-sel ${burst ? "pop" : ""} ${className}`}
       style={{ width: size, height: size }}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
+      onMouseDown={preventSelect}
+      onDragStart={preventSelect}
+      onContextMenu={preventSelect}
       onClick={onBurst}
     >
       <span className="s-ring" aria-hidden="true" />
       {burst > 0 && <span key={burst} className="s-wave" aria-hidden="true" />}
-      <img src="/icons/icon-192.png" alt="Scarf" className="s-img" draggable={false} />
+      <img
+        src="/icons/icon-192.png"
+        alt="Scarf"
+        className="s-img no-sel"
+        draggable={false}
+        onMouseDown={preventSelect}
+        onDragStart={preventSelect}
+      />
       {soundLabel && (
-        <span key={soundLabel.id} className="s-sound-tag" aria-hidden="true">
+        <span key={soundLabel.id} className="s-sound-tag no-sel" aria-hidden="true">
           {soundLabel.text}
         </span>
       )}
       {sparks.map((s) => (
         <span
           key={s.key}
-          className="s-spark"
+          className="s-spark no-sel"
           style={{ "--dx": s.dx, "--dy": s.dy }}
           aria-hidden="true"
         >

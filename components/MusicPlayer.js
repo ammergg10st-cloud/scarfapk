@@ -3,6 +3,82 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatTime, getEmbedInfo } from "@/lib/music.mjs";
 
+const Ic = ({ size = 18, children }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+
+const IcShuffle = () => (
+  <Ic size={17}>
+    <polyline points="16 3 21 3 21 8" />
+    <line x1="4" y1="20" x2="21" y2="3" />
+    <polyline points="21 16 21 21 16 21" />
+    <line x1="15" y1="15" x2="21" y2="21" />
+    <line x1="4" y1="4" x2="9" y2="9" />
+  </Ic>
+);
+const IcPrev = () => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M6 5h2v14H6V5zm3.5 7 9.5 7V5l-9.5 7z" />
+  </svg>
+);
+const IcNext = () => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M16 5h2v14h-2V5zM5 19l9.5-7L5 5v14z" />
+  </svg>
+);
+const IcPlay = () => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" style={{ transform: "translateX(1px)" }} aria-hidden="true">
+    <path d="M6 4.5v15l13-7.5-13-7.5z" />
+  </svg>
+);
+const IcPause = () => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <rect x="6" y="4.5" width="4.5" height="15" rx="1.4" />
+    <rect x="13.5" y="4.5" width="4.5" height="15" rx="1.4" />
+  </svg>
+);
+const IcRepeat = ({ one }) => (
+  <Ic size={17}>
+    <polyline points="17 1 21 5 17 9" />
+    <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+    <polyline points="7 23 3 19 7 15" />
+    <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+    {one && <text x="12" y="15" textAnchor="middle" fontSize="8" fill="currentColor" stroke="none" fontWeight="800">1</text>}
+  </Ic>
+);
+const IcLyrics = () => (
+  <Ic size={17}>
+    <path d="M4 6h16M4 12h10M4 18h13" />
+    <circle cx="19" cy="17" r="2.2" fill="currentColor" stroke="none" />
+  </Ic>
+);
+const IcVol = ({ muted, low }) => (
+  <Ic size={17}>
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
+    {muted ? (
+      <>
+        <line x1="22" y1="9" x2="16" y2="15" />
+        <line x1="16" y1="9" x2="22" y2="15" />
+      </>
+    ) : low ? (
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+    ) : (
+      <>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+        <path d="M19 5a9.5 9.5 0 0 1 0 14" />
+      </>
+    )}
+  </Ic>
+);
+const IcClose = () => (
+  <Ic size={16}>
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </Ic>
+);
+
 export default function MusicPlayer() {
   const audioRef = useRef(null);
   const videoRef = useRef(null);
@@ -21,6 +97,11 @@ export default function MusicPlayer() {
   const embed = getEmbedInfo(t?.url);
   const isVideo = !embed && (Boolean(t?.isVideo) || /^data:video\//i.test(t?.url || "") || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(t?.url || ""));
   const activeEl = () => (embed ? null : isVideo ? videoRef.current : audioRef.current);
+
+  useEffect(() => {
+    document.body.classList.toggle("has-player", Boolean(t));
+    return () => document.body.classList.remove("has-player");
+  }, [Boolean(t)]);
 
   const emitState = (trackId, isPlay, time = 0, dur = 0) => {
     window.dispatchEvent(
@@ -159,6 +240,16 @@ export default function MusicPlayer() {
     setErrMsg("تعذر تشغيل هذا الملف الصوتي — تأكد من سلامة الملف أو الرابط.");
   };
 
+  const togglePlayback = () => {
+    const el = activeEl();
+    if (!el) return;
+    if (playing) el.pause();
+    else {
+      setErrMsg("");
+      el.play().catch(onError);
+    }
+  };
+
   const closePlayer = () => {
     if (audioRef.current) { audioRef.current.pause(); audioRef.current.removeAttribute("src"); }
     if (videoRef.current) { videoRef.current.pause(); videoRef.current.removeAttribute("src"); }
@@ -169,6 +260,7 @@ export default function MusicPlayer() {
   };
 
   const pct = duration > 0 ? Math.min(100, (curTime / duration) * 100) : 0;
+  const volPct = (muted ? 0 : volume) * 100;
 
   return (
     <>
@@ -198,35 +290,13 @@ export default function MusicPlayer() {
         onLoadedMetadata={onTime}
         onEnded={() => go(1, true)}
         onError={onError}
-        style={{
-          display: t && isVideo && showVid ? "block" : "none",
-          position: "fixed",
-          bottom: 92,
-          insetInlineEnd: 14,
-          width: "min(290px, 80vw)",
-          maxHeight: 175,
-          zIndex: 42,
-          borderRadius: 14,
-          border: "1px solid var(--cyan)",
-          boxShadow: "0 14px 36px #000d",
-          background: "#000",
-        }}
+        className="sp-float-vid"
+        style={{ display: t && isVideo && showVid ? "block" : "none" }}
       />
       {t && embed && showVid && (
         <div
-          style={{
-            position: "fixed",
-            bottom: 92,
-            insetInlineEnd: 14,
-            width: "min(340px, 88vw)",
-            height: embed.kind === "soundcloud" ? 132 : 196,
-            zIndex: 42,
-            borderRadius: 14,
-            overflow: "hidden",
-            border: "1px solid var(--cyan)",
-            boxShadow: "0 14px 36px #000d",
-            background: "#000",
-          }}
+          className="sp-float-vid"
+          style={{ height: embed.kind === "soundcloud" ? 132 : 186 }}
         >
           <iframe
             key={t.id}
@@ -239,22 +309,29 @@ export default function MusicPlayer() {
         </div>
       )}
       {t && (
-        <div className="sp-player">
+        <div className="sp-player" role="region" aria-label="مشغل الموسيقى">
+          {/* Thin top ambient progress bar (great on mobile!) */}
+          <div className="sp-p-top-bar" aria-hidden="true">
+            <i style={{ width: `${pct}%` }} />
+          </div>
+
           {errMsg && (
             <div className="sp-err">
               <span>{errMsg}</span>
-              <button type="button" onClick={() => setErrMsg("")} aria-label="إغلاق">✕</button>
+              <button type="button" onClick={() => setErrMsg("")} aria-label="إغلاق">
+                <IcClose />
+              </button>
             </div>
           )}
 
-          {/* Track Info (click to open song & lyrics page) */}
-          <Link href={`/music/${t.id}`} className="sp-p-left" title="افتح صفحة الأغنية والكلمات والتعليقات">
-            <div className="sp-art" style={{ width: 46, height: 46, borderRadius: 10 }}>
-              {t.cover ? <img src={t.cover} alt={t.title} /> : <span>{isVideo ? "🎬" : "♪"}</span>}
+          {/* Track Info */}
+          <Link href={`/music/${t.id}`} className="sp-p-left no-sel" title="افتح صفحة الأغنية والكلمات والتعليقات">
+            <div className={"sp-art sp-p-art" + (playing ? " spin" : "")}>
+              {t.cover ? <img src={t.cover} alt={t.title} draggable={false} /> : <span>{isVideo ? "🎬" : "♪"}</span>}
             </div>
             <div className="sp-p-text">
               <b>{t.title}</b>
-              <span>{t.artist || t.album || "اضغط للكلمات والتعليقات"}</span>
+              <span>{t.artist || t.album || "Scarf Studio"}</span>
             </div>
             {playing && (
               <span className="sp-eq" aria-hidden="true">
@@ -270,49 +347,47 @@ export default function MusicPlayer() {
             <div className="sp-p-btns">
               <button
                 type="button"
-                className={"sp-ico" + (q.shuffle ? " on" : "")}
+                className={"sp-ico sp-desk-only" + (q.shuffle ? " on" : "")}
                 onClick={() => setQ((cur) => ({ ...cur, shuffle: !cur.shuffle }))}
                 title="تشغيل عشوائي"
               >
-                🔀
+                <IcShuffle />
               </button>
-              <button type="button" className="sp-ico" onClick={() => go(-1)} title="السابق">⏮</button>
+              <button type="button" className="sp-ico sp-desk-only" onClick={() => go(-1)} title="السابق">
+                <IcPrev />
+              </button>
               <button
                 type="button"
                 className="sp-play-btn"
-                onClick={() => {
-                  const el = activeEl();
-                  if (!el) return;
-                  if (playing) el.pause();
-                  else {
-                    setErrMsg("");
-                    el.play().catch(onError);
-                  }
-                }}
+                onClick={togglePlayback}
                 title={playing ? "إيقاف مؤقت" : "تشغيل"}
+                aria-label={playing ? "إيقاف مؤقت" : "تشغيل"}
               >
-                {loading ? "…" : playing ? "❚❚" : "▶"}
+                {loading ? <span className="sp-spin-dot" /> : playing ? <IcPause /> : <IcPlay />}
               </button>
-              <button type="button" className="sp-ico" onClick={() => go(1)} title="التالي">⏭</button>
+              <button type="button" className="sp-ico" onClick={() => go(1)} title="التالي" aria-label="التالي">
+                <IcNext />
+              </button>
               <button
                 type="button"
-                className={"sp-ico" + (repeat !== "off" ? " on" : "")}
+                className={"sp-ico sp-desk-only" + (repeat !== "off" ? " on" : "")}
                 onClick={() => setRepeat((r) => (r === "off" ? "all" : r === "all" ? "one" : "off"))}
                 title={repeat === "one" ? "تكرار المقطع" : repeat === "all" ? "تكرار القائمة" : "بدون تكرار"}
               >
-                {repeat === "one" ? "🔂" : "🔁"}
+                <IcRepeat one={repeat === "one"} />
               </button>
             </div>
             <div className="sp-p-seek">
               <span>{formatTime(curTime)}</span>
               <input
                 type="range"
+                className="sp-slider"
                 min={0}
                 max={100}
                 step={0.1}
                 value={pct}
                 aria-label="شريط التقدم"
-                style={{ background: `linear-gradient(90deg,var(--cyan) ${pct}%,#ffffff26 ${pct}%)` }}
+                style={{ background: `linear-gradient(90deg,var(--cyan) 0%,var(--pink) ${pct}%,#ffffff24 ${pct}%)` }}
                 onChange={(e) => {
                   const el = activeEl();
                   if (el && Number.isFinite(el.duration) && el.duration > 0) {
@@ -326,35 +401,41 @@ export default function MusicPlayer() {
 
           {/* Right Controls */}
           <div className="sp-p-right">
-            <Link href={`/music/${t.id}`} className="sp-ico" title="الكلمات والتعليقات">📜</Link>
+            <Link href={`/music/${t.id}`} className="sp-ico" title="الكلمات والتعليقات" aria-label="الكلمات">
+              <IcLyrics />
+            </Link>
             {(isVideo || embed) && (
               <button
                 type="button"
-                className="btn g s"
+                className="btn g s sp-desk-only"
                 onClick={() => setShowVid((v) => !v)}
-                style={{ padding: "4px 8px", fontSize: 11 }}
+                style={{ padding: "4px 10px", fontSize: 11 }}
               >
                 {showVid ? (embed ? "إخفاء" : "صوت") : (embed ? embed.label : "فيديو")}
               </button>
             )}
             <div className="sp-vol">
-              <button type="button" className="sp-ico" onClick={() => setMuted((m) => !m)} title="كتم الصوت">
-                {muted || volume === 0 ? "🔇" : volume < 0.5 ? "🔉" : "🔊"}
+              <button type="button" className="sp-ico" onClick={() => setMuted((m) => !m)} title="كتم الصوت" aria-label="كتم الصوت">
+                <IcVol muted={muted || volume === 0} low={volume < 0.5} />
               </button>
               <input
                 type="range"
+                className="sp-slider"
                 min={0}
                 max={1}
                 step={0.02}
                 value={muted ? 0 : volume}
                 aria-label="مستوى الصوت"
+                style={{ background: `linear-gradient(90deg,var(--cyan) 0%,var(--accent2) ${volPct}%,#ffffff24 ${volPct}%)` }}
                 onChange={(e) => {
                   setMuted(false);
                   setVolume(Number(e.target.value));
                 }}
               />
             </div>
-            <button type="button" className="sp-ico" onClick={closePlayer} title="إغلاق المشغل">✕</button>
+            <button type="button" className="sp-ico sp-close" onClick={closePlayer} title="إغلاق المشغل" aria-label="إغلاق المشغل">
+              <IcClose />
+            </button>
           </div>
         </div>
       )}

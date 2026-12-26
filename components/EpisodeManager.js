@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import * as tus from "tus-js-client";
 import { validVideo } from "@/lib/pure.mjs";
+import { MAX_CHUNKED_VIDEO_BYTES, VIDEO_CHUNK_BYTES } from "@/lib/related.mjs";
 
 const J = (u, m = "GET", b) =>
   fetch(u, { method: m, headers: { "Content-Type": "application/json" }, body: b && JSON.stringify(b) }).then(async (r) => ({
@@ -13,28 +14,133 @@ const LBL = { pending: "في الانتظار", uploading: "جاري الرفع"
 const COL = { ready: "#00e5ff", failed: "#ff5c7a", uploading: "#ffc83d", processing: "#ffc83d", pending: "#888" };
 const dt = (t) => (t ? new Date(new Date(t) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "");
 
+const blobToBase64 = (blob) =>
+  new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = String(r.result || "");
+      const idx = s.indexOf(",");
+      res(idx >= 0 ? s.slice(idx + 1) : s);
+    };
+    r.onerror = () => rej(new Error("تعذر قراءة ملف الفيديو"));
+    r.readAsDataURL(blob);
+  });
+
+function captureVideoThumb(file) {
+  return new Promise((resolve) => {
+    try {
+      const url = URL.createObjectURL(file);
+      const vid = document.createElement("video");
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.preload = "metadata";
+      let done = false;
+      const finish = (out) => {
+        if (done) return;
+        done = true;
+        URL.revokeObjectURL(url);
+        resolve(out);
+      };
+      const timer = setTimeout(() => finish(""), 4500);
+      vid.onloadeddata = () => {
+        try {
+          vid.currentTime = Math.min(2, Math.max(0, (vid.duration || 0) * 0.1));
+        } catch {
+          clearTimeout(timer);
+          finish("");
+        }
+      };
+      vid.onseeked = () => {
+        try {
+          const w = 480;
+          const h = vid.videoWidth && vid.videoHeight ? Math.round((vid.videoHeight / vid.videoWidth) * w) : 270;
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          c.getContext("2d").drawImage(vid, 0, 0, w, h);
+          clearTimeout(timer);
+          finish(c.toDataURL("image/jpeg", 0.72));
+        } catch {
+          clearTimeout(timer);
+          finish("");
+        }
+      };
+      vid.onerror = () => {
+        clearTimeout(timer);
+        finish("");
+      };
+      vid.src = url;
+    } catch {
+      resolve("");
+    }
+  });
+}
+
 function uploadToR2(file, onP) {
   return new Promise(async (res, rej) => {
     const r = await J("/api/upload", "POST", { name: file.name, type: file.type || "video/mp4" });
-    if (!r.ok || !r.uploadUrl) return rej(new Error(r.error || "تعذر تجهيز الرفع"));
+    if (!r.ok || !r.uploadUrl) return rej(Object.assign(new Error(r.error || "تعذر تجهيز الرفع"), { unconfigured: Boolean(r.unconfigured) }));
     const x = new XMLHttpRequest();
     x.open("PUT", r.uploadUrl);
     x.setRequestHeader("Content-Type", file.type || "video/mp4");
     x.upload.onprogress = (e) => e.total && onP(Math.round((e.loaded / e.total) * 100));
     x.onload = () => (x.status < 300 ? res(r.publicUrl) : rej(new Error("فشل رفع الملف إلى التخزين السحابي (HTTP " + x.status + ")")));
-    x.onerror = () => rej(new Error("تعذر الاتصال بـ Cloudflare R2 (راجع إعدادات CORS في الـ Bucket)"));
+    x.onerror = () => rej(new Error("تعذر الاتصال بـ Cloudflare R2"));
     x.send(file);
   });
 }
 
+async function uploadVideoChunked({ file, f, autoThumb, onP }) {
+  if (file.size > MAX_CHUNKED_VIDEO_BYTES) {
+    throw new Error("حجم الفيديو أكبر من 60MB. فعّل Cloudflare R2 أو ضع رابط فيديو مباشر (Drive / YouTube / ok.ru / MP4).");
+  }
+  const init = await J("/api/episodes", "POST", {
+    animeId: f.animeId,
+    season: f.season,
+    num: f.num,
+    title: f.title,
+    description: f.description,
+    publishAt: f.publishAt,
+    thumbnailUrl: f.thumbnailUrl || autoThumb || "",
+    chunked: true,
+    sizeBytes: file.size,
+    mimeType: file.type || "",
+    fileName: file.name || "episode.mp4",
+  });
+  if (!init.ok || !init.id) {
+    throw new Error(init.error || "تعذر إنشاء الحلقة للرفع المباشر");
+  }
+  const totalChunks = Math.max(1, Math.ceil(file.size / VIDEO_CHUNK_BYTES));
+  for (let idx = 0; idx < totalChunks; idx++) {
+    const start = idx * VIDEO_CHUNK_BYTES;
+    const end = Math.min(file.size, start + VIDEO_CHUNK_BYTES);
+    const b64 = await blobToBase64(file.slice(start, end));
+    const done = idx === totalChunks - 1;
+    const res = await J("/api/episodes/chunk", "POST", {
+      episodeId: init.id,
+      idx,
+      data: b64,
+      done,
+      totalBytes: file.size,
+      ...(done && (f.thumbnailUrl || autoThumb) ? { thumbnailUrl: f.thumbnailUrl || autoThumb } : {}),
+    });
+    if (!res.ok) {
+      await J("/api/episodes/" + init.id, "PATCH", { uploadStatus: "failed", uploadError: res.error || "فشل رفع جزء من الفيديو" });
+      throw new Error(res.error || "فشل رفع جزء من الفيديو");
+    }
+    onP(Math.round(((idx + 1) / totalChunks) * 100));
+  }
+  return init.id;
+}
+
 export default function EpisodeManager({ anime, reload }) {
-  const [mode, setMode] = useState("r2");
+  const [mode, setMode] = useState("device");
   const [f, setF] = useState({ animeId: "", season: 1, num: "", title: "", description: "", publishAt: "", videoUrl: "", hqUrl: "", thumbnailUrl: "" });
   const [file, setFile] = useState(null);
   const [msg, setMsg] = useState("");
   const [isErr, setIsErr] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [r2Pct, setR2Pct] = useState(0);
+  const [pct, setPct] = useState(0);
   const [up, setUp] = useState(null);
   const [edit, setEdit] = useState(null);
   const tusRef = useRef(null), poll = useRef(null), pick = useRef(null), pickFor = useRef(null);
@@ -44,10 +150,10 @@ export default function EpisodeManager({ anime, reload }) {
 
   useEffect(() => () => clearInterval(poll.current), []);
   useEffect(() => {
-    const h = (e) => { if (up?.state === "uploading" || (r2Pct > 0 && r2Pct < 100)) { e.preventDefault(); e.returnValue = ""; } };
+    const h = (e) => { if (up?.state === "uploading" || (pct > 0 && pct < 100)) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
-  }, [up?.state, r2Pct]);
+  }, [up?.state, pct]);
 
   function watchProcessing(id) {
     clearInterval(poll.current);
@@ -93,26 +199,41 @@ export default function EpisodeManager({ anime, reload }) {
 
   async function start() {
     setMsg("");
-    if (!f.animeId) return say("اختر الأنمي أولًا (أضفه من أيقونة «➕ إضافة أنمي» لو لم يكن موجودًا)", true);
+    if (!f.animeId) return say("اختر الأنمي أولًا (أضفه من تبويب «➕ الأنمي» لو لم يكن موجودًا)", true);
     if (!f.num || +f.num <= 0) return say("أدخل رقم الحلقة", true);
 
-    if (mode === "r2") {
-      if (!file) return say("اختر ملف الفيديو (MP4 أو WebM)", true);
+    if (mode === "device") {
+      if (!file) return say("اختر ملف الفيديو من جهازك (MP4 أو WebM)", true);
       const bad = validVideo({ name: file.name, type: file.type, size: file.size });
       if (bad) return say(bad, true);
       setBusy(true);
-      setR2Pct(1);
+      setPct(1);
       try {
-        const videoUrl = await uploadToR2(file, setR2Pct);
-        const c = await J("/api/episodes", "POST", { ...f, videoUrl });
-        if (!c.ok) throw new Error(c.error || "تعذر حفظ الحلقة");
+        const autoThumb = f.thumbnailUrl.trim() ? "" : await captureVideoThumb(file);
+        // 1) Try Cloudflare R2 first when configured (unlimited size, fastest CDN)
+        let videoUrl = "";
+        try {
+          videoUrl = await uploadToR2(file, setPct);
+        } catch {
+          videoUrl = "";
+        }
+
+        if (videoUrl) {
+          const c = await J("/api/episodes", "POST", { ...f, videoUrl, thumbnailUrl: f.thumbnailUrl || autoThumb });
+          if (!c.ok) throw new Error(c.error || "تعذر حفظ الحلقة");
+        } else {
+          // 2) Automatic fallback: direct chunked upload (up to 60 MB, streams smoothly with HTTP 206!)
+          say("جاري رفع الفيديو مباشرة من جهازك على أجزاء… لا تغلق الصفحة");
+          await uploadVideoChunked({ file, f, autoThumb, onP: setPct });
+        }
+
         setF({ ...f, num: "", title: "", description: "", videoUrl: "", hqUrl: "", thumbnailUrl: "" });
         setFile(null);
-        setR2Pct(0);
-        say("✅ تم رفع الفيديو ونشر الحلقة وإرسال الإشعار للأعضاء!");
+        setPct(0);
+        say("✅ تم رفع الفيديو ونشر الحلقة بنجاح وإرسال الإشعار للأعضاء!");
         reload();
       } catch (e) {
-        setR2Pct(0);
+        setPct(0);
         say(e.message || "تعذر رفع الفيديو", true);
       }
       setBusy(false);
@@ -162,14 +283,14 @@ export default function EpisodeManager({ anime, reload }) {
       <div className="row" style={{ justifyContent: "space-between", marginTop: 0 }}>
         <h3 style={{ margin: 0 }}>📤 رفع ونشر حلقة</h3>
         <div className="row" style={{ margin: 0 }}>
-          <button type="button" className={"btn s " + (mode === "r2" ? "c" : "g")} onClick={() => { setMode("r2"); setMsg(""); }}>
-            📤 رفع فيديو مباشر (R2 مجاني)
-          </button>
-          <button type="button" className={"btn s " + (mode === "stream" ? "p" : "g")} onClick={() => { setMode("stream"); setMsg(""); }}>
-            ☁ Cloudflare Stream
+          <button type="button" className={"btn s " + (mode === "device" ? "c" : "g")} onClick={() => { setMode("device"); setMsg(""); }}>
+            📤 رفع من الجهاز
           </button>
           <button type="button" className={"btn s " + (mode === "url" ? "c" : "g")} onClick={() => { setMode("url"); setMsg(""); }}>
             🔗 رابط فيديو
+          </button>
+          <button type="button" className={"btn s " + (mode === "stream" ? "p" : "g")} onClick={() => { setMode("stream"); setMsg(""); }}>
+            ☁ Cloudflare Stream
           </button>
         </div>
       </div>
@@ -192,19 +313,23 @@ export default function EpisodeManager({ anime, reload }) {
 
       <textarea style={{ width: "100%", margin: "6px 0" }} rows={2} placeholder="وصف الحلقة (اختياري)" value={f.description} onChange={set("description")} />
 
-      {mode === "r2" && (
+      {mode === "device" && (
         <>
-          <p className="hint" style={{ margin: "4px 0" }}>
-            يرفع الفيديو مباشرة من جهازك إلى <b>Cloudflare R2</b> (مجاني 10GB بدون حد حجم ملفات Vercel!). يحتاج إضافة <code>R2_ACCOUNT_ID</code>, <code>R2_ACCESS_KEY</code>, <code>R2_SECRET_KEY</code>, <code>R2_BUCKET</code>, <code>R2_PUBLIC_URL</code> في Vercel مرة واحدة.
+          <p className="hint" style={{ margin: "4px 0 8px" }}>
+            يرفع الفيديو من جهازك مباشرةً (<b>MP4 / WebM</b>) مع التقاط صورة مصغرة تلقائيًا! يرفع حتى <b>60MB</b> مباشرةً بدون أي إعدادات (أو حجم مفتوح لو Cloudflare R2 مفعّل).
           </p>
           <div className="row">
-            <label className="hint">ملف الفيديو (MP4 / WebM) <input type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={(e) => setFile(e.target.files[0] || null)} /></label>
+            <label className="btn g s file-btn">
+              {file ? `🎬 ${file.name} (${(file.size / 1024 / 1024).toFixed(1)}MB)` : "📂 اختر فيديو MP4 / WebM"}
+              <input type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            </label>
+            {file && <button type="button" className="btn g s" onClick={() => setFile(null)}>إزالة</button>}
             <label className="hint">موعد النشر <input type="datetime-local" value={f.publishAt} onChange={set("publishAt")} /></label>
-            <button className="btn c" disabled={busy} onClick={start}>{busy ? `جاري الرفع ${r2Pct}%` : "🚀 رفع ونشر فورًا"}</button>
+            <button className="btn c" disabled={busy} onClick={start}>{busy ? `جاري الرفع ${pct}%` : "🚀 رفع ونشر فورًا"}</button>
           </div>
-          {r2Pct > 0 && r2Pct < 100 && (
+          {pct > 0 && pct < 100 && (
             <div style={{ background: "#090924", borderRadius: 8, overflow: "hidden", height: 14, margin: "8px 0" }}>
-              <div style={{ width: r2Pct + "%", height: "100%", background: "linear-gradient(90deg,var(--cyan),var(--pink))", transition: "width .25s" }} />
+              <div style={{ width: pct + "%", height: "100%", background: "linear-gradient(90deg,var(--cyan),var(--pink))", transition: "width .25s" }} />
             </div>
           )}
         </>
@@ -225,10 +350,10 @@ export default function EpisodeManager({ anime, reload }) {
 
       {mode === "url" && (
         <>
-          <input style={{ width: "100%", margin: "6px 0" }} placeholder="رابط الفيديو https://... (MP4 / WebM / M3U8 / Google Drive / YouTube / ok.ru)" value={f.videoUrl} onChange={set("videoUrl")} />
+          <input dir="ltr" style={{ width: "100%", margin: "6px 0", textAlign: "left" }} placeholder="رابط الفيديو https://... (MP4 / WebM / M3U8 / Google Drive / YouTube / ok.ru)" value={f.videoUrl} onChange={set("videoUrl")} />
           <div className="row">
-            <input style={{ flex: 1, minWidth: 180 }} placeholder="رابط جودة عالية 1080p (اختياري)" value={f.hqUrl} onChange={set("hqUrl")} />
-            <input style={{ flex: 1, minWidth: 180 }} placeholder="رابط صورة مصغرة (اختياري)" value={f.thumbnailUrl} onChange={set("thumbnailUrl")} />
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط جودة عالية 1080p (اختياري)" value={f.hqUrl} onChange={set("hqUrl")} />
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط صورة مصغرة (اختياري)" value={f.thumbnailUrl} onChange={set("thumbnailUrl")} />
           </div>
           <div className="row">
             <label className="hint">موعد النشر <input type="datetime-local" value={f.publishAt} onChange={set("publishAt")} /></label>
@@ -264,8 +389,8 @@ export default function EpisodeManager({ anime, reload }) {
       <h4>الحلقات المرفوعة ({eps.length})</h4>
       {eps.map((e) => (
         <div key={e.id} className="row" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 8 }}>
-          {e.thumbnailUrl ? (
-            <img src={e.thumbnailUrl} alt="" style={{ width: 80, height: 46, objectFit: "cover", borderRadius: 6 }} />
+          {e.thumbnailUrl || e.a.cover ? (
+            <img src={e.thumbnailUrl || e.a.cover} alt="" style={{ width: 80, height: 46, objectFit: "cover", borderRadius: 6 }} />
           ) : (
             <span style={{ width: 80, height: 46, borderRadius: 6, background: "#090924", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>🧣</span>
           )}
@@ -275,12 +400,13 @@ export default function EpisodeManager({ anime, reload }) {
             <br />
             <span className="hint">
               {new Date(e.publishAt) > new Date() ? "مجدولة • " : ""}
+              {e.sizeBytes > 0 ? `${(e.sizeBytes / 1024 / 1024).toFixed(1)}MB • ` : ""}
               {e.duration ? Math.round(e.duration / 60) + " دقيقة" : ""}
               {e.uploadError ? " • " + e.uploadError : ""}
             </span>
           </div>
           <span className="tag" style={{ borderColor: COL[e.uploadStatus] }}>{LBL[e.uploadStatus] || e.uploadStatus}</span>
-          {e.uploadStatus === "uploading" && !active(e.id) && <button className="btn s p" onClick={() => needFile(e.id, "/api/stream/resume")}>استكمال الرفع</button>}
+          {e.uploadStatus === "uploading" && !active(e.id) && e.streamUid && <button className="btn s p" onClick={() => needFile(e.id, "/api/stream/resume")}>استكمال الرفع</button>}
           {["failed", "pending"].includes(e.uploadStatus) && <button className="btn s p" onClick={() => needFile(e.id, "/api/stream/init")}>إعادة الرفع</button>}
           {e.uploadStatus === "processing" && !active(e.id) && <button className="btn s g" onClick={async () => { await J("/api/stream/sync", "POST", { episodeId: e.id }); reload(); }}>تحديث</button>}
           <button className="btn s g" onClick={() => toggleHide(e)}>{e.hidden ? "👁 إظهار" : "🙈 إخفاء"}</button>
@@ -298,8 +424,8 @@ export default function EpisodeManager({ anime, reload }) {
             <input type="number" style={{ width: 110 }} value={edit.num} onChange={(e) => setEdit({ ...edit, num: e.target.value })} />
             <input style={{ flex: 1 }} placeholder="العنوان" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
           </div>
-          <input style={{ width: "100%", margin: "6px 0" }} placeholder="رابط الفيديو https://... (يُفعّل الحلقة فورًا)" value={edit.videoUrl} onChange={(e) => setEdit({ ...edit, videoUrl: e.target.value })} />
-          <input style={{ width: "100%", margin: "6px 0" }} placeholder="رابط جودة عالية 1080p (اختياري)" value={edit.hqUrl} onChange={(e) => setEdit({ ...edit, hqUrl: e.target.value })} />
+          <input dir="ltr" style={{ width: "100%", margin: "6px 0", textAlign: "left" }} value={edit.videoUrl?.startsWith("/api/episodes/stream/") ? "" : edit.videoUrl} placeholder={edit.videoUrl?.startsWith("/api/episodes/stream/") ? "(فيديو مرفوع من الجهاز — اتركه فارغًا للإبقاء عليه)" : "رابط الفيديو https://..."} onChange={(e) => setEdit({ ...edit, videoUrl: e.target.value })} />
+          <input dir="ltr" style={{ width: "100%", margin: "6px 0", textAlign: "left" }} placeholder="رابط جودة عالية 1080p (اختياري)" value={edit.hqUrl} onChange={(e) => setEdit({ ...edit, hqUrl: e.target.value })} />
           <textarea style={{ width: "100%" }} rows={2} placeholder="الوصف" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
           <div className="row">
             <label className="hint">موعد النشر <input type="datetime-local" value={edit.publishAt} onChange={(e) => setEdit({ ...edit, publishAt: e.target.value })} /></label>

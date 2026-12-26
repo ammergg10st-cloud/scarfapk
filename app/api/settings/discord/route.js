@@ -3,16 +3,21 @@ import { canSeeDiscord, normalizeDiscordUrl } from "@/lib/discord.mjs";
 import { getDiscordConfig, saveDiscordConfig } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 
+const NO_CACHE = { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" };
+
 export const GET = guard(async () => {
   const u = await getUser();
   const cfg = await getDiscordConfig();
   if (isAdmin(u)) {
-    return Response.json(cfg);
+    return Response.json(cfg, { headers: NO_CACHE });
   }
   if (canSeeDiscord(cfg, u)) {
-    return Response.json({ enabled: true, url: cfg.url, label: cfg.label, visibility: cfg.visibility });
+    return Response.json(
+      { enabled: true, url: cfg.url, label: cfg.label, visibility: cfg.visibility },
+      { headers: NO_CACHE }
+    );
   }
-  return Response.json({ enabled: false, url: "" });
+  return Response.json({ enabled: false, url: "" }, { headers: NO_CACHE });
 });
 
 export const PUT = guard(async (req) => {
@@ -24,13 +29,13 @@ export const PUT = guard(async (req) => {
   if (b.enabled && !cleanUrl) {
     return Response.json(
       { error: "ضع رابط ديسكورد صحيح (مثل https://discord.gg/... أو https://discord.com/channels/...)" },
-      { status: 400 }
+      { status: 400, headers: NO_CACHE }
     );
   }
   if (rawUrl && !cleanUrl) {
     return Response.json(
       { error: "رابط الديسكورد غير صالح — تأكد إنه يبدأ بـ https://discord.gg/ أو https://discord.com/" },
-      { status: 400 }
+      { status: 400, headers: NO_CACHE }
     );
   }
 
@@ -43,5 +48,5 @@ export const PUT = guard(async (req) => {
     title: saved.label,
     details: `${saved.enabled ? "مفعّل" : "معطّل"} • الظهور: ${saved.visibility} • محددون: ${saved.allowedUserIds.length}`,
   });
-  return Response.json(saved);
+  return Response.json(saved, { headers: NO_CACHE });
 });

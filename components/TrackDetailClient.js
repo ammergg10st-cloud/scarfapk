@@ -189,18 +189,26 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
   }
 
   const lyricsStage = (
-    <section className={"sp-lyrics-stage" + (fullLyrics ? " full" : "")}>
+    <section className={"sp-lyrics-stage" + (fullLyrics ? " full" : "") + (isPlaying ? " is-playing" : "")}>
       {track.cover && (
         <div className="sp-ly-bg" style={{ backgroundImage: `url(${track.cover})` }} aria-hidden="true" />
       )}
+      <div className="sp-ly-orb a" aria-hidden="true" />
+      <div className="sp-ly-orb b" aria-hidden="true" />
+      <div className="sp-ly-orb c" aria-hidden="true" />
       <div className="sp-ly-tint" aria-hidden="true" />
 
       <div className="sp-ly-top">
         <div className="row" style={{ margin: 0, gap: 8 }}>
           <b style={{ fontSize: fullLyrics ? 16 : 15 }}>📜 {fullLyrics ? track.title : "كلمات الأغنية"}</b>
+          {isPlaying && (
+            <span className="sp-ly-wave" aria-hidden="true">
+              <i /><i /><i /><i /><i />
+            </span>
+          )}
           {parsed.lines.length > 0 && (
             <span className="sp-ly-badge">
-              {parsed.synced ? "● متزامنة بالوقت" : "● تمرير تلقائي مع الأغنية"}
+              {parsed.synced ? "● متزامنة بالوقت" : "● تمرير تلقائي متناغم"}
             </span>
           )}
           {isCurrent && playerState.duration > 0 && (
@@ -277,19 +285,24 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
             }
             const isActive = i === activeIdx;
             const isPast = activeIdx >= 0 && i < activeIdx;
+            const dist = activeIdx >= 0 ? Math.abs(i - activeIdx) : 0;
+            const stateCls = isActive
+              ? " active"
+              : isPast
+              ? (dist === 1 ? " past near" : " past")
+              : activeIdx >= 0
+              ? (dist === 1 ? " next near" : dist >= 4 ? " next far" : " next")
+              : "";
             return (
               <p
                 key={i}
                 ref={(el) => { lineRefs.current[i] = el; }}
                 dir="auto"
                 onClick={() => onLineClick(i)}
-                className={
-                  "sp-ly-line" +
-                  (isActive ? " active" : isPast ? " past" : activeIdx >= 0 ? " next" : "")
-                }
+                className={"sp-ly-line no-sel" + stateCls}
                 title={embed ? undefined : "اضغط للانتقال لهذا السطر"}
               >
-                {line.text}
+                <span className="sp-ly-text">{line.text}</span>
               </p>
             );
           })}
@@ -300,6 +313,11 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
           <p className="hint" style={{ margin: 0 }}>
             لم تتم إضافة كلمات لهذه الأغنية بعد.{canManage ? " اضغط «➕ إضافة الكلمات» لإضافتها الآن." : ""}
           </p>
+        </div>
+      )}
+      {isCurrent && playerState.duration > 0 && (
+        <div className="sp-ly-prog" aria-hidden="true">
+          <i style={{ width: `${Math.min(100, (playerState.curTime / playerState.duration) * 100)}%` }} />
         </div>
       )}
     </section>

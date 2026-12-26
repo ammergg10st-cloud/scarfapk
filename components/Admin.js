@@ -164,7 +164,7 @@ export default function Admin({ me, initialTab = "" }) {
   const [msg, setMsg] = useState("");
   const [isErr, setIsErr] = useState(false);
 
-  const [a, setA] = useState({ title: "", orig: "", description: "", year: "", category: "أكشن", type: "series", status: "مستمر" });
+  const [a, setA] = useState({ title: "", orig: "", seriesGroup: "", description: "", year: "", category: "أكشن", type: "series", status: "مستمر", coverUrl: "" });
   const [cover, setCover] = useState(null);
   const [editAnime, setEditAnime] = useState(null);
   const [editAnimeCover, setEditAnimeCover] = useState(null);
@@ -222,13 +222,17 @@ export default function Admin({ me, initialTab = "" }) {
   async function addAnime() {
     if (!a.title.trim()) return say("اكتب اسم الأنمي أولًا", true);
     try {
-      const c = cover ? await uploadMedia(cover, setProg, true) : "";
+      const c = cover
+        ? await compressImage(cover, { maxW: 520, maxH: 740, maxBytes: 420000 })
+        : /^https?:\/\//i.test(a.coverUrl.trim())
+        ? a.coverUrl.trim()
+        : "";
       const r = await J("/api/anime", "POST", { ...a, cover: c });
       if (r.error) return say(r.error, true);
-      setA({ ...a, title: "", orig: "", description: "", year: "" });
+      setA({ ...a, title: "", orig: "", seriesGroup: "", description: "", year: "", coverUrl: "" });
       setCover(null);
       setProg(0);
-      say("✅ تمت إضافة الأنمي بنجاح!");
+      say("✅ تمت إضافة الأنمي بنجاح مع الغلاف!");
       load();
     } catch (e) {
       setProg(0);
@@ -239,7 +243,7 @@ export default function Admin({ me, initialTab = "" }) {
   async function saveEditAnime() {
     try {
       const d = { ...editAnime };
-      if (editAnimeCover) d.cover = await uploadMedia(editAnimeCover, setProg, true);
+      if (editAnimeCover) d.cover = await compressImage(editAnimeCover, { maxW: 520, maxH: 740, maxBytes: 420000 });
       const r = await J("/api/anime/" + d.id, "PATCH", d);
       if (r.error) return say(r.error, true);
       setEditAnime(null);
@@ -493,6 +497,7 @@ export default function Admin({ me, initialTab = "" }) {
           <div className="row">
             <input placeholder="الاسم العربي" value={a.title} onChange={(x) => setA({ ...a, title: x.target.value })} />
             <input placeholder="الاسم الأصلي" value={a.orig} onChange={(x) => setA({ ...a, orig: x.target.value })} />
+            <input placeholder="اسم السلسلة لربط الأجزاء (مثال: JoJo)" value={a.seriesGroup} onChange={(x) => setA({ ...a, seriesGroup: x.target.value })} />
             <input placeholder="السنة" size="5" value={a.year} onChange={(x) => setA({ ...a, year: x.target.value })} />
             <select value={a.category} onChange={(x) => setA({ ...a, category: x.target.value })}>
               {CATS.map((c) => <option key={c}>{c}</option>)}
@@ -507,8 +512,15 @@ export default function Admin({ me, initialTab = "" }) {
             </select>
           </div>
           <div className="row">
-            <input style={{ flex: 1 }} placeholder="القصة والوصف" value={a.description} onChange={(x) => setA({ ...a, description: x.target.value })} />
-            <label className="hint">الغلاف <input type="file" accept="image/*" onChange={(x) => setCover(x.target.files[0])} /></label>
+            <input style={{ flex: 1, minWidth: 180 }} placeholder="القصة والوصف" value={a.description} onChange={(x) => setA({ ...a, description: x.target.value })} />
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط صورة الغلاف https://... (أو ارفع ملف)" value={a.coverUrl} onChange={(x) => setA({ ...a, coverUrl: x.target.value })} />
+          </div>
+          <div className="row">
+            <label className="btn g s file-btn">
+              {cover ? `🖼 ${cover.name}` : "🖼 رفع صورة غلاف"}
+              <input type="file" accept="image/*" onChange={(x) => setCover(x.target.files?.[0] || null)} />
+            </label>
+            {cover && <button type="button" className="btn g s" onClick={() => setCover(null)}>إزالة</button>}
             <button className="btn c" onClick={addAnime}>➕ إضافة الأنمي</button>
           </div>
 
@@ -520,11 +532,11 @@ export default function Admin({ me, initialTab = "" }) {
               <div style={{ flex: 1, minWidth: 160 }}>
                 <b>{x.title}</b> {x.hidden && <span className="tag bad">مخفي</span>}
                 <br />
-                <span className="hint">{x.category} • {x.type === "movie" ? "فيلم" : "مسلسل"} • {x.episodes?.length || 0} حلقة</span>
+                <span className="hint">{x.category} • {x.type === "movie" ? "فيلم" : "مسلسل"} • {x.episodes?.length || 0} حلقة{x.seriesGroup ? ` • 🔗 ${x.seriesGroup}` : ""}</span>
               </div>
               {has("anime:edit") && (
                 <>
-                  <button className="btn s g" onClick={() => setEditAnime({ id: x.id, title: x.title, orig: x.orig, description: x.description, year: x.year || "", category: x.category, type: x.type, status: x.status })}>✏ تعديل</button>
+                  <button className="btn s g" onClick={() => setEditAnime({ id: x.id, title: x.title, orig: x.orig, seriesGroup: x.seriesGroup || "", description: x.description, year: x.year || "", category: x.category, type: x.type, status: x.status, cover: x.cover || "" })}>✏ تعديل</button>
                   <button className="btn s g" onClick={async () => { const r = await J("/api/anime/" + x.id, "PATCH", { hidden: !x.hidden }); if (r.error) return say(r.error, true); load(); }}>
                     {x.hidden ? "👁 إظهار" : "🙈 إخفاء"}
                   </button>
@@ -543,6 +555,7 @@ export default function Admin({ me, initialTab = "" }) {
               <div className="row">
                 <input placeholder="الاسم العربي" value={editAnime.title} onChange={(x) => setEditAnime({ ...editAnime, title: x.target.value })} />
                 <input placeholder="الاسم الأصلي" value={editAnime.orig} onChange={(x) => setEditAnime({ ...editAnime, orig: x.target.value })} />
+                <input placeholder="اسم السلسلة (مثال: JoJo)" value={editAnime.seriesGroup || ""} onChange={(x) => setEditAnime({ ...editAnime, seriesGroup: x.target.value })} />
                 <input placeholder="السنة" size="5" value={editAnime.year} onChange={(x) => setEditAnime({ ...editAnime, year: x.target.value })} />
                 <select value={editAnime.category} onChange={(x) => setEditAnime({ ...editAnime, category: x.target.value })}>
                   {CATS.map((c) => <option key={c}>{c}</option>)}
@@ -554,7 +567,11 @@ export default function Admin({ me, initialTab = "" }) {
               </div>
               <textarea style={{ width: "100%", margin: "6px 0" }} rows={2} placeholder="الوصف" value={editAnime.description} onChange={(x) => setEditAnime({ ...editAnime, description: x.target.value })} />
               <div className="row">
-                <label className="hint">غلاف جديد (اختياري) <input type="file" accept="image/*" onChange={(x) => setEditAnimeCover(x.target.files[0])} /></label>
+                <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط غلاف جديد https://..." value={editAnime.cover?.startsWith("data:") ? "" : editAnime.cover || ""} onChange={(x) => setEditAnime({ ...editAnime, cover: x.target.value })} />
+                <label className="btn g s file-btn">
+                  {editAnimeCover ? `🖼 ${editAnimeCover.name}` : "🖼 غلاف جديد"}
+                  <input type="file" accept="image/*" onChange={(x) => setEditAnimeCover(x.target.files?.[0] || null)} />
+                </label>
                 <button className="btn c s" onClick={saveEditAnime}>حفظ</button>
                 <button className="btn g s" onClick={() => { setEditAnime(null); setEditAnimeCover(null); }}>إلغاء</button>
               </div>
@@ -1004,7 +1021,13 @@ export default function Admin({ me, initialTab = "" }) {
                   value={discordSearch}
                   onChange={(e) => setDiscordSearch(e.target.value)}
                 />
+                <button type="button" className="btn g s" onClick={() => setDiscordCfg({ ...discordCfg, allowedUserIds: [] })}>
+                  إلغاء تحديد الكل
+                </button>
               </div>
+              <p className="hint" style={{ margin: "0 0 8px", fontSize: 12 }}>
+                تظهر أيقونة الديسكورد <b>للأدمن الرئيسي دائمًا + للأعضاء المحدّدين هنا فقط</b>. بمجرد ما تشيل علامة الصح وتدوس حفظ، بتختفي من عند العضو فورًا.
+              </p>
               <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
                 {users
                   .filter((u) => {
@@ -1015,14 +1038,14 @@ export default function Admin({ me, initialTab = "" }) {
                   .map((u) => {
                     const checked = discordCfg.allowedUserIds.includes(u.id);
                     return (
-                      <label key={u.id} className="row" style={{ margin: 0, padding: "5px 8px", borderRadius: 8, background: checked ? "#5865f226" : "transparent", cursor: "pointer" }}>
+                      <label key={u.id} className="row" style={{ margin: 0, padding: "6px 8px", borderRadius: 8, background: checked ? "#5865f22e" : "transparent", border: checked ? "1px solid #5865f266" : "1px solid transparent", cursor: "pointer" }}>
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => {
                             const next = checked
                               ? discordCfg.allowedUserIds.filter((id) => id !== u.id)
-                              : [...discordCfg.allowedUserIds, u.id];
+                              : [...new Set([...discordCfg.allowedUserIds, u.id])];
                             setDiscordCfg({ ...discordCfg, allowedUserIds: next });
                           }}
                         />
