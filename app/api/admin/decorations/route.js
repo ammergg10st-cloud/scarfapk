@@ -1,8 +1,14 @@
 import { db } from "@/lib/db";
 import { needAdmin, guard } from "@/lib/auth";
-import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS } from "@/lib/themes";
 import { notifyUser } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
+
+const ALL_UNIQUE_KEYS = [...UNIQUE_FRAME_KEYS, ...UNIQUE_BANNER_KEYS.map((k) => `banner:${k}`)];
+
+function labelForKey(k) {
+  return k.startsWith("banner:") ? BANNER_DECOS[k.slice(7)]?.n || k : FRAMES[k]?.n || k;
+}
 
 function isActiveRow(r, now = Date.now()) {
   return !r.expiresAt || new Date(r.expiresAt).getTime() > now;
@@ -15,7 +21,7 @@ export const GET = guard(async (req) => {
 
   if (sp.get("unique") === "1") {
     const rows = await db.userDecoration.findMany({
-      where: { frameKey: { in: UNIQUE_FRAME_KEYS } },
+      where: { frameKey: { in: ALL_UNIQUE_KEYS } },
       include: { user: { select: { id: true, name: true } } },
     });
     const out = {};
@@ -59,9 +65,9 @@ export const POST = guard(async (req) => {
       : [];
   if (!requestedKeys.length) return Response.json({ error: "اختر إطارًا صالحًا" }, { status: 400 });
 
-  // Enforce 1-of-1 exclusivity for UNIQUE_FRAME_KEYS (e.g. Toji Fushiguro)
+  // Enforce 1-of-1 exclusivity for UNIQUE_FRAME_KEYS and UNIQUE_BANNER_KEYS (e.g. Toji banner)
   const now = Date.now();
-  const uniqueRequested = requestedKeys.filter((k) => UNIQUE_FRAME_KEYS.includes(k));
+  const uniqueRequested = requestedKeys.filter((k) => ALL_UNIQUE_KEYS.includes(k));
   const blockedUnique = [];
   if (uniqueRequested.length) {
     const existing = await db.userDecoration.findMany({
@@ -80,7 +86,7 @@ export const POST = guard(async (req) => {
     const x = blockedUnique[0];
     return Response.json(
       {
-        error: `الإطار الحصري (1/1) «${FRAMES[x.frameKey]?.n || x.frameKey}» مملوك حاليًا لـ «${x.ownerName}» — اسحبه أولًا لإعطائه لشخص آخر.`,
+        error: `العنصر الحصري (1/1) «${labelForKey(x.frameKey)}» مملوك حاليًا لـ «${x.ownerName}» — اسحبه أولًا لإعطائه لشخص آخر.`,
       },
       { status: 409 }
     );

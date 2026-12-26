@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { needUser, needAdmin, guard } from "@/lib/auth";
-import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, OWNER_ONLY_BANNER_KEYS, PAID_FRAME_PRICE, UNIQUE_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, OWNER_ONLY_BANNER_KEYS, PAID_FRAME_PRICE, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS } from "@/lib/themes";
 import { notifyAdmins, notifyUser } from "@/lib/notify";
 
 const PLAN_CONFIG = {
@@ -37,6 +37,39 @@ export const POST = guard(async (req) => {
     }
     if (!PAID_BANNER_KEYS.includes(bannerKey)) {
       return Response.json({ error: "زينة بانر غير صالحة" }, { status: 400 });
+    }
+    if (UNIQUE_BANNER_KEYS.includes(bannerKey)) {
+      const now = Date.now();
+      const dbKey = `banner:${bannerKey}`;
+      const [owners, pendingOrders] = await Promise.all([
+        db.userDecoration.findMany({ where: { frameKey: dbKey }, select: { userId: true, expiresAt: true } }),
+        db.payment.findMany({
+          where: { kind: "banner_deco", status: "pending", ref: { startsWith: `BDECO:${bannerKey}|` } },
+          select: { userId: true },
+        }),
+      ]);
+      const activeOwner = owners.find((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > now);
+      if (activeOwner) {
+        return Response.json(
+          {
+            error:
+              activeOwner.userId === u.id
+                ? "أنت تمتلك هذا البانر الحصري (1/1) بالفعل!"
+                : "هذا البانر حصري لشخص واحد فقط (1/1) وتم امتلاكه بالفعل!",
+          },
+          { status: 409 }
+        );
+      }
+      if (pendingOrders.length) {
+        return Response.json(
+          {
+            error: pendingOrders.some((x) => x.userId === u.id)
+              ? "لديك طلب شراء قيد المراجعة لهذا البانر بالفعل."
+              : "هذا البانر الحصري (1/1) محجوز حاليًا بطلب شراء قيد المراجعة!",
+          },
+          { status: 409 }
+        );
+      }
     }
     const cleanRef = b.ref.trim().slice(0, 40);
     const p = await db.payment.create({
@@ -166,9 +199,48 @@ export const PATCH = guard(async (req) => {
       const m = String(p.ref || "").match(/^BDECO:([a-z0-9_]+)\|(.*)$/i);
       const bannerKey = m?.[1] || "";
       if (bannerKey && PAID_BANNER_KEYS.includes(bannerKey)) {
+        const dbKey = `banner:${bannerKey}`;
+        if (UNIQUE_BANNER_KEYS.includes(bannerKey)) {
+          const now = Date.now();
+          const result = await db.$transaction(async (tx) => {
+            const existing = await tx.userDecoration.findMany({
+              where: { frameKey: dbKey },
+              include: { user: { select: { name: true } } },
+            });
+            const otherOwner = existing.find(
+              (r) => r.userId !== p.userId && (!r.expiresAt || new Date(r.expiresAt).getTime() > now)
+            );
+            if (otherOwner) {
+              return { blocked: true, ownerName: otherOwner.user?.name || "عضو آخر" };
+            }
+            await tx.userDecoration.upsert({
+              where: { userId_frameKey: { userId: p.userId, frameKey: dbKey } },
+              create: { userId: p.userId, frameKey: dbKey, expiresAt: null, grantedBy: me.name || "Admin" },
+              update: { expiresAt: null, grantedBy: me.name || "Admin" },
+            });
+            await tx.payment.update({ where: { id }, data: { status: "approved" } });
+            return { blocked: false };
+          });
+          if (result.blocked) {
+            return Response.json(
+              {
+                error: `البانر الحصري (1/1) مملوك حاليًا لـ «${result.ownerName}» — ارفض هذا الطلب أو اسحبه منه أولًا.`,
+              },
+              { status: 409 }
+            );
+          }
+          await notifyUser({
+            userId: p.userId,
+            title: `🎉 تم تفعيل ${BANNER_DECOS[bannerKey]?.n || bannerKey} (1/1 حصري)`,
+            body: "مبروك! أصبحت المالك الوحيد لهذا البانر الحصري بشكل دائم — ادخل بروفايلك لتطبيقه.",
+            link: "/profile",
+            kind: "deco_gift",
+          });
+          return Response.json({ ok: true });
+        }
         await db.userDecoration.upsert({
-          where: { userId_frameKey: { userId: p.userId, frameKey: `banner:${bannerKey}` } },
-          create: { userId: p.userId, frameKey: `banner:${bannerKey}`, expiresAt: null, grantedBy: me.name || "Admin" },
+          where: { userId_frameKey: { userId: p.userId, frameKey: dbKey } },
+          create: { userId: p.userId, frameKey: dbKey, expiresAt: null, grantedBy: me.name || "Admin" },
           update: { expiresAt: null, grantedBy: me.name || "Admin" },
         });
         await notifyUser({

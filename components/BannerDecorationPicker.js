@@ -14,6 +14,7 @@ export default function BannerDecorationPicker({
   frameKey = "default",
   currentKey = "none",
   activeDecorations = [],
+  takenUnique = {},
   isAdmin = false,
   payNumber = "01556582484",
   onSelect,
@@ -58,6 +59,12 @@ export default function BannerDecorationPicker({
   const previewItem = BANNER_DECOS[previewKey] || BANNER_DECOS.none;
   const isOwnerOnly = Boolean(previewItem.ownerOnly);
   const isPaid = Boolean(previewItem.paid);
+  const isUnique = Boolean(previewItem.unique);
+  const previewUniqueState = isUnique ? takenUnique?.[`banner:${previewKey}`] || null : null;
+  const previewTakenByOther = Boolean(!isAdmin && previewUniqueState?.taken && !previewUniqueState?.byMe);
+  const previewPendingByOther = Boolean(!isAdmin && previewUniqueState?.pending && !previewUniqueState?.pendingByMe);
+  const previewPendingByMe = Boolean(!isAdmin && previewUniqueState?.pending && previewUniqueState?.pendingByMe);
+  const previewBlockedUnique = previewTakenByOther || previewPendingByOther;
   const isUnlocked =
     previewKey === "none" ||
     isAdmin ||
@@ -129,6 +136,14 @@ export default function BannerDecorationPicker({
             <span className="deco-save-btn" style={{ background: "#2d2638", color: "#f5d0fe", cursor: "not-allowed" }}>
               للمالك فقط
             </span>
+          ) : previewBlockedUnique ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#fca5a5", cursor: "not-allowed" }}>
+              1/1 محجوز
+            </span>
+          ) : previewPendingByMe ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#facc15", cursor: "default" }}>
+              قيد المراجعة
+            </span>
           ) : (
             <button type="button" className="deco-save-btn vip" onClick={() => setBuying(true)}>
               {PAID_FRAME_PRICE} ج.م
@@ -153,12 +168,27 @@ export default function BannerDecorationPicker({
           </div>
           <div className="deco-preview-label" style={{ borderBottom: 0, paddingBottom: 0 }}>
             <b>{previewItem.n}</b>
+            {isUnique && (
+              <span className="tag" style={{ fontSize: 10.5, background: "linear-gradient(135deg,#9333ea,#ec4899)", color: "#fff", border: 0 }}>
+                1/1 حصري لشخص واحد
+              </span>
+            )}
             {isOwnerOnly && !isAdmin ? (
               <span className="tag" style={{ fontSize: 11, background: "#3b1750", color: "#f5d0fe", borderColor: "#c084fc88" }}>
                 👑 حصري للمالك / الأدمن الرئيسي فقط
               </span>
             ) : isOwnerOnly && isAdmin ? (
               <span className="tag ok" style={{ fontSize: 11 }}>👑 حصري لك (المالك)</span>
+            ) : isPaid && !isUnlocked && previewTakenByOther ? (
+              <span className="tag" style={{ fontSize: 11, background: "#3b1721", color: "#fca5a5", borderColor: "#ef444488" }}>
+                ⛔ تم استخدامه/امتلاكه بالفعل (1/1)
+              </span>
+            ) : isPaid && !isUnlocked && previewPendingByOther ? (
+              <span className="tag" style={{ fontSize: 11, background: "#332814", color: "#fcd34d", borderColor: "#f59e0b88" }}>
+                ⏳ محجوز بطلب شراء قيد المراجعة
+              </span>
+            ) : isPaid && !isUnlocked && previewPendingByMe ? (
+              <span className="tag gold" style={{ fontSize: 11 }}>⏳ طلبك قيد مراجعة الأدمن</span>
             ) : isPaid && !isUnlocked ? (
               <span className="tag gold" style={{ fontSize: 11 }}>💎 مدفوع • {PAID_FRAME_PRICE} ج.م</span>
             ) : isPaid && isAdmin ? (
@@ -193,7 +223,11 @@ export default function BannerDecorationPicker({
             {BANNER_DECO_KEYS.filter((k) => k !== "none").map((k) => {
               const item = BANNER_DECOS[k];
               if (!item) return null;
-              const locked = !isAdmin && ((item.ownerOnly) || (item.paid && !ownedBanners.has(k)));
+              const locked = !isAdmin && (item.ownerOnly || (item.paid && !ownedBanners.has(k)));
+              const isUqTile = Boolean(item.unique);
+              const uqState = isUqTile ? takenUnique?.[`banner:${k}`] : null;
+              const soldOut = Boolean(isUqTile && locked && uqState?.taken && !uqState?.byMe);
+              const pendingOther = Boolean(isUqTile && locked && uqState?.pending && !uqState?.pendingByMe);
               return (
                 <button
                   key={k}
@@ -201,16 +235,22 @@ export default function BannerDecorationPicker({
                   className={
                     "banner-deco-tile" +
                     (previewKey === k ? " on" : "") +
-                    (item.ownerOnly ? " deco-tile-unique" : "")
+                    (item.ownerOnly || isUqTile ? " deco-tile-unique" : "") +
+                    (soldOut || pendingOther ? " sold-out" : "")
                   }
                   style={{ position: "relative" }}
                   onClick={() => { setPreviewKey(k); setBuying(false); setPayMsg(""); }}
-                  title={item.n}
+                  title={`${item.n}${isUqTile ? " (1/1 حصري لشخص واحد)" : ""}`}
                 >
+                  {isUqTile && <span className="deco-unique-pill">1/1</span>}
                   {item.ownerOnly ? (
                     <span className={isAdmin ? "deco-unique-pill" : "deco-price-badge sold"}>
                       {isAdmin ? "👑 خاص" : "للمالك"}
                     </span>
+                  ) : soldOut ? (
+                    <span className="deco-price-badge sold">مباع</span>
+                  ) : pendingOther ? (
+                    <span className="deco-price-badge sold">محجوز</span>
                   ) : item.paid && locked ? (
                     <span className="deco-price-badge">{PAID_FRAME_PRICE}ج</span>
                   ) : null}
@@ -232,7 +272,7 @@ export default function BannerDecorationPicker({
         </div>
 
         <div className="deco-footer">
-          {buying && !isUnlocked && isPaid && !isOwnerOnly ? (
+          {buying && !isUnlocked && isPaid && !isOwnerOnly && !previewBlockedUnique && !previewPendingByMe ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div className="row" style={{ margin: 0, justifyContent: "space-between", background: "#090924", padding: "8px 12px", borderRadius: 12, border: "1px solid #facc1566" }}>
                 <div>
@@ -270,9 +310,30 @@ export default function BannerDecorationPicker({
             <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.8, cursor: "not-allowed", color: "#f5d0fe" }}>
               👑 هذا البانر حصري للمالك / الأدمن الرئيسي فقط
             </button>
+          ) : !isUnlocked && isPaid && previewBlockedUnique ? (
+            <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.72, cursor: "not-allowed", color: "#fca5a5" }}>
+              {previewTakenByOther
+                ? "⛔ هذا البانر (1/1) تم استخدامه وامتلاكه لشخص واحد فقط"
+                : "⏳ هذا البانر (1/1) محجوز حاليًا بطلب قيد المراجعة"}
+            </button>
+          ) : !isUnlocked && isPaid && previewPendingByMe ? (
+            <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.85, color: "#facc15" }}>
+              ⏳ تم إرسال طلبك وهو قيد مراجعة الأدمن
+            </button>
           ) : !isUnlocked && isPaid ? (
-            <button type="button" className="btn" style={{ width: "100%", background: "linear-gradient(135deg,#facc15,#f97316)", color: "#1c1200" }} onClick={() => setBuying(true)}>
-              💎 شراء «{previewItem.n}» دائمًا — {PAID_FRAME_PRICE} ج.م
+            <button
+              type="button"
+              className="btn"
+              style={{
+                width: "100%",
+                background: isUnique ? "linear-gradient(135deg,#9333ea,#ec4899)" : "linear-gradient(135deg,#facc15,#f97316)",
+                color: isUnique ? "#fff" : "#1c1200",
+              }}
+              onClick={() => setBuying(true)}
+            >
+              {isUnique
+                ? `⛓️ احجز البانر الوحيد (1/1) — ${PAID_FRAME_PRICE} ج.م`
+                : `💎 شراء «${previewItem.n}» دائمًا — ${PAID_FRAME_PRICE} ج.م`}
             </button>
           ) : (
             <button type="button" className="btn c" style={{ width: "100%" }} onClick={apply}>

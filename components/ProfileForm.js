@@ -431,6 +431,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
         frameKey={f.frameStyle}
         currentKey={f.bannerDeco || "none"}
         activeDecorations={activeDecorations}
+        takenUnique={takenUnique}
         isAdmin={isSuper}
         payNumber={payNumber}
         onSelect={(nextKey) => {

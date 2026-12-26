@@ -5,7 +5,7 @@ import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
 import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
-import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, UNIQUE_FRAME_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS } from "@/lib/themes";
 import CategoryPicker from "./CategoryPicker";
 import ImagePreview from "./ImagePreview";
 
@@ -1634,11 +1634,20 @@ export default function Admin({ me, initialTab = "" }) {
                       </option>
                     );
                   })}
-                  {PAID_BANNER_KEYS.map((k) => (
-                    <option key={`banner:${k}`} value={`banner:${k}`}>
-                      🖼️ {BANNER_DECOS[k]?.n || k} (بانر)
-                    </option>
-                  ))}
+                  {PAID_BANNER_KEYS.map((k) => {
+                    const isUq = UNIQUE_BANNER_KEYS.includes(k);
+                    const owner = isUq ? uniqueOwners[`banner:${k}`] : null;
+                    const suffix = isUq
+                      ? owner
+                        ? ` — [1/1 مملوك لـ ${owner.userName}]`
+                        : " — [1/1 حصري لشخص واحد]"
+                      : "";
+                    return (
+                      <option key={`banner:${k}`} value={`banner:${k}`}>
+                        🖼️ {BANNER_DECOS[k]?.n || k} (بانر){suffix}
+                      </option>
+                    );
+                  })}
                 </select>
                 <label className="row" style={{ margin: 0, gap: 5, fontSize: 13 }}>
                   <input

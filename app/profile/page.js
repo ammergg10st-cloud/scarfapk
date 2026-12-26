@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, isStaff, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys } from "@/lib/perks.mjs";
-import { UNIQUE_FRAME_KEYS, BANNER_DECOS } from "@/lib/themes";
+import { UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS, BANNER_DECOS } from "@/lib/themes";
 import ProfileForm from "@/components/ProfileForm";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,15 @@ export default async function Profile() {
   const tier = tierOf(u);
   const perks = profilePerks(u, tier);
   const staff = isStaff(u) || isAdmin(u);
+
+  const allUniqueDbKeys = [
+    ...UNIQUE_FRAME_KEYS,
+    ...UNIQUE_BANNER_KEYS.map((k) => `banner:${k}`),
+  ];
+  const pendingUniqueFilters = [
+    ...UNIQUE_FRAME_KEYS.map((k) => ({ kind: "decoration", ref: { startsWith: `DECO:${k}|` } })),
+    ...UNIQUE_BANNER_KEYS.map((k) => ({ kind: "banner_deco", ref: { startsWith: `BDECO:${k}|` } })),
+  ];
 
   const [initialWorks, decoRows, uniqueRows, pendingUniquePays] = await Promise.all([
     db.work
@@ -30,22 +39,25 @@ export default async function Profile() {
         select: { frameKey: true, expiresAt: true },
       })
       .catch(() => []),
-    db.userDecoration
-      .findMany({
-        where: { frameKey: { in: UNIQUE_FRAME_KEYS } },
-        select: { frameKey: true, userId: true, expiresAt: true },
-      })
-      .catch(() => []),
-    db.payment
-      .findMany({
-        where: {
-          kind: "decoration",
-          status: "pending",
-          OR: UNIQUE_FRAME_KEYS.map((k) => ({ ref: { startsWith: `DECO:${k}|` } })),
-        },
-        select: { userId: true, ref: true },
-      })
-      .catch(() => []),
+    allUniqueDbKeys.length
+      ? db.userDecoration
+          .findMany({
+            where: { frameKey: { in: allUniqueDbKeys } },
+            select: { frameKey: true, userId: true, expiresAt: true },
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
+    pendingUniqueFilters.length
+      ? db.payment
+          .findMany({
+            where: {
+              status: "pending",
+              OR: pendingUniqueFilters,
+            },
+            select: { userId: true, kind: true, ref: true },
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   const nowTs = Date.now();
@@ -61,9 +73,10 @@ export default async function Profile() {
     };
   }
   for (const p of pendingUniquePays) {
-    const m = String(p.ref || "").match(/^DECO:([a-z0-9_]+)\|/i);
+    const isBanner = p.kind === "banner_deco";
+    const m = String(p.ref || "").match(isBanner ? /^BDECO:([a-z0-9_]+)\|/i : /^DECO:([a-z0-9_]+)\|/i);
     if (!m) continue;
-    const fk = m[1];
+    const fk = isBanner ? `banner:${m[1]}` : m[1];
     if (takenUnique[fk]?.taken) continue;
     takenUnique[fk] = {
       taken: false,
