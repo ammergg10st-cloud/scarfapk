@@ -8,6 +8,7 @@ import { FRAMES, THEMES } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
+import BannerOverlay from "@/components/BannerOverlay";
 
 export const dynamic = "force-dynamic";
 
@@ -78,12 +79,16 @@ export default async function PublicProfilePage({ params }) {
         <div
           style={{
             height: 200,
+            position: "relative",
+            overflow: "hidden",
             background: user.banner
               ? `url(${user.banner}) center/cover no-repeat`
               : "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--accent2) 45%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))",
             borderBottom: "1px solid var(--line)",
           }}
-        />
+        >
+          <BannerOverlay decoKey={user.bannerDeco} />
+        </div>
         <div className="prof-head">
           <div className="prof-av-row">
             <AvatarFrame src={user.photo} name={user.name} frameKey={displayFrameKey} size={102} className="prof-av" />

@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { THEMES, FRAMES } from "@/lib/themes";
+import { THEMES, FRAMES, BANNER_DECOS } from "@/lib/themes";
 import { compressImage } from "@/lib/image";
 import { SOCIAL_ITEMS, parseSocialLinks, parseSocialMap } from "@/lib/social.mjs";
 import WorksManager from "./WorksManager";
 import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
+import BannerDecorationPicker from "./BannerDecorationPicker";
+import BannerOverlay from "./BannerOverlay";
 
 export default function ProfileForm({ user, tier, roleInfo, perks, stats, activeDecorations = [], takenUnique = {}, payNumber = "01556582484", initialWorks = [] }) {
   const isStaff = !!roleInfo?.canPanel || !!roleInfo?.isAdmin;
@@ -27,6 +29,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
     bio: user.bio,
     photo: user.photo,
     banner: user.banner || "",
+    bannerDeco: user.bannerDeco || "",
     adminTitle: user.adminTitle || "",
     statusText: user.statusText || "",
     frameStyle: p.frames.includes(user.frameStyle) ? user.frameStyle : "default",
@@ -38,6 +41,7 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
   const [isErr, setIsErr] = useState(false);
   const [busyImg, setBusyImg] = useState("");
   const [decoOpen, setDecoOpen] = useState(false);
+  const [bannerDecoOpen, setBannerDecoOpen] = useState(false);
 
   const say = (t, err = false) => {
     setMsg(t);
@@ -112,11 +116,13 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
               ? "linear-gradient(125deg,#ffc83d33,#7b2cff55,#00e5ff33)"
               : "linear-gradient(125deg,var(--card),var(--bg))",
             position: "relative",
+            overflow: "hidden",
             borderBottom: "1px solid var(--line)",
           }}
         >
+          {p.canBanner && <BannerOverlay decoKey={f.bannerDeco} />}
           {p.canBanner && (
-            <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, zIndex: 3, display: "flex", gap: 6, flexWrap: "wrap" }}>
               <label className="btn g s file-btn" style={{ background: "#07071acc" }}>
                 {busyImg === "banner" ? "جاري التجهيز…" : "🖼 تغيير الغلاف"}
                 <input
@@ -125,6 +131,14 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
                   onChange={onPickBanner}
                 />
               </label>
+              <button
+                type="button"
+                className="btn p s"
+                style={{ background: "linear-gradient(135deg,#7b2cffdd,#ff2e93dd)", border: "1px solid #ffffff33" }}
+                onClick={() => setBannerDecoOpen(true)}
+              >
+                ✨ تحديد البانر
+              </button>
               {f.banner && (
                 <button type="button" className="btn g s" style={{ background: "#07071acc" }} onClick={() => setF({ ...f, banner: "" })}>
                   حذف الغلاف
@@ -402,6 +416,20 @@ export default function ProfileForm({ user, tier, roleInfo, perks, stats, active
         onSelect={(nextKey) => {
           setF((cur) => ({ ...cur, frameStyle: nextKey }));
           say(`✅ تم اختيار «${FRAMES[nextKey]?.n || nextKey}» — اضغط «حفظ كل التغييرات» لتثبيته!`);
+        }}
+      />
+      <BannerDecorationPicker
+        open={bannerDecoOpen}
+        onClose={() => setBannerDecoOpen(false)}
+        banner={f.banner}
+        photo={f.photo}
+        name={f.name}
+        frameKey={f.frameStyle}
+        currentKey={f.bannerDeco || "none"}
+        onSelect={(nextKey) => {
+          setF((cur) => ({ ...cur, bannerDeco: nextKey }));
+          const nm = nextKey ? BANNER_DECOS[nextKey]?.n || nextKey : "بدون زينة";
+          say(`✅ تم اختيار زينة البانر «${nm}» — اضغط «حفظ كل التغييرات» لتثبيتها!`);
         }}
       />
     </div>

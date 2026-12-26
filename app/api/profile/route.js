@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { needUser, tierOf, isAdmin, guard } from "@/lib/auth";
-import { THEMES, FRAMES } from "@/lib/themes";
+import { THEMES, FRAMES, BANNER_DECOS } from "@/lib/themes";
 import { activePaidKeys, isFrameAllowed, profilePerks } from "@/lib/perks.mjs";
 import { normalizeSocialUrl } from "@/lib/social.mjs";
 
@@ -50,6 +50,11 @@ export const PATCH = guard(async (req) => {
     }
   }
 
+  if (perks.canBanner && "bannerDeco" in b && typeof b.bannerDeco === "string") {
+    const key = b.bannerDeco.trim();
+    if (key === "" || key === "none") d.bannerDeco = "";
+    else if (BANNER_DECOS[key]) d.bannerDeco = key;
+  }
   if (perks.canCustomTitle && typeof b.adminTitle === "string") {
     d.adminTitle = b.adminTitle.trim().slice(0, 60);
   }

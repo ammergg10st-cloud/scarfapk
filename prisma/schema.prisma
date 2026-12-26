@@ -13,6 +13,7 @@ model User {
   photo        String     @default("")
   bio             String     @default("")
   banner          String     @default("")
+  bannerDeco      String     @default("")
   adminTitle      String     @default("")
   statusText      String     @default("")
   social          String     @default("")

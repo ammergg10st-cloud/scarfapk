@@ -7,6 +7,7 @@ import { FRAMES } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
+import BannerOverlay from "@/components/BannerOverlay";
 
 export const dynamic = "force-dynamic";
 const KINDS = ["تصميم", "رسم", "مونتاج", "دوبلاج", "كتابة", "ترجمة", "موسيقى", "أخرى"];
@@ -28,6 +29,7 @@ export default async function MembersPage({ searchParams }) {
         photo: true,
         bio: true,
         banner: true,
+        bannerDeco: true,
         adminTitle: true,
         statusText: true,
         social: true,
@@ -127,6 +129,8 @@ export default async function MembersPage({ searchParams }) {
                   <div
                     style={{
                       height: 82,
+                      position: "relative",
+                      overflow: "hidden",
                       background: u.banner
                         ? `url(${u.banner}) center/cover no-repeat`
                         : info.isAdmin
@@ -134,7 +138,9 @@ export default async function MembersPage({ searchParams }) {
                         : "linear-gradient(125deg,var(--card),var(--bg))",
                       borderBottom: "1px solid var(--line)",
                     }}
-                  />
+                  >
+                    <BannerOverlay decoKey={u.bannerDeco} />
+                  </div>
                   <div style={{ padding: "0 14px 8px", display: "flex", flexDirection: "column", gap: 6, flex: 1, position: "relative", zIndex: 2 }}>
                     <div style={{ marginTop: -31 }}>
                       <AvatarFrame src={u.photo} name={u.name} frameKey={displayFrameKey} size={62} />

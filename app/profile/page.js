@@ -103,6 +103,7 @@ export default async function Profile() {
         bio: u.bio,
         photo: u.photo,
         banner: u.banner || "",
+        bannerDeco: u.bannerDeco || "",
         adminTitle: u.adminTitle || "",
         statusText: u.statusText || "",
         social: u.social || "",
