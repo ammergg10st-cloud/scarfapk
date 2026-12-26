@@ -48,7 +48,7 @@ async function HomeInner({ searchParams }) {
     db.anime.findMany({
       where,
       orderBy: sort === "top" ? { favorites: { _count: "desc" } } : { createdAt: "desc" },
-      take: 80,
+      take: 200,
     }),
     db.episode.findMany({
       where: { hidden: false, publishAt: { lte: now }, uploadStatus: "ready", anime: { hidden: false } },

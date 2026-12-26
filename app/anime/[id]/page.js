@@ -43,15 +43,15 @@ export default async function AnimePage({ params }) {
         cover: true,
         _count: { select: { episodes: true } },
       },
-      take: 120,
+      take: 200,
     }),
   ]);
 
   const eps = a.episodes.filter((e) => canHidden || (!e.hidden && e.publishAt <= new Date() && e.uploadStatus === "ready"));
   const avg = a.ratings.length ? (a.ratings.reduce((n, r) => n + r.value, 0) / a.ratings.length).toFixed(1) : 0;
   const mine = a.ratings.find((r) => r.userId === u?.id)?.value || 0;
-  const related = findRelatedAnime(a, allAnime, 12);
-  const parts = shuffleItems(related.filter((r) => r._relation === "part")).map((r) => ({
+  const related = findRelatedAnime(a, allAnime, 24);
+  const parts = related.filter((r) => r._relation === "part").map((r) => ({
     key: r.id,
     id: r.id,
     href: `/anime/${r.id}`,
@@ -153,7 +153,7 @@ export default async function AnimePage({ params }) {
       {parts.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>🔗 أجزاء ومواسم مرتبطة</h3>
-          <PosterRail items={parts} autoShuffle />
+          <PosterRail items={parts} autoShuffle={false} />
         </div>
       )}
 

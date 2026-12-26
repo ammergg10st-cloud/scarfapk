@@ -49,6 +49,26 @@ await t("groupFranchises keeps only Part 1 on listings with partsCount badge", (
   assert.equal(grouped[1]._partsCount, 1);
 });
 
+await t("groupFranchises collapses subtitles with | : - and Arabic spelling variants into Part 1", () => {
+  const list = [
+    { id: "jj7", title: "مغامرة جوجو العجيبة | ملحمة السباق الفولاذي", orig: "JoJo's Bizarre Adventure: Steel Ball Run", year: 2025 },
+    { id: "jj6", title: "مغامرة جوجو العجيبة - الجزء 6 محيط الحجر", orig: "JoJo's Bizarre Adventure: Stone Ocean", year: 2021 },
+    { id: "jj1", title: "مغامرة جوجو العجيبة | الجزء الأول", orig: "JoJo's Bizarre Adventure: Phantom Blood", year: 2012 },
+    { id: "jj2", title: "مغامرة جوجو العجيبة: الجزء الثاني", orig: "JoJo's Bizarre Adventure: Battle Tendency", year: 2013 },
+    { id: "ds2", title: "قاتل الشياطين | موسم 2", orig: "Demon Slayer S2", year: 2021 },
+    { id: "ds1", title: "قاتل الشياطين", orig: "Demon Slayer", year: 2019 },
+    { id: "dn", title: "دفتر الموت", orig: "Death Note", year: 2006 },
+  ];
+  const grouped = groupFranchises(list);
+  assert.equal(grouped.length, 3);
+  const jojo = grouped.find((x) => x.id === "jj1");
+  assert.ok(jojo, "JoJo Part 1 should be the single card");
+  assert.equal(jojo._partsCount, 4);
+  const ds = grouped.find((x) => x.id === "ds1");
+  assert.ok(ds, "Demon Slayer Part 1 should be the single card");
+  assert.equal(ds._partsCount, 2);
+});
+
 await t("inferVideoMime maps extensions cleanly", () => {
   assert.equal(inferVideoMime("", "ep1.mp4"), "video/mp4");
   assert.equal(inferVideoMime("", "ep1.webm"), "video/webm");

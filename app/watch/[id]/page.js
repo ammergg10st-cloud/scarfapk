@@ -54,12 +54,12 @@ export default async function Watch({ params }) {
         },
         _count: { select: { episodes: true } },
       },
-      take: 120,
+      take: 200,
     }),
   ]);
 
-  const related = findRelatedAnime(e.anime, allAnime, 12);
-  const parts = shuffleItems(related.filter((r) => r._relation === "part")).map((r) => ({
+  const related = findRelatedAnime(e.anime, allAnime, 24);
+  const parts = related.filter((r) => r._relation === "part").map((r) => ({
     key: r.id,
     id: r.id,
     href: `/anime/${r.id}`,
@@ -162,7 +162,7 @@ export default async function Watch({ params }) {
       {parts.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>🔗 أجزاء ومواسم مرتبطة ({parts.length})</h3>
-          <PosterRail items={parts} autoShuffle />
+          <PosterRail items={parts} autoShuffle={false} />
         </div>
       )}
 
