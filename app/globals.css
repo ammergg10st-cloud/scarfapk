@@ -1738,6 +1738,76 @@ html[dir="ltr"] .lb-row:hover{transform:translateX(2px)}
 }
 .ocard-controls{width:100%;text-align:center}
 
+/* Mood Picker Strip */
+.mood-wrap{margin:0 0 18px}
+.mood-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.mood-head b{font-size:14.5px}
+.mood-row{display:flex;flex-wrap:wrap;gap:8px}
+.mood-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;
+  font-size:12.5px;font-weight:700;cursor:pointer;color:#fff;
+  background:color-mix(in srgb,var(--card) 82%,transparent);
+  border:1px solid color-mix(in srgb,var(--mc,var(--cyan)) 48%,var(--line));
+  transition:transform .16s ease,background .16s ease,box-shadow .16s ease;
+}
+.mood-pill:hover{
+  transform:translateY(-2px);
+  background:color-mix(in srgb,var(--mc,var(--cyan)) 22%,var(--card));
+  box-shadow:0 8px 18px color-mix(in srgb,var(--mc,var(--cyan)) 24%,transparent);
+}
+.mood-pill.surprise{
+  --mc:var(--cyan);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--cyan) 25%,transparent),color-mix(in srgb,var(--pink) 25%,transparent));
+  border-color:var(--cyan);
+}
+
+/* Interactive Anime Quiz */
+.quiz-box{padding:22px 20px}
+.quiz-bar{height:8px;border-radius:99px;background:#ffffff16;overflow:hidden;margin:10px 0 18px}
+.quiz-bar > div{
+  height:100%;border-radius:99px;
+  background:linear-gradient(90deg,var(--cyan),var(--pink));
+  transition:width .3s ease;
+}
+.quiz-q{margin:0 0 16px;font-size:20px;line-height:1.5;color:#fff}
+.quiz-opts{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:560px){.quiz-opts{grid-template-columns:1fr 1fr}}
+.quiz-opt{
+  display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:14px;text-align:start;
+  background:#ffffff0a;border:1.5px solid var(--line);color:#fff;font-size:14.5px;font-weight:700;
+  cursor:pointer;transition:transform .14s ease,border-color .14s ease,background .14s ease;
+}
+.quiz-opt:hover:not(:disabled){border-color:var(--cyan);background:#ffffff14;transform:translateY(-2px)}
+.quiz-opt-idx{
+  width:28px;height:28px;border-radius:9px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;
+  background:#ffffff14;font-size:13px;font-weight:900;color:var(--cyan);
+}
+.quiz-opt.right{border-color:#4ade80;background:#14532d66}
+.quiz-opt.right .quiz-opt-idx{background:#4ade80;color:#052e16}
+.quiz-opt.wrong{border-color:#ef4444;background:#7f1d1d66}
+.quiz-opt.wrong .quiz-opt-idx{background:#ef4444;color:#fff}
+.quiz-opt.dim{opacity:.55}
+.quiz-feedback{
+  margin-top:16px;padding:14px;border-radius:14px;background:#090922;border:1px solid var(--line);
+}
+.quiz-trophy{font-size:58px;line-height:1;animation:iconFloat 2.4s ease-in-out infinite}
+.quiz-score-big{font-size:42px;font-weight:900;color:var(--cyan);line-height:1.1}
+.quiz-score-big small{font-size:16px;color:var(--mu)}
+
+/* Floating Scroll-to-Top Button with SVG Progress Ring */
+.scroll-top-btn{
+  position:fixed;bottom:22px;inset-inline-start:18px;z-index:48;
+  width:46px;height:46px;padding:0;border-radius:50%;border:0;cursor:pointer;
+  background:#0d0b22dd;backdrop-filter:blur(8px);
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 10px 26px #000a;transition:transform .16s ease,opacity .2s ease;
+}
+.scroll-top-btn:hover{transform:translateY(-3px)}
+.scroll-top-ic{position:absolute;color:#fff;font-size:18px;font-weight:900;line-height:1}
+@media(max-width:800px){
+  .scroll-top-btn{bottom:78px;inset-inline-start:12px}
+}
+
 video{width:100%;max-height:72vh;background:#000;border-radius:12px}
 @media (display-mode:standalone){.ins-only{display:none!important}}
 

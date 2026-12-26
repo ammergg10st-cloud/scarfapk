@@ -7,6 +7,7 @@ import ScarfIcon from "./ScarfIcon";
 import BackButton from "./BackButton";
 import GlobalSearchModal from "./GlobalSearchModal";
 import RandomAnimeModal from "./RandomAnimeModal";
+import ScrollTopButton from "./ScrollTopButton";
 import { useLang } from "./LangProvider";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
@@ -171,9 +172,6 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
             </a>
           )}
           <NotifBell signedIn={!!user} />
-          <Link href="/premium#donate" className="don no-sel" title={t.donate} aria-label={t.donate}>
-            💖
-          </Link>
           {user ? (
             <Link href="/profile" className="chip in" title={t.myProfile}>
               {user.photo ? <img src={user.photo} alt="" /> : "👤"} {tier ? "👑 " : ""}
@@ -261,6 +259,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           </Link>
           <Link href="/leaderboard" className={pathname === "/leaderboard" ? "on" : ""} onClick={close}>
             🥇 {t.leaderboard}
+          </Link>
+          <Link href="/quiz" className={pathname === "/quiz" ? "on" : ""} onClick={close}>
+            🧠 {t.quiz}
           </Link>
           <Link href="/members" className={pathname === "/members" || pathname.startsWith("/u/") ? "on" : ""} onClick={close}>
             👥 {t.members}
@@ -368,6 +369,7 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <RandomAnimeModal open={rouletteOpen} onClose={() => setRouletteOpen(false)} />
+      <ScrollTopButton />
     </>
   );
 }

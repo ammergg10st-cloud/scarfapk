@@ -9,6 +9,7 @@ import Card from "@/components/Card";
 import PosterBackdrop from "@/components/PosterBackdrop";
 import PosterRail from "@/components/PosterRail";
 import DailyQuote from "@/components/DailyQuote";
+import MoodPicker from "@/components/MoodPicker";
 import { pickDbUrl } from "@/lib/pure.mjs";
 import { groupFranchises, shuffleItems } from "@/lib/related.mjs";
 import { normalizeLang, tOf } from "@/lib/i18n.mjs";
@@ -283,6 +284,7 @@ async function HomeInner({ searchParams }) {
                 </div>
               </div>
               <DailyQuote />
+              <MoodPicker />
             </>
           )}
 

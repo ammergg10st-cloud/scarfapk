@@ -88,6 +88,7 @@ export default function GlobalSearchModal({ open, onClose }) {
                 {lang === "en" ? "Quick jump to any section:" : "اختصارات سريعة:"}
               </p>
               <div className="row" style={{ margin: 0, justifyContent: "center", gap: 8 }}>
+                <Link href="/quiz" className="btn g s" onClick={onClose}>🧠 تحدّي الأنمي</Link>
                 <Link href="/leaderboard" className="btn g s" onClick={onClose}>🏆 المتصدرون</Link>
                 <Link href="/members" className="btn g s" onClick={onClose}>👥 الأعضاء</Link>
                 <Link href="/members?tab=works" className="btn g s" onClick={onClose}>🎨 أعمال المبدعين</Link>
