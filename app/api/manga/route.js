@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { getUser, can, needPerm, guard } from "@/lib/auth";
 import { notifyNewContent } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
+import { normalizeCategoryInput } from "@/lib/categories.mjs";
 
 export const GET = guard(async () => {
   const u = await getUser();
@@ -23,7 +24,7 @@ export const POST = guard(async (req) => {
       title: String(b.title).trim().slice(0, 120),
       orig: String(b.orig || "").trim().slice(0, 120),
       description: String(b.description || "").trim().slice(0, 1000),
-      category: String(b.category || "أكشن"),
+      category: normalizeCategoryInput(b.category),
       status: String(b.status || "مستمر"),
       cover: typeof b.cover === "string" ? b.cover : "",
     },

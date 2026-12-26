@@ -2,14 +2,16 @@ import { db } from "@/lib/db";
 import { needPerm, needAdmin, guard } from "@/lib/auth";
 import { markNotificationsRemoved } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
+import { normalizeCategoryInput } from "@/lib/categories.mjs";
 
 export const PATCH = guard(async (req, { params }) => {
   const me = await needPerm("manga:manage");
   const b = await req.json();
   const d = {};
-  for (const k of ["title", "orig", "description", "category", "status", "cover", "hidden"]) {
+  for (const k of ["title", "orig", "description", "status", "cover", "hidden"]) {
     if (k in b) d[k] = b[k];
   }
+  if ("category" in b) d.category = normalizeCategoryInput(b.category);
   const u = await db.manga.update({ where: { id: params.id }, data: d });
   await logActivity({ user: me, action: "hidden" in b && Object.keys(d).length === 1 ? (b.hidden ? "hide" : "show") : "update", entityType: "manga", entityId: u.id, title: u.title });
   return Response.json(u);

@@ -5,6 +5,7 @@ import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
 import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
+import CategoryPicker from "./CategoryPicker";
 
 const CATS = CATEGORIES;
 const J = (u, m = "GET", b) =>
@@ -559,9 +560,6 @@ export default function Admin({ me, initialTab = "" }) {
             <input placeholder="الاسم الأصلي" value={a.orig} onChange={(x) => setA({ ...a, orig: x.target.value })} />
             <input placeholder="اسم السلسلة لربط الأجزاء (مثال: JoJo)" value={a.seriesGroup} onChange={(x) => setA({ ...a, seriesGroup: x.target.value })} />
             <input placeholder="السنة" size="5" value={a.year} onChange={(x) => setA({ ...a, year: x.target.value })} />
-            <select value={a.category} onChange={(x) => setA({ ...a, category: x.target.value })}>
-              {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
-            </select>
             <select value={a.type} onChange={(x) => setA({ ...a, type: x.target.value })}>
               <option value="series">مسلسل</option>
               <option value="movie">فيلم</option>
@@ -570,6 +568,9 @@ export default function Admin({ me, initialTab = "" }) {
               <option>مستمر</option>
               <option>مكتمل</option>
             </select>
+          </div>
+          <div className="row">
+            <CategoryPicker value={a.category} onChange={(val) => setA({ ...a, category: val })} />
           </div>
           <div className="row">
             <input style={{ flex: 1, minWidth: 180 }} placeholder="القصة والوصف" value={a.description} onChange={(x) => setA({ ...a, description: x.target.value })} />
@@ -617,13 +618,13 @@ export default function Admin({ me, initialTab = "" }) {
                 <input placeholder="الاسم الأصلي" value={editAnime.orig} onChange={(x) => setEditAnime({ ...editAnime, orig: x.target.value })} />
                 <input placeholder="اسم السلسلة (مثال: JoJo)" value={editAnime.seriesGroup || ""} onChange={(x) => setEditAnime({ ...editAnime, seriesGroup: x.target.value })} />
                 <input placeholder="السنة" size="5" value={editAnime.year} onChange={(x) => setEditAnime({ ...editAnime, year: x.target.value })} />
-                <select value={editAnime.category} onChange={(x) => setEditAnime({ ...editAnime, category: x.target.value })}>
-                  {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
-                </select>
                 <select value={editAnime.status} onChange={(x) => setEditAnime({ ...editAnime, status: x.target.value })}>
                   <option>مستمر</option>
                   <option>مكتمل</option>
                 </select>
+              </div>
+              <div className="row">
+                <CategoryPicker value={editAnime.category} onChange={(val) => setEditAnime({ ...editAnime, category: val })} />
               </div>
               <textarea style={{ width: "100%", margin: "6px 0" }} rows={2} placeholder="الوصف" value={editAnime.description} onChange={(x) => setEditAnime({ ...editAnime, description: x.target.value })} />
               <div className="row">
@@ -650,13 +651,13 @@ export default function Admin({ me, initialTab = "" }) {
           <div className="row">
             <input placeholder="اسم المانجا" value={mg.title} onChange={(x) => setMg({ ...mg, title: x.target.value })} />
             <input placeholder="الاسم الأصلي" value={mg.orig} onChange={(x) => setMg({ ...mg, orig: x.target.value })} />
-            <select value={mg.category} onChange={(x) => setMg({ ...mg, category: x.target.value })}>
-              {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
-            </select>
             <select value={mg.status} onChange={(x) => setMg({ ...mg, status: x.target.value })}>
               <option>مستمر</option>
               <option>مكتمل</option>
             </select>
+          </div>
+          <div className="row">
+            <CategoryPicker value={mg.category} onChange={(val) => setMg({ ...mg, category: val })} />
           </div>
           <div className="row">
             <input style={{ flex: 1 }} placeholder="القصة والوصف" value={mg.description} onChange={(x) => setMg({ ...mg, description: x.target.value })} />
@@ -712,13 +713,13 @@ export default function Admin({ me, initialTab = "" }) {
               <div className="row">
                 <input value={editManga.title} onChange={(x) => setEditManga({ ...editManga, title: x.target.value })} />
                 <input value={editManga.orig} onChange={(x) => setEditManga({ ...editManga, orig: x.target.value })} />
-                <select value={editManga.category} onChange={(x) => setEditManga({ ...editManga, category: x.target.value })}>
-                  {CATS.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>)}
-                </select>
                 <select value={editManga.status} onChange={(x) => setEditManga({ ...editManga, status: x.target.value })}>
                   <option>مستمر</option>
                   <option>مكتمل</option>
                 </select>
+              </div>
+              <div className="row">
+                <CategoryPicker value={editManga.category} onChange={(val) => setEditManga({ ...editManga, category: val })} />
               </div>
               <textarea style={{ width: "100%", margin: "6px 0" }} rows={2} value={editManga.description} onChange={(x) => setEditManga({ ...editManga, description: x.target.value })} />
               <div className="row">

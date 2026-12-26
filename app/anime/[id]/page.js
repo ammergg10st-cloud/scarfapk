@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getUser, can } from "@/lib/auth";
 import { pickAd } from "@/lib/ads";
 import { findRelatedAnime, shuffleItems } from "@/lib/related.mjs";
+import { parseCategories } from "@/lib/categories.mjs";
 import FavBtn from "@/components/FavBtn";
 import Social from "@/components/Social";
 import AdBanner from "@/components/AdBanner";
@@ -85,7 +86,11 @@ export default async function AnimePage({ params }) {
           </div>
           <div className="anime-meta">
             <div className="row" style={{ margin: 0, gap: 6 }}>
-              <span className="tag ok">{a.category}</span>
+              {parseCategories(a.category).map((c) => (
+                <Link key={c} href={"/?cat=" + encodeURIComponent(c)} className="tag ok">
+                  {c}
+                </Link>
+              ))}
               <span className="tag">{a.type === "movie" ? "فيلم" : "مسلسل"}</span>
               <span className="tag gold">{a.status}</span>
               {a.year && <span className="chip" style={{ fontSize: 11 }}>{a.year}</span>}

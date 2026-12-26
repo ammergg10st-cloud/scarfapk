@@ -11,7 +11,7 @@ import PosterRail from "@/components/PosterRail";
 import { pickDbUrl } from "@/lib/pure.mjs";
 import { groupFranchises, shuffleItems } from "@/lib/related.mjs";
 import { normalizeLang, tOf } from "@/lib/i18n.mjs";
-import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
+import { CATEGORIES, CATEGORY_LABELS, hasCategory, parseCategories } from "@/lib/categories.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ async function HomeInner({ searchParams }) {
   const ins = (pickDbUrl(process.env) || "").startsWith("postgres") ? { mode: "insensitive" } : {};
   const where = {
     hidden: false,
-    ...(cat ? { category: cat } : {}),
+    ...(cat ? { category: { contains: cat, ...ins } } : {}),
     ...(type === "movie" || type === "series" ? { type } : {}),
     ...(q ? { OR: [{ title: { contains: q, ...ins } }, { orig: { contains: q, ...ins } }] } : {}),
   };
@@ -77,8 +77,10 @@ async function HomeInner({ searchParams }) {
     db.user.findMany({ select: { id: true, name: true, photo: true }, take: 5, orderBy: { createdAt: "asc" } }),
   ]);
 
+  // Exact category membership filtering for multi-genre strings (e.g. "أكشن, رومانسي")
+  const catMatchedAnime = cat ? rawAnime.filter((a) => hasCategory(a.category, cat)) : rawAnime;
   // Collapse sequels/parts into Part 1 card unless the user is actively searching by keyword
-  const groupedAnime = q ? rawAnime : groupFranchises(rawAnime);
+  const groupedAnime = q ? catMatchedAnime : groupFranchises(catMatchedAnime);
   // Randomize poster order by default (preserve explicit sorts like "top")
   const anime = sort === "top" ? groupedAnime : shuffleItems(groupedAnime);
   const shuffledEps = sort === "latest" ? eps : shuffleItems(eps);
@@ -117,22 +119,29 @@ async function HomeInner({ searchParams }) {
   }));
 
   // Group anime into clean category rows (max 6 per row, then wraps to next row)
+  // An anime with multiple genres (e.g. "أكشن, رومانسي") appears in EVERY matching row,
+  // and custom genres added by Admin automatically get their own row too!
   const categoryGroups = [];
+  const dynamicCatsSet = new Set(CATS);
   if (!filtered && anime.length > 0) {
     const byCat = new Map();
     for (const a of anime) {
-      const key = (a.category || "").trim() || (lang === "en" ? "Other" : "متنوع");
-      if (!byCat.has(key)) byCat.set(key, []);
-      byCat.get(key).push({
-        key: a.id,
-        id: a.id,
-        href: `/anime/${a.id}`,
-        title: a.title,
-        sub: `${genreLabel(a.category, lang)} • ${a.status}`,
-        cover: a.cover || "",
-        partsCount: Number(a._partsCount || 1),
-        icon: "🧣",
-      });
+      const cats = parseCategories(a.category);
+      const listCats = cats.length ? cats : [lang === "en" ? "Other" : "متنوع"];
+      for (const key of listCats) {
+        dynamicCatsSet.add(key);
+        if (!byCat.has(key)) byCat.set(key, []);
+        byCat.get(key).push({
+          key: `${key}:${a.id}`,
+          id: a.id,
+          href: `/anime/${a.id}`,
+          title: a.title,
+          sub: `${parseCategories(a.category).slice(0, 2).map((c) => genreLabel(c, lang)).join(" • ")} • ${a.status}`,
+          cover: a.cover || "",
+          partsCount: Number(a._partsCount || 1),
+          icon: "🧣",
+        });
+      }
     }
     for (const [catName, list] of byCat.entries()) {
       categoryGroups.push({
@@ -143,6 +152,7 @@ async function HomeInner({ searchParams }) {
     }
     categoryGroups.sort((x, y) => y.items.length - x.items.length);
   }
+  const allChipCats = Array.from(dynamicCatsSet);
 
   if (view === "soon") {
     return (
@@ -312,7 +322,7 @@ async function HomeInner({ searchParams }) {
             <Link className={"btn s " + (!cat ? "p" : "g")} href="/">
               {t.all}
             </Link>
-            {CATS.map((c) => (
+            {allChipCats.map((c) => (
               <Link key={c} className={"btn s " + (cat === c ? "p" : "g")} href={"/?cat=" + encodeURIComponent(c)}>
                 {genreLabel(c, lang)}
               </Link>
