@@ -5,6 +5,8 @@ import { Suspense, useEffect, useState } from "react";
 import NotifBell from "./NotifBell";
 import ScarfIcon from "./ScarfIcon";
 import BackButton from "./BackButton";
+import GlobalSearchModal from "./GlobalSearchModal";
+import RandomAnimeModal from "./RandomAnimeModal";
 import { useLang } from "./LangProvider";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
 
@@ -31,8 +33,29 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
   const router = useRouter();
   const { lang, t, toggleLang } = useLang();
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [rouletteOpen, setRouletteOpen] = useState(false);
   const [q, setQ] = useState(params.get("q") || "");
   const [liveDiscord, setLiveDiscord] = useState(discord || null);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      }
+    };
+    const onOpenRoulette = () => setRouletteOpen(true);
+    const onOpenSearch = () => setSearchOpen(true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scarf-open-roulette", onOpenRoulette);
+    window.addEventListener("scarf-open-search", onOpenSearch);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scarf-open-roulette", onOpenRoulette);
+      window.removeEventListener("scarf-open-search", onOpenSearch);
+    };
+  }, []);
 
   useEffect(() => {
     setLiveDiscord(discord || null);
@@ -118,6 +141,15 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           />
         </form>
         <div className="hact">
+          <button
+            type="button"
+            className="lang-btn no-sel"
+            onClick={() => setSearchOpen(true)}
+            title={lang === "en" ? "Quick Search (Ctrl+K)" : "بحث شامل سريع (Ctrl+K)"}
+            aria-label="Quick Search"
+          >
+            ⚡ {lang === "en" ? "Ctrl+K" : "بحث سريع"}
+          </button>
           <button
             type="button"
             className="lang-btn no-sel"
@@ -227,9 +259,15 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <Link href="/events" className={pathname === "/events" ? "on" : ""} onClick={close}>
             🏆 {t.events}
           </Link>
+          <Link href="/leaderboard" className={pathname === "/leaderboard" ? "on" : ""} onClick={close}>
+            🥇 {t.leaderboard}
+          </Link>
           <Link href="/members" className={pathname === "/members" || pathname.startsWith("/u/") ? "on" : ""} onClick={close}>
             👥 {t.members}
           </Link>
+          <button type="button" onClick={() => { close(); setRouletteOpen(true); }} style={{ color: "var(--cyan)" }}>
+            🎲 {t.roulette}
+          </button>
           {liveDiscord?.url && (
             <a href={liveDiscord.url} target="_blank" rel="noopener noreferrer" onClick={close} style={{ color: "#98a4ff" }}>
               <DiscordSvg size={16} /> <span>{liveDiscord.label || "Team Discord"}</span>
@@ -327,6 +365,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <span>{user ? t.profile : t.login}</span>
         </Link>
       </nav>
+
+      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <RandomAnimeModal open={rouletteOpen} onClose={() => setRouletteOpen(false)} />
     </>
   );
 }

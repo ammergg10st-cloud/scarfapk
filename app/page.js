@@ -12,6 +12,7 @@ import { pickDbUrl } from "@/lib/pure.mjs";
 import { groupFranchises, shuffleItems } from "@/lib/related.mjs";
 import { normalizeLang, tOf } from "@/lib/i18n.mjs";
 import { CATEGORIES, CATEGORY_LABELS, hasCategory, parseCategories } from "@/lib/categories.mjs";
+import { workMediaBadge } from "@/lib/works.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ async function HomeInner({ searchParams }) {
   };
 
   const now = new Date();
-  const [rawAnime, eps, upcoming, cw, ad, animeCount, epCount, userCount, sampleUsers] = await Promise.all([
+  const [rawAnime, eps, upcoming, cw, ad, animeCount, epCount, userCount, sampleUsers, recentWorks] = await Promise.all([
     db.anime.findMany({
       where,
       orderBy: sort === "top" ? { favorites: { _count: "desc" } } : { createdAt: "desc" },
@@ -75,6 +76,25 @@ async function HomeInner({ searchParams }) {
     db.episode.count({ where: { uploadStatus: "ready" } }),
     db.user.count(),
     db.user.findMany({ select: { id: true, name: true, photo: true }, take: 5, orderBy: { createdAt: "asc" } }),
+    db.work
+      .findMany({
+        where: { hidden: false },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          title: true,
+          kind: true,
+          image: true,
+          mediaUrl: true,
+          mediaMime: true,
+          mediaName: true,
+          hasChunks: true,
+          user: { select: { id: true, name: true, photo: true } },
+          _count: { select: { likes: true, comments: true } },
+        },
+      })
+      .catch(() => []),
   ]);
 
   // Exact category membership filtering for multi-genre strings (e.g. "أكشن, رومانسي")
@@ -315,6 +335,42 @@ async function HomeInner({ searchParams }) {
 
           <AdBanner ad={ad && { id: ad.id, title: ad.title, url: ad.url, img: ad.img }} />
 
+          {!filtered && recentWorks.length > 0 && (
+            <section className="home-works">
+              <div className="sec-h">
+                <h2>{lang === "en" ? "🎨 Latest Creator Works" : "🎨 أحدث إبداعات المجتمع"}</h2>
+                <Link className="btn g s" href="/members?tab=works">
+                  {t.viewAll}
+                </Link>
+              </div>
+              <div className="home-works-grid">
+                {recentWorks.map((w) => {
+                  const badge = workMediaBadge(w);
+                  return (
+                    <Link key={w.id} href={`/work/${w.id}`} className="hw-card">
+                      <div className="hw-cov">
+                        {w.image ? (
+                          <img src={w.image} alt={w.title} loading="lazy" />
+                        ) : (
+                          <span style={{ fontSize: 30 }}>{badge?.icon || "🎨"}</span>
+                        )}
+                        <span className="tag ok hw-kind">{w.kind}</span>
+                        {badge && <span className="hw-media">{badge.icon}</span>}
+                      </div>
+                      <div className="hw-meta">
+                        <b>{w.title}</b>
+                        <div className="row" style={{ margin: 0, justifyContent: "space-between", fontSize: 11 }}>
+                          <span className="hint">{w.user?.name}</span>
+                          <span className="hint">❤️ {w._count?.likes || 0}</span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <div className="sec-h">
             <h2>{sort === "latest" ? `🆕 ${t.latestAdded}` : `🏷 ${t.categories}`}</h2>
           </div>
@@ -372,20 +428,29 @@ async function HomeInner({ searchParams }) {
               ))}
               {!sampleUsers.length && <span className="av">S</span>}
             </div>
-            <Link href="/members" className="btn p s" style={{ width: "100%" }}>
-              {t.browseMembers}
-            </Link>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <Link href="/members" className="btn p s" style={{ width: "100%" }}>
+                {t.browseMembers}
+              </Link>
+              <Link href="/leaderboard" className="btn c s" style={{ width: "100%" }}>
+                🏆 {t.leaderboard}
+              </Link>
+            </div>
           </div>
 
           <div className="box">
-            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{t.subscribeNews}</h3>
+            <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>
+              {lang === "en" ? "📢 Community & Events" : "📢 أخبار ومجتمع Scarf"}
+            </h3>
             <p className="hint" style={{ margin: "0 0 10px" }}>
               {t.subscribeSub}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <input type="email" placeholder={t.email} />
-              <Link href={u ? "/news" : "/login"} className="btn s" style={{ width: "100%" }}>
-                {t.subscribe}
+              <Link href="/news" className="btn s" style={{ width: "100%" }}>
+                📣 {t.news}
+              </Link>
+              <Link href="/events" className="btn g s" style={{ width: "100%" }}>
+                🏆 {t.events}
               </Link>
             </div>
           </div>
