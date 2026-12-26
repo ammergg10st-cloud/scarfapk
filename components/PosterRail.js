@@ -11,40 +11,68 @@ function emitPosterTint(cover) {
 export default function PosterRail({
   items = [],
   lang = "ar",
-  autoScroll = true,
-  speed = 28,
+  autoShuffle = true,
   tintPage = false,
-  showControls = true,
   emptyText = "",
-  speedFactor = 1,
 }) {
   const [list, setList] = useState(items);
-  const [paused, setPaused] = useState(false);
-  const [hovering, setHovering] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [shuffling, setShuffling] = useState(false);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
   const trackRef = useRef(null);
-  const floatScrollRef = useRef(0);
-  const dirRef = useRef(1);
   const lastTintRef = useRef("");
   const lastTintAtRef = useRef(0);
-  const dragStateRef = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
-  const touchPauseUntilRef = useRef(0);
+  const dragStateRef = useRef({ active: false, pointerId: null, startX: 0, startScroll: 0, moved: false });
+  const didShuffleRef = useRef(false);
+
+  // Sync incoming items and auto-shuffle once on client mount so even cached navigations feel fresh
+  useEffect(() => {
+    if (autoShuffle && !didShuffleRef.current && items.length > 1) {
+      didShuffleRef.current = true;
+      setList(shuffleItems(items));
+    } else {
+      setList(items);
+    }
+  }, [items, autoShuffle]);
+
+  const updateEdges = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) {
+      setCanPrev(false);
+      setCanNext(false);
+      return;
+    }
+    const max = el.scrollWidth - el.clientWidth;
+    setCanPrev(el.scrollLeft > 8);
+    setCanNext(max > 8 && el.scrollLeft < max - 8);
+  }, []);
 
   useEffect(() => {
-    setList(items);
-  }, [items]);
+    updateEdges();
+    const el = trackRef.current;
+    if (!el) return;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateEdges) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", updateEdges);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateEdges);
+    };
+  }, [list.length, updateEdges]);
 
-  const sendTint = useCallback((cover, force = false) => {
-    if (!tintPage || !cover) return;
-    const now = Date.now();
-    if (!force && (cover === lastTintRef.current || now - lastTintAtRef.current < 900)) return;
-    lastTintRef.current = cover;
-    lastTintAtRef.current = now;
-    emitPosterTint(cover);
-  }, [tintPage]);
+  const sendTint = useCallback(
+    (cover, force = false) => {
+      if (!tintPage || !cover) return;
+      const now = Date.now();
+      if (!force && (cover === lastTintRef.current || now - lastTintAtRef.current < 650)) return;
+      lastTintRef.current = cover;
+      lastTintAtRef.current = now;
+      emitPosterTint(cover);
+    },
+    [tintPage]
+  );
 
-  // Update background tint softly when the user scrolls horizontally on mobile or desktop
+  // Update ambient background color softly when scrolling across posters
   const syncTintFromCenter = useCallback(() => {
     if (!tintPage) return;
     const el = trackRef.current;
@@ -68,106 +96,58 @@ export default function PosterRail({
     if (best) sendTint(best);
   }, [tintPage, list.length, sendTint]);
 
-  // Gentle smooth horizontal auto-motion (pauses on hover, drag, touch, hidden tab, reduced motion)
-  useEffect(() => {
-    if (!autoScroll || paused || hovering || dragging || list.length < 2) return;
-    if (typeof window === "undefined") return;
-    const prefersReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (prefersReduced) return;
-
-    const el = trackRef.current;
-    if (!el) return;
-
-    let rafId = 0;
-    let lastTs = performance.now();
-    floatScrollRef.current = el.scrollLeft;
-
-    const tick = (ts) => {
-      const dt = Math.min(64, Math.max(0, ts - lastTs)) / 1000;
-      lastTs = ts;
-
-      const max = el.scrollWidth - el.clientWidth;
-      if (max > 12 && document.visibilityState === "visible" && Date.now() > touchPauseUntilRef.current) {
-        floatScrollRef.current += dirRef.current * speed * speedFactor * dt;
-        if (floatScrollRef.current >= max - 1) {
-          floatScrollRef.current = max - 1;
-          dirRef.current = -1;
-        } else if (floatScrollRef.current <= 0) {
-          floatScrollRef.current = 0;
-          dirRef.current = 1;
-        }
-        el.scrollLeft = floatScrollRef.current;
-      } else {
-        floatScrollRef.current = el.scrollLeft;
-      }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [autoScroll, paused, hovering, dragging, list.length, speed, speedFactor]);
-
-  // Mouse drag-to-scroll for desktop convenience
+  // Smooth mouse drag-to-scroll on desktop (touch devices use native smooth momentum scroll)
   function onPointerDown(e) {
-    if (e.pointerType === "touch") {
-      touchPauseUntilRef.current = Date.now() + 3500;
-      return;
-    }
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
     const el = trackRef.current;
     if (!el) return;
-    dragStateRef.current = { active: true, startX: e.clientX, startScroll: el.scrollLeft, moved: false };
-    setDragging(true);
+    dragStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startScroll: el.scrollLeft,
+      moved: false,
+    };
   }
 
   function onPointerMove(e) {
     const st = dragStateRef.current;
-    if (!st.active) return;
+    if (!st.active || st.pointerId !== e.pointerId) return;
     const dx = e.clientX - st.startX;
-    if (Math.abs(dx) > 6) st.moved = true;
+    if (!st.moved && Math.abs(dx) > 6) {
+      st.moved = true;
+      setDragging(true);
+      try {
+        trackRef.current?.setPointerCapture?.(e.pointerId);
+      } catch {}
+    }
     const el = trackRef.current;
     if (el && st.moved) {
       el.scrollLeft = st.startScroll - dx;
-      floatScrollRef.current = el.scrollLeft;
     }
   }
 
-  function onPointerUp() {
-    if (!dragStateRef.current.active) return;
-    dragStateRef.current.active = false;
+  function onPointerUp(e) {
+    const st = dragStateRef.current;
+    if (!st.active) return;
+    const wasMoved = st.moved;
+    st.active = false;
     setDragging(false);
-    // Keep click suppression just long enough for the trailing click event
-    if (dragStateRef.current.moved) {
-      setTimeout(() => { dragStateRef.current.moved = false; }, 80);
+    if (wasMoved) {
+      try {
+        trackRef.current?.releasePointerCapture?.(e.pointerId);
+      } catch {}
+      setTimeout(() => {
+        dragStateRef.current.moved = false;
+      }, 80);
     }
   }
 
   function scrollStep(dir) {
     const el = trackRef.current;
     if (!el) return;
-    touchPauseUntilRef.current = Date.now() + 3500;
-    const delta = Math.max(240, Math.round(el.clientWidth * 0.72)) * dir;
+    const delta = Math.max(240, Math.round(el.clientWidth * 0.78)) * dir;
     el.scrollBy({ left: delta, behavior: "smooth" });
-    setTimeout(() => {
-      floatScrollRef.current = el.scrollLeft;
-      syncTintFromCenter();
-    }, 380);
-  }
-
-  function reshuffle() {
-    if (list.length < 2) return;
-    setShuffling(true);
-    const next = shuffleItems(list);
-    setList(next);
-    const el = trackRef.current;
-    if (el) {
-      el.scrollTo({ left: 0, behavior: "smooth" });
-      floatScrollRef.current = 0;
-      dirRef.current = 1;
-    }
-    const firstCover = next.find((x) => x.cover)?.cover;
-    if (firstCover) sendTint(firstCover, true);
-    setTimeout(() => setShuffling(false), 360);
   }
 
   if (!list.length) {
@@ -175,77 +155,41 @@ export default function PosterRail({
   }
 
   return (
-    <div
-      className="poster-rail-wrap"
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => {
-        setHovering(false);
-        onPointerUp();
-      }}
-      onFocus={() => setHovering(true)}
-      onBlur={() => setHovering(false)}
-    >
-      {showControls && list.length > 1 && (
-        <div className="poster-rail-bar">
-          <div className="poster-rail-actions">
-            <button
-              type="button"
-              className="poster-rail-btn"
-              onClick={reshuffle}
-              title={lang === "en" ? "Shuffle order" : "ترتيب عشوائي"}
-              aria-label={lang === "en" ? "Shuffle order" : "ترتيب عشوائي"}
-            >
-              <span className={shuffling ? "spin-once" : ""}>🔀</span>
-              <span>{lang === "en" ? "Shuffle" : "عشوائي"}</span>
-            </button>
-            {autoScroll && (
-              <button
-                type="button"
-                className={"poster-rail-btn" + (paused ? " is-paused" : "")}
-                onClick={() => setPaused((v) => !v)}
-                title={paused ? (lang === "en" ? "Resume glide" : "تشغيل الحركة") : (lang === "en" ? "Pause glide" : "إيقاف الحركة")}
-                aria-label={paused ? "Play" : "Pause"}
-              >
-                {paused ? "▶" : "⏸"}
-              </button>
-            )}
-          </div>
-          <div className="poster-rail-arrows" dir="ltr">
-            <button
-              type="button"
-              className="poster-rail-arrow"
-              onClick={() => scrollStep(-1)}
-              aria-label="Scroll left"
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="poster-rail-arrow"
-              onClick={() => scrollStep(1)}
-              aria-label="Scroll right"
-            >
-              ›
-            </button>
-          </div>
-        </div>
+    <div className="poster-rail-wrap" dir="ltr">
+      {canPrev && (
+        <button
+          type="button"
+          className="poster-rail-edge prev"
+          onClick={() => scrollStep(-1)}
+          aria-label="Scroll left"
+        >
+          ‹
+        </button>
+      )}
+      {canNext && (
+        <button
+          type="button"
+          className="poster-rail-edge next"
+          onClick={() => scrollStep(1)}
+          aria-label="Scroll right"
+        >
+          ›
+        </button>
       )}
 
       <div
         ref={trackRef}
         dir="ltr"
-        className={`poster-rail-track${dragging ? " is-dragging" : ""}${shuffling ? " is-shuffling" : ""}`}
+        className={`poster-rail-track${dragging ? " is-dragging" : ""}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onDragStart={(e) => e.preventDefault()}
         onScroll={() => {
-          if (!hovering && !dragging && !paused && autoScroll) return;
-          floatScrollRef.current = trackRef.current?.scrollLeft || 0;
+          updateEdges();
           syncTintFromCenter();
         }}
-        onTouchStart={() => { touchPauseUntilRef.current = Date.now() + 4500; }}
-        onWheel={() => { touchPauseUntilRef.current = Date.now() + 3000; }}
       >
         {list.map((item) => {
           const parts = Number(item.partsCount || 0);

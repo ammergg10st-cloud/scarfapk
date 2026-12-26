@@ -153,7 +153,7 @@ export default async function AnimePage({ params }) {
       {parts.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>🔗 أجزاء ومواسم مرتبطة</h3>
-          <PosterRail items={parts} autoScroll speed={24} />
+          <PosterRail items={parts} autoShuffle />
         </div>
       )}
 
@@ -161,7 +161,7 @@ export default async function AnimePage({ params }) {
       {similar.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>✨ أنميات مشابهة</h3>
-          <PosterRail items={similar} autoScroll speed={22} />
+          <PosterRail items={similar} autoShuffle />
         </div>
       )}
 

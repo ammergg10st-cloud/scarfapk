@@ -237,8 +237,7 @@ async function HomeInner({ searchParams }) {
               <PosterRail
                 items={animeRailItems}
                 lang={lang}
-                autoScroll={sort !== "top"}
-                speed={30}
+                autoShuffle={sort !== "top"}
                 tintPage
                 emptyText={lang === "en" ? "No results found." : "لا توجد نتائج."}
               />
@@ -250,7 +249,7 @@ async function HomeInner({ searchParams }) {
               <div className="sec-h">
                 <h2>▶ استمر في المشاهدة</h2>
               </div>
-              <PosterRail items={cwRailItems} lang={lang} autoScroll={false} tintPage showControls={cwRailItems.length > 2} />
+              <PosterRail items={cwRailItems} lang={lang} autoShuffle={false} tintPage />
             </>
           )}
 
@@ -272,8 +271,7 @@ async function HomeInner({ searchParams }) {
           <PosterRail
             items={epRailItems}
             lang={lang}
-            autoScroll
-            speed={24}
+            autoShuffle={sort !== "latest"}
             tintPage
             emptyText={lang === "en" ? "No episodes added yet." : "لا توجد حلقات مضافة بعد."}
           />

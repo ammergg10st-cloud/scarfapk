@@ -161,7 +161,7 @@ export default async function Watch({ params }) {
       {parts.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>🔗 أجزاء ومواسم مرتبطة ({parts.length})</h3>
-          <PosterRail items={parts} autoScroll speed={24} />
+          <PosterRail items={parts} autoShuffle />
         </div>
       )}
 
@@ -169,7 +169,7 @@ export default async function Watch({ params }) {
       {similar.length > 0 && (
         <div className="box">
           <h3 style={{ margin: "0 0 10px" }}>✨ قد يعجبك أيضًا</h3>
-          <PosterRail items={similar} autoScroll speed={22} />
+          <PosterRail items={similar} autoShuffle />
         </div>
       )}
     </>

@@ -88,65 +88,51 @@ body.has-poster-bg .ep-card:hover{
   box-shadow:0 12px 28px color-mix(in srgb,var(--poster-glow,var(--cyan)) 34%,transparent);
 }
 
-/* Horizontal Auto-Gliding Poster Rail */
+/* Horizontal Swipeable Poster Rail */
 .poster-rail-wrap{
-  position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;
+  position:relative;display:block;min-width:0;
 }
-.poster-rail-bar{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+.poster-rail-edge{
+  position:absolute;top:50%;transform:translateY(-56%);z-index:8;
+  width:42px;height:66px;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--poster-glow,var(--cyan)) 55%,#ffffff33);
+  background:color-mix(in srgb,var(--poster-bg,var(--bg)) 78%,black);
+  backdrop-filter:blur(10px);color:#fff;font-size:30px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  box-shadow:0 8px 24px #000b;opacity:.92;
+  transition:opacity .18s,transform .18s,background .18s,border-color .18s;
 }
-.poster-rail-actions,.poster-rail-arrows{
-  display:flex;align-items:center;gap:6px;
+.poster-rail-edge:hover{
+  opacity:1;transform:translateY(-56%) scale(1.06);
+  border-color:var(--poster-glow,var(--cyan));
+  background:color-mix(in srgb,var(--poster-card,var(--card)) 90%,black);
 }
-.poster-rail-btn{
-  display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;
-  border:1px solid var(--line);background:#ffffff0d;color:var(--tx);
-  font-size:12px;font-weight:700;cursor:pointer;
-  transition:border-color .16s,background .16s,transform .16s;
-}
-.poster-rail-btn:hover{
-  border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 18%,transparent);transform:translateY(-1px);
-}
-.poster-rail-btn.is-paused{
-  border-color:var(--pink);background:color-mix(in srgb,var(--pink) 20%,transparent);
-}
-.poster-rail-arrow{
-  width:32px;height:32px;border-radius:50%;border:1px solid var(--line);
-  background:#ffffff0f;color:#fff;font-size:20px;line-height:1;cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;
-  transition:border-color .16s,background .16s,transform .16s;
-}
-.poster-rail-arrow:hover{
-  border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 22%,transparent);transform:scale(1.08);
-}
+.poster-rail-edge.prev{left:4px}
+.poster-rail-edge.next{right:4px}
 .poster-rail-track{
   display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;
-  padding:4px 2px 12px;
-  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--poster-glow,var(--cyan)) 55%,var(--line)) transparent;
+  padding:6px 4px 14px;
+  scroll-behavior:smooth;
+  scroll-snap-type:x proximity;
+  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--poster-glow,var(--cyan)) 60%,var(--line)) transparent;
   cursor:grab;
   -webkit-overflow-scrolling:touch;
-  mask-image:linear-gradient(90deg,transparent 0%,#000 18px,#000 calc(100% - 18px),transparent 100%);
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 18px,#000 calc(100% - 18px),transparent 100%);
+  touch-action:pan-x pan-y;
 }
-.poster-rail-track.is-dragging{cursor:grabbing;user-select:none}
+.poster-rail-track.is-dragging{
+  cursor:grabbing;user-select:none;scroll-behavior:auto;scroll-snap-type:none;
+}
 .poster-rail-track.is-dragging .poster-rail-item{pointer-events:none}
-.poster-rail-track.is-shuffling .poster-rail-item{animation:railShufflePop .36s ease both}
 .poster-rail-item{
-  flex:0 0 166px;min-width:166px;
+  flex:0 0 166px;min-width:166px;scroll-snap-align:start;
 }
 .rail-badge{
   position:absolute;bottom:8px;inset-inline-start:8px;padding:2px 8px;border-radius:999px;
   background:#07071ad9;border:1px solid #ffffff30;color:#fff;font-size:10.5px;font-weight:700;
 }
-@keyframes railShufflePop{
-  0%{opacity:.45;transform:scale(.93) translateY(4px)}
-  100%{opacity:1;transform:scale(1) translateY(0)}
-}
-@keyframes spinOnce{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-.spin-once{display:inline-block;animation:spinOnce .36s ease}
 @media(max-width:800px){
   .poster-rail-item{flex:0 0 142px;min-width:142px}
-  .poster-rail-arrows{display:none}
+  .poster-rail-edge{width:34px;height:52px;font-size:24px;opacity:.85}
 }
 body.has-poster-bg .anime-hero,
 body.has-poster-bg .sp-hero{
