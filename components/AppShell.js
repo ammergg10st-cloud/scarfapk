@@ -265,6 +265,15 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <Link href="/versus" className={pathname === "/versus" ? "on" : ""} onClick={close}>
             ⚔️ {t.versus}
           </Link>
+          <Link href="/personality" className={pathname === "/personality" ? "on" : ""} onClick={close}>
+            🔮 {t.personality}
+          </Link>
+          <Link href="/requests" className={pathname === "/requests" ? "on" : ""} onClick={close}>
+            🗳️ {t.requests}
+          </Link>
+          <Link href="/schedule" className={pathname === "/schedule" ? "on" : ""} onClick={close}>
+            📅 {t.schedule}
+          </Link>
           <Link href="/members" className={pathname === "/members" || pathname.startsWith("/u/") ? "on" : ""} onClick={close}>
             👥 {t.members}
           </Link>

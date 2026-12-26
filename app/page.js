@@ -412,12 +412,22 @@ async function HomeInner({ searchParams }) {
                 <Link href="/leaderboard" className="portal-card p3">
                   <span className="portal-ic">🏆</span>
                   <b>{lang === "en" ? "Leaderboard" : "المتصدرون"}</b>
-                  <small>{lang === "en" ? "Top creators & hottest anime" : "أبطال الإبداع وأعلى الأنميات"}</small>
+                  <small>{lang === "en" ? "Top creators & quiz legends" : "أبطال الإبداع وتحدّي الأنمي"}</small>
                 </Link>
-                <Link href="/music" className="portal-card p4">
-                  <span className="portal-ic">🎧</span>
-                  <b>{lang === "en" ? "Scarf Music" : "موسيقى وألبومات"}</b>
-                  <small>{lang === "en" ? "OSTs, synced lyrics & playlists" : "شارات الأنمي بكلمات متزامنة"}</small>
+                <Link href="/personality" className="portal-card p4">
+                  <span className="portal-ic">🔮</span>
+                  <b>{lang === "en" ? "Personality Test" : "اختبار الشخصية"}</b>
+                  <small>{lang === "en" ? "Which anime character are you?" : "أي شخصية أنمي تشبهك؟"}</small>
+                </Link>
+                <Link href="/requests" className="portal-card p5">
+                  <span className="portal-ic">🗳️</span>
+                  <b>{lang === "en" ? "Dub Requests" : "طلبات الدبلجة"}</b>
+                  <small>{lang === "en" ? "Suggest & vote for next dubs" : "اقترح وصوّت للأنمي القادم"}</small>
+                </Link>
+                <Link href="/schedule" className="portal-card p6">
+                  <span className="portal-ic">📅</span>
+                  <b>{lang === "en" ? "Air Schedule" : "جدول البث"}</b>
+                  <small>{lang === "en" ? "Live countdown to next episode" : "عدّاد تنازلي للحلقة القادمة"}</small>
                 </Link>
               </div>
             </section>
@@ -426,7 +436,9 @@ async function HomeInner({ searchParams }) {
 
         <aside className="rt">
           <div className="box">
-            <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>{t.upcomingSchedule}</h3>
+            <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>
+              <Link href="/schedule">{t.upcomingSchedule}</Link>
+            </h3>
             {upcoming.length ? (
               upcoming.map((e) => (
                 <div key={e.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)", fontSize: 13 }}>
@@ -442,6 +454,9 @@ async function HomeInner({ searchParams }) {
                 لا توجد مواعيد مجدولة حاليًا.
               </p>
             )}
+            <Link href="/schedule" className="btn g s" style={{ width: "100%", marginTop: 10 }}>
+              📅 {lang === "en" ? "Full Schedule" : "الجدول الكامل والعدّاد"}
+            </Link>
           </div>
 
           <div className="box" style={{ textAlign: "center" }}>

@@ -1810,6 +1810,50 @@ html[dir="ltr"] .lb-row:hover{transform:translateX(2px)}
 .portal-card.p2{border-color:#ff2e9366;background:linear-gradient(145deg,#380d2588,#161136cc)}
 .portal-card.p3{border-color:#ffc83d66;background:linear-gradient(145deg,#38260688,#161136cc)}
 .portal-card.p4{border-color:#a855f766;background:linear-gradient(145deg,#25104288,#161136cc)}
+.portal-card.p5{border-color:#4ade8066;background:linear-gradient(145deg,#09332088,#161136cc)}
+.portal-card.p6{border-color:#38bdf866;background:linear-gradient(145deg,#092c4688,#161136cc)}
+
+/* Requests & Voting Board */
+.req-list{display:flex;flex-direction:column;gap:10px}
+.req-card{
+  display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:18px;
+  background:color-mix(in srgb,var(--card) 84%,transparent);border:1px solid var(--line);
+  transition:border-color .16s ease,transform .16s ease;
+}
+.req-card.voted{border-color:color-mix(in srgb,var(--cyan) 65%,var(--line))}
+.req-card:hover{transform:translateY(-2px)}
+.req-vote{
+  min-width:52px;padding:8px 6px;border-radius:14px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  background:#ffffff0a;border:1.5px solid var(--line);color:#fff;flex-shrink:0;
+  transition:all .15s ease;
+}
+.req-vote:hover{border-color:var(--cyan);background:#ffffff14}
+.req-vote.on{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--cyan) 28%,transparent),color-mix(in srgb,var(--pink) 24%,transparent));
+  border-color:var(--cyan);color:var(--cyan);
+}
+.req-vote span{font-size:11px;line-height:1}
+.req-vote b{font-size:15px;line-height:1.1}
+.req-body{flex:1;min-width:0}
+
+/* Air Schedule & Countdown */
+.sched-hero{
+  display:flex;gap:18px;align-items:center;flex-wrap:wrap;border-color:var(--org);
+}
+.sched-cov{
+  width:118px;aspect-ratio:2/3;border-radius:14px;overflow:hidden;flex-shrink:0;
+  background:linear-gradient(135deg,#252052,#130f2b);
+  display:flex;align-items:center;justify-content:center;font-size:36px;border:1px solid #ffffff22;
+}
+.sched-cov img{width:100%;height:100%;object-fit:cover;display:block}
+.cd-grid{display:grid;grid-template-columns:repeat(4,minmax(56px,74px));gap:8px}
+.cd-grid div{
+  padding:8px 6px;border-radius:12px;text-align:center;
+  background:#09081a;border:1px solid color-mix(in srgb,var(--org) 55%,var(--line));
+}
+.cd-grid b{display:block;font-size:22px;font-weight:900;color:var(--org);line-height:1.1}
+.cd-grid span{font-size:10.5px;color:var(--mu)}
 .portal-ic{font-size:28px;line-height:1;margin-bottom:2px}
 .portal-card b{font-size:15px;color:#fff}
 .portal-card small{font-size:11.5px;color:var(--mu);line-height:1.4}

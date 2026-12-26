@@ -44,6 +44,8 @@ model User {
   albumSaves   AlbumSave[]
   decorations  UserDecoration[]
   quizScore    QuizScore?
+  animeRequests AnimeRequest[]
+  requestVotes  AnimeRequestVote[]
 }
 model QuizScore {
   id         String   @id @default(cuid())
@@ -377,4 +379,23 @@ model ActivityLog {
   title      String   @default("")
   details    String   @default("")
   createdAt  DateTime @default(now())
+}
+model AnimeRequest {
+  id          String             @id @default(cuid())
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  genre       String             @default("أكشن")
+  note        String             @default("")
+  status      String             @default("open")
+  createdAt   DateTime           @default(now())
+  votes       AnimeRequestVote[]
+}
+model AnimeRequestVote {
+  userId    String
+  requestId String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  request   AnimeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  @@id([userId, requestId])
 }
