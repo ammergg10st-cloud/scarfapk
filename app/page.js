@@ -8,6 +8,7 @@ import Hero from "@/components/Hero";
 import Card from "@/components/Card";
 import PosterBackdrop from "@/components/PosterBackdrop";
 import PosterRail from "@/components/PosterRail";
+import DailyQuote from "@/components/DailyQuote";
 import { pickDbUrl } from "@/lib/pure.mjs";
 import { groupFranchises, shuffleItems } from "@/lib/related.mjs";
 import { normalizeLang, tOf } from "@/lib/i18n.mjs";
@@ -262,24 +263,27 @@ async function HomeInner({ searchParams }) {
           )}
 
           {!filtered && (
-            <div className="feat">
-              <div>
-                <b>🎙 دوبلاج احترافي</b>
-                <span>بأصوات عربية مميزة</span>
+            <>
+              <div className="feat">
+                <div>
+                  <b>🎙 دوبلاج احترافي</b>
+                  <span>بأصوات عربية مميزة</span>
+                </div>
+                <div>
+                  <b>🎧 جودة عالية</b>
+                  <span>1080p – 4K</span>
+                </div>
+                <div>
+                  <b>📅 مواعيد منتظمة</b>
+                  <span>حلقات جديدة أسبوعيًا</span>
+                </div>
+                <div>
+                  <b>❤ عالمك المفضل</b>
+                  <span>كل الأنميات هنا</span>
+                </div>
               </div>
-              <div>
-                <b>🎧 جودة عالية</b>
-                <span>1080p – 4K</span>
-              </div>
-              <div>
-                <b>📅 مواعيد منتظمة</b>
-                <span>حلقات جديدة أسبوعيًا</span>
-              </div>
-              <div>
-                <b>❤ عالمك المفضل</b>
-                <span>كل الأنميات هنا</span>
-              </div>
-            </div>
+              <DailyQuote />
+            </>
           )}
 
           {sort !== "latest" && (

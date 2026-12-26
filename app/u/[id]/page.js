@@ -10,6 +10,8 @@ import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
+import { computeBadges } from "@/lib/badges.mjs";
+import OtakuCardButton from "@/components/OtakuCardButton";
 
 export const dynamic = "force-dynamic";
 
@@ -76,12 +78,54 @@ export default async function PublicProfilePage({ params }) {
     })
     .catch(() => []);
 
+  const totalLikes = works.reduce((acc, w) => acc + (w._count?.likes || 0), 0);
+  const activeDecoSet = new Set(
+    decoRows
+      .filter((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > Date.now())
+      .map((r) => r.frameKey)
+  );
+  const hasUniqueOne = activeDecoSet.has("jjk_toji") || activeDecoSet.has("banner:jjk_toji_banner");
+  const badges = computeBadges({
+    isAdmin: info.isAdmin,
+    isStaff: info.canPanel,
+    tier,
+    worksCount: works.length,
+    likesCount: totalLikes,
+    commentsCount: user._count?.comments || 0,
+    favsCount: user._count?.favorites || 0,
+    ownedPaidCount: ownedPaid.length + ownedBanners.length,
+    hasUniqueOne,
+    createdAt: user.createdAt,
+  });
+  const rankLabel = (perks.canCustomTitle && user.adminTitle) || perks.rankLabel;
+
   return (
     <div style={{ maxWidth: 920, margin: "10px auto" }}>
-      <div className="row" style={{ marginTop: 0 }}>
-        <Link href="/members" className="btn g s">← الأعضاء والمبدعون</Link>
-        {isMe && <Link href="/profile" className="btn c s">✏ تعديل بروفايلي وإضافة عمل</Link>}
-        {!isMe && isAdmin(me) && <Link href="/admin?tab=users" className="btn g s">⚙ إدارة العضو</Link>}
+      <div className="row" style={{ marginTop: 0, justifyContent: "space-between", flexWrap: "wrap" }}>
+        <div className="row" style={{ margin: 0 }}>
+          <Link href="/members" className="btn g s">← الأعضاء والمبدعون</Link>
+          {isMe && <Link href="/profile" className="btn c s">✏ تعديل بروفايلي وإضافة عمل</Link>}
+          {!isMe && isAdmin(me) && <Link href="/admin?tab=users" className="btn g s">⚙ إدارة العضو</Link>}
+        </div>
+        <OtakuCardButton
+          user={{
+            id: user.id,
+            name: user.name,
+            photo: user.photo,
+            banner: user.banner || "",
+            bannerDeco: displayBannerDeco,
+            createdAt: user.createdAt ? user.createdAt.toISOString() : "",
+          }}
+          frameKey={displayFrameKey}
+          rankLabel={rankLabel}
+          badges={badges}
+          stats={{
+            works: works.length,
+            likes: totalLikes,
+            comments: user._count.comments,
+            favs: user._count.favorites,
+          }}
+        />
       </div>
 
       {/* Hero Profile Banner */}
@@ -141,6 +185,19 @@ export default async function PublicProfilePage({ params }) {
               ))}
             </div>
           )}
+
+          <div className="badges-row">
+            {badges.map((b) => (
+              <span
+                key={b.key}
+                className="badge-pill"
+                style={{ borderColor: `${b.color}88`, color: b.color, background: `${b.color}18` }}
+                title={b.desc}
+              >
+                <span>{b.icon}</span> <span>{b.label}</span>
+              </span>
+            ))}
+          </div>
 
           <div className="stats" style={{ marginTop: 16, padding: "12px 0 0" }}>
             <div><b>{works.length}</b><span>عمل منشور</span></div>
