@@ -186,7 +186,7 @@ async function HomeInner({ searchParams }) {
       )}
 
       <div className="cols">
-        <div>
+        <div style={{ minWidth: 0, maxWidth: "100%" }}>
           {!filtered && !anime.length && (
             <div className="box" style={{ marginTop: 0 }}>
               <h3 style={{ margin: "0 0 4px" }}>مرحبًا في Scarf</h3>
