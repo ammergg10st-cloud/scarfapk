@@ -71,13 +71,9 @@ export default function Hero({ firstAnimeId }) {
           <Link className="btn p" href={firstAnimeId ? `/anime/${firstAnimeId}` : "/?sort=latest"}>
             {t.startWatching}
           </Link>
-          <button
-            type="button"
-            className="btn c"
-            onClick={() => window.dispatchEvent(new CustomEvent("scarf-open-roulette"))}
-          >
-            🎲 {t.roulette}
-          </button>
+          <Link className="btn c" href="/wheel">
+            🎡 {t.wheel}
+          </Link>
           <Link className="btn g" href="/favorites">
             {t.myList}
           </Link>

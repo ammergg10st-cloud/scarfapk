@@ -29,14 +29,10 @@ export default function MoodPicker() {
             <span>{m.label}</span>
           </Link>
         ))}
-        <button
-          type="button"
-          className="mood-pill surprise"
-          onClick={() => window.dispatchEvent(new CustomEvent("scarf-open-roulette"))}
-        >
-          <span>🎲</span>
-          <span>فاجئني!</span>
-        </button>
+        <Link href="/wheel" className="mood-pill surprise">
+          <span>🎡</span>
+          <span>عجلة الحظ!</span>
+        </Link>
       </div>
     </div>
   );
