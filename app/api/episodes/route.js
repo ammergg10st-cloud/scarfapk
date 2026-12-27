@@ -25,7 +25,7 @@ export const POST = guard(async (req) => {
   if (b.chunked) {
     const sizeBytes = Number(b.sizeBytes || 0);
     if (sizeBytes <= 0 || sizeBytes > MAX_CHUNKED_VIDEO_BYTES) {
-      return Response.json({ error: "الحد الأقصى للرفع المباشر بدون R2 هو 250MB (فعّل R2 للملفات الأكبر)." }, { status: 400 });
+      return Response.json({ error: "الحد الأقصى للرفع المباشر هو 1GB (فعّل Cloudflare R2 للملفات الأكبر)." }, { status: 400 });
     }
     const e = await db.episode.create({
       data: {

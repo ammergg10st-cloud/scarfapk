@@ -92,9 +92,8 @@ function uploadToR2(file, onP) {
 }
 
 async function uploadVideoChunked({ file, f, autoThumb, onP }) {
-  const maxMb = Math.round(MAX_CHUNKED_VIDEO_BYTES / (1024 * 1024));
   if (file.size > MAX_CHUNKED_VIDEO_BYTES) {
-    throw new Error(`حجم الفيديو أكبر من ${maxMb}MB. فعّل Cloudflare R2 أو ضع رابط فيديو مباشر (Drive / YouTube / ok.ru / MP4).`);
+    throw new Error("حجم الفيديو أكبر من 1GB. فعّل Cloudflare R2 أو ضع رابط فيديو مباشر (Drive / YouTube / ok.ru / MP4).");
   }
   const init = await J("/api/episodes", "POST", {
     animeId: f.animeId,
@@ -113,12 +112,14 @@ async function uploadVideoChunked({ file, f, autoThumb, onP }) {
   if (!init.ok || !init.id) {
     throw new Error(init.error || "تعذر إنشاء الحلقة للرفع المباشر");
   }
+
   const totalChunks = Math.max(1, Math.ceil(file.size / VIDEO_CHUNK_BYTES));
-  for (let idx = 0; idx < totalChunks; idx++) {
+  let uploadedBytes = 0;
+
+  async function sendOne(idx, done) {
     const start = idx * VIDEO_CHUNK_BYTES;
     const end = Math.min(file.size, start + VIDEO_CHUNK_BYTES);
     const b64 = await blobToBase64(file.slice(start, end));
-    const done = idx === totalChunks - 1;
     let res = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       res = await J("/api/episodes/chunk", "POST", {
@@ -133,10 +134,29 @@ async function uploadVideoChunked({ file, f, autoThumb, onP }) {
       await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
     }
     if (!res?.ok) {
-      await J("/api/episodes/" + init.id, "PATCH", { uploadStatus: "failed", uploadError: res?.error || "فشل رفع جزء من الفيديو" });
       throw new Error(res?.error || "فشل رفع جزء من الفيديو");
     }
-    onP(Math.round(((idx + 1) / totalChunks) * 100), end, file.size);
+    uploadedBytes += end - start;
+    onP(Math.min(99, Math.round((uploadedBytes / file.size) * 100)), uploadedBytes, file.size);
+  }
+
+  try {
+    // Upload chunks 0..N-2 in parallel batches of 3 for 3x faster large uploads
+    const BATCH = 3;
+    const lastIdx = totalChunks - 1;
+    for (let base = 0; base < lastIdx; base += BATCH) {
+      const jobs = [];
+      for (let i = base; i < Math.min(base + BATCH, lastIdx); i++) {
+        jobs.push(sendOne(i, false));
+      }
+      await Promise.all(jobs);
+    }
+    // Upload final chunk with done: true only after every earlier chunk succeeded
+    await sendOne(lastIdx, true);
+    onP(100, file.size, file.size);
+  } catch (err) {
+    await J("/api/episodes/" + init.id, "PATCH", { uploadStatus: "failed", uploadError: err?.message || "فشل رفع جزء من الفيديو" });
+    throw err;
   }
   return init.id;
 }
@@ -350,7 +370,7 @@ export default function EpisodeManager({ anime, reload }) {
       {mode === "device" && (
         <>
           <p className="hint" style={{ margin: "4px 0 8px" }}>
-            يرفع الفيديو من جهازك مباشرةً بأعلى جودة (<b>MP4 / WebM</b>) مع التقاط صورة مصغرة تلقائيًا! يرفع حتى <b>250MB</b> مباشرةً بأجزاء سريعة 2MB وإعادة محاولة تلقائية (أو حجم مفتوح لو Cloudflare R2 مفعّل).
+            يرفع الفيديو من جهازك مباشرةً بأعلى جودة (<b>MP4 / WebM</b>) حتى <b>1GB</b> للحلقة الواحدة! بيستخدم <b>Cloudflare R2</b> تلقائيًا لو مفعّل (مجاني 10GB وأسرع بكتير للحلقات الكبيرة)، أو رفع متوازي على أجزاء (3× أسرع) مع إعادة محاولة تلقائية.
           </p>
           <div className="row" style={{ marginBottom: 6 }}>
             <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط جودة عالية 1080p / 4K إضافي (اختياري)" value={f.hqUrl} onChange={set("hqUrl")} />
