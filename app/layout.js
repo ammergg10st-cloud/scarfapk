@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import InstallProvider from "@/components/InstallProvider";
 import LangProvider from "@/components/LangProvider";
 import ConfirmProvider from "@/components/ConfirmProvider";
+import AutoUpdater from "@/components/AutoUpdater";
 import MusicPlayer from "@/components/MusicPlayer";
 import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
@@ -52,6 +53,7 @@ export default async function Root({ children }) {
                 {children}
               </AppShell>
               <MusicPlayer />
+              <AutoUpdater />
             </InstallProvider>
           </ConfirmProvider>
         </LangProvider>

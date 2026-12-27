@@ -1,5 +1,5 @@
 // لا نخزّن صفحات HTML أبدًا (حتى لا تظهر نسخة قديمة). نخزّن الملفات الثابتة فقط + إشعارات Push بالخلفية.
-const C = "scarf-v4";
+const C = "scarf-v5";
 
 self.addEventListener("install", () => self.skipWaiting());
 

@@ -31,7 +31,7 @@ export default function InstallProvider({ children }) {
   useEffect(() => {
     setPlatform(detectPlatform());
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
     }
     const standalone =
       window.matchMedia?.("(display-mode: standalone)").matches ||
