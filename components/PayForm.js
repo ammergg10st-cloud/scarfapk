@@ -1,12 +1,16 @@
 "use client";
 import { useState } from "react";
+import ReceiptUploader from "./ReceiptUploader";
 
 export default function PayForm({ kind, plan, number, label }) {
+  const isDonation = kind === "donation";
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ phone: "", ref: "", amount: plan || "" });
+  const [f, setF] = useState({ phone: "", ref: "", amount: plan || "", receipt: "" });
   const [msg, setMsg] = useState("");
+  const [isErr, setIsErr] = useState(false);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [file, setFile] = useState(null);
 
   async function copyNum() {
     try {
@@ -17,32 +21,63 @@ export default function PayForm({ kind, plan, number, label }) {
   }
 
   async function send() {
-    let receipt = "";
-    if (file) {
-      const u = await (
-        await fetch("/api/upload", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: file.name, type: file.type }),
-        })
-      ).json();
-      if (!u.uploadUrl) return setMsg("تعذر رفع الإيصال");
-      await fetch(u.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
-      receipt = u.publicUrl;
+    setMsg("");
+    setIsErr(false);
+    if (!isDonation) {
+      if (!/^\d{11,12}$/.test(f.phone.replace(/\D/g, ""))) {
+        setIsErr(true);
+        return setMsg("رقم الهاتف لازم يكون 11 أو 12 رقم");
+      }
+      if (!f.ref.trim()) {
+        setIsErr(true);
+        return setMsg("اكتب رقم عملية التحويل");
+      }
+    } else if (!(Number(f.amount) > 0)) {
+      setIsErr(true);
+      return setMsg("اختار أو اكتب مبلغ التبرع");
     }
-    const r = await fetch("/api/payments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, plan, ...f, receipt }),
-    });
-    if (r.status === 401) return (location.href = "/login");
-    const j = await r.json();
-    setMsg(r.ok ? "✅ تم الإرسال. سيتم التفعيل بعد مراجعة التحويل." : j.error);
+
+    setBusy(true);
+    try {
+      const r = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, plan, ...f }),
+      });
+      if (r.status === 401) {
+        location.href = "/login";
+        return;
+      }
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setDone(true);
+        setMsg(
+          isDonation
+            ? `🙏 شكرًا من القلب على تبرعك (${f.amount} ج.م)! وصل دعمك فورًا بدون حاجة لتأكيد.`
+            : "✅ تم إرسال طلب الاشتراك بنجاح! سيتم التفعيل بعد مراجعة التحويل."
+        );
+        setF({ phone: "", ref: "", amount: plan || "", receipt: "" });
+      } else {
+        setIsErr(true);
+        setMsg(j.error || "حدث خطأ");
+      }
+    } catch {
+      setIsErr(true);
+      setMsg("تعذر الاتصال بالسيرفر");
+    }
+    setBusy(false);
   }
 
   if (!open) {
     return (
-      <button className={"btn " + (plan === 250 ? "" : plan === 35 || plan === 30 ? "p" : "g")} onClick={() => setOpen(true)}>
+      <button
+        className={"btn " + (plan === 250 ? "" : plan === 35 || plan === 30 ? "p" : "g")}
+        onClick={() => {
+          setDone(false);
+          setMsg("");
+          setOpen(true);
+        }}
+      >
         {label}
       </button>
     );
@@ -84,29 +119,50 @@ export default function PayForm({ kind, plan, number, label }) {
       )}
 
       <input
-        placeholder="رقم هاتفك (11 أو 12 رقم)"
+        placeholder={isDonation ? "رقم هاتفك (اختياري)" : "رقم هاتفك (11 أو 12 رقم)"}
         inputMode="numeric"
         value={f.phone}
         onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "").slice(0, 12) })}
       />
       <input
-        placeholder="رقم العملية"
+        placeholder={isDonation ? "رقم العملية أو رسالة قصيرة (اختياري)" : "رقم العملية"}
         value={f.ref}
         onChange={(e) => setF({ ...f, ref: e.target.value })}
       />
-      <label className="hint">
-        صورة الإيصال (اختياري){" "}
-        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files[0])} />
-      </label>
+      <ReceiptUploader
+        value={f.receipt}
+        onChange={(url) => setF((cur) => ({ ...cur, receipt: url }))}
+        label="📷 رفع صورة الإيصال (اختياري)"
+      />
       <div className="row">
-        <button className="btn p s" onClick={send}>
-          إرسال
+        <button className="btn p s" disabled={busy} onClick={send}>
+          {busy ? "جاري الإرسال…" : isDonation ? "💖 إرسال التبرع" : "✅ إرسال الطلب"}
         </button>
         <button className="btn g s" onClick={() => setOpen(false)}>
-          إلغاء
+          {done ? "إغلاق" : "إلغاء"}
         </button>
       </div>
-      {msg && <p style={{ margin: 0, fontSize: 13 }}>{msg}</p>}
+
+      {msg && (
+        <div
+          className={done ? "charity-note" : ""}
+          style={{
+            margin: 0,
+            fontSize: 13,
+            textAlign: "center",
+            color: isErr ? "#ff9eb0" : done ? "#eafff3" : "var(--cyan)",
+          }}
+        >
+          <div>{msg}</div>
+          {done && (
+            <div style={{ marginTop: 6, fontWeight: 800, color: "#4ade80", fontSize: 12.5 }}>
+              {isDonation
+                ? "🤲 جزاك الله خيرًا! جزء من تبرعك هيطلع تلقائيًا لأعمال خيرية ❤️"
+                : "🤲 شكرًا لدعمك! جزء من هذا المبلغ هيطلع تلقائيًا لأعمال خيرية ❤️"}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1880,36 +1880,50 @@ export default function Admin({ me, initialTab = "" }) {
       {tab === "pay" && has("payments:manage") && (
         <div className="box">
           <h3>💳 طلبات الدفع والتبرعات</h3>
-          {pays.map((p) => (
-            <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <b>{p.user.name}</b>
-              <span className="tag">
-                {p.kind === "banner_fx"
-                  ? `مؤثر بانر: ${BANNER_FX.find((x) => x.key === String(p.ref || "").match(/^BFX:([a-z0-9_]+)\|/i)?.[1])?.label || "حصري"}`
-                  : p.kind === "banner_deco"
-                  ? `بانر: ${BANNER_DECOS[String(p.ref || "").match(/^BDECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "حصري"}`
-                  : p.kind === "decoration"
-                  ? `إطار: ${FRAMES[String(p.ref || "").match(/^DECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "JoJo"}`
-                  : p.kind === "premium"
-                  ? p.plan === 250
-                    ? "Annual VIP (سنة)"
-                    : p.plan === 35 || p.plan === 30
-                    ? "Max " + p.plan
-                    : p.plan === 25 || p.plan === 20
-                    ? "Plus " + p.plan
-                    : "Lite " + p.plan
-                  : "تبرع"}{" "}
-                {p.amount} ج
-              </span>
-              <span className="hint">{p.phone} • {p.ref} • {p.status}</span>
-              {p.status === "pending" && (
-                <>
-                  <button className="btn s" onClick={async () => { await J("/api/payments", "PATCH", { id: p.id, action: "approve" }); load(); }}>تأكيد</button>
-                  <button className="btn s g" onClick={async () => { await J("/api/payments", "PATCH", { id: p.id, action: "reject" }); load(); }}>رفض</button>
-                </>
-              )}
-            </div>
-          ))}
+          {pays.map((p) => {
+            const isDon = p.kind === "donation";
+            const cleanRef = String(p.ref || "").replace(/^(DECO|BDECO|BFX):[^|]+\|/i, "");
+            return (
+              <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "8px 0", alignItems: "center", gap: 10 }}>
+                {p.receipt ? <ImagePreview src={p.receipt} alt="إيصال التحويل" size={50} radius={8} /> : null}
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <div className="row" style={{ margin: 0, gap: 6, flexWrap: "wrap" }}>
+                    <b>{p.user?.name || "عضو"}</b>
+                    <span className={"tag" + (isDon ? " ok" : "")}>
+                      {p.kind === "banner_fx"
+                        ? `مؤثر بانر: ${BANNER_FX.find((x) => x.key === String(p.ref || "").match(/^BFX:([a-z0-9_]+)\|/i)?.[1])?.label || "حصري"}`
+                        : p.kind === "banner_deco"
+                        ? `بانر: ${BANNER_DECOS[String(p.ref || "").match(/^BDECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "حصري"}`
+                        : p.kind === "decoration"
+                        ? `إطار: ${FRAMES[String(p.ref || "").match(/^DECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "حصري"}`
+                        : p.kind === "premium"
+                        ? p.plan === 250
+                          ? "Annual VIP (سنة)"
+                          : p.plan === 35 || p.plan === 30
+                          ? "Max " + p.plan
+                          : p.plan === 25 || p.plan === 20
+                          ? "Plus " + p.plan
+                          : "Lite " + p.plan
+                        : "💖 تبرع"}{" "}
+                      {p.amount} ج
+                    </span>
+                    <span className={"tag" + (isDon || p.status === "received" || p.status === "approved" ? " ok" : p.status === "rejected" ? " bad" : " gold")}>
+                      {isDon ? "✔ تم الاستلام تلقائيًا" : p.status === "approved" ? "✔ مؤكّد" : p.status === "rejected" ? "مرفوض" : "قيد المراجعة"}
+                    </span>
+                  </div>
+                  <span className="hint" style={{ fontSize: 12 }}>
+                    {p.phone && p.phone !== "—" ? `📱 ${p.phone} • ` : ""}{cleanRef ? `عملية: ${cleanRef} • ` : ""}{new Date(p.createdAt).toLocaleString("ar-EG")}
+                  </span>
+                </div>
+                {!isDon && p.status === "pending" && (
+                  <>
+                    <button className="btn s" onClick={async () => { await J("/api/payments", "PATCH", { id: p.id, action: "approve" }); load(); }}>تأكيد</button>
+                    <button className="btn s g" onClick={async () => { await J("/api/payments", "PATCH", { id: p.id, action: "reject" }); load(); }}>رفض</button>
+                  </>
+                )}
+              </div>
+            );
+          })}
           {!pays.length && <p className="hint">لا توجد طلبات دفع بعد.</p>}
         </div>
       )}

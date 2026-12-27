@@ -8,6 +8,7 @@ import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
+import BannerOuterOverlay from "@/components/BannerOuterOverlay";
 import BannerFxOverlay from "@/components/BannerFxOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
 import { avatarGlowClass, moodInfo, nameClasses, parseProfileMeta } from "@/lib/profile-meta.mjs";
@@ -152,26 +153,31 @@ export default async function MembersPage({ searchParams }) {
                 className="dl-card"
                 style={{
                   padding: 0,
-                  overflow: "hidden",
+                  overflow: uMeta.bannerOuter && uMeta.bannerOuter !== "none" ? "visible" : "hidden",
+                  marginTop: uMeta.bannerOuter && uMeta.bannerOuter !== "none" ? 22 : 0,
                   borderColor: uMeta.accentColor ? `${uMeta.accentColor}88` : undefined,
                 }}
               >
                 <Link href={`/u/${u.id}`} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                  <div
-                    style={{
-                      height: 82,
-                      position: "relative",
-                      overflow: "hidden",
-                      background: u.banner
-                        ? `url(${u.banner}) center/cover no-repeat`
-                        : info.isAdmin
-                        ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))"
-                        : "linear-gradient(125deg,var(--card),var(--bg))",
-                      borderBottom: "1px solid var(--line)",
-                    }}
-                  >
-                    <BannerOverlay decoKey={displayBannerDeco} />
-                    <BannerFxOverlay fx={uMeta.bannerFx} accent={uMeta.accentColor} />
+                  <div className="prof-banner-wrap">
+                    <BannerOuterOverlay outerKey={uMeta.bannerOuter} compact />
+                    <div
+                      className="prof-banner-inner"
+                      style={{
+                        height: 82,
+                        position: "relative",
+                        overflow: "hidden",
+                        background: u.banner
+                          ? `url(${u.banner}) center/cover no-repeat`
+                          : info.isAdmin
+                          ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))"
+                          : "linear-gradient(125deg,var(--card),var(--bg))",
+                        borderBottom: "1px solid var(--line)",
+                      }}
+                    >
+                      <BannerOverlay decoKey={displayBannerDeco} />
+                      <BannerFxOverlay fx={uMeta.bannerFx} accent={uMeta.accentColor} />
+                    </div>
                   </div>
                   <div style={{ padding: "0 14px 8px", display: "flex", flexDirection: "column", gap: 6, flex: 1, position: "relative", zIndex: 2 }}>
                     <div className={"ag-wrap " + uGlowCls} style={{ marginTop: -31, alignSelf: "flex-start" }}>

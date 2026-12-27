@@ -22,6 +22,7 @@ import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
 import BannerDecorationPicker from "./BannerDecorationPicker";
 import BannerOverlay from "./BannerOverlay";
+import BannerOuterOverlay from "./BannerOuterOverlay";
 import BannerFxOverlay from "./BannerFxOverlay";
 import ProfileStylePicker from "./ProfileStylePicker";
 import { useConfirm } from "./ConfirmProvider";
@@ -156,52 +157,57 @@ export default function ProfileForm({
     <div style={{ maxWidth: 860, margin: "10px auto" }}>
       {/* Live Profile Preview Header */}
       <div
-        className="box"
+        className="box prof-card-shell"
         style={{
           padding: 0,
-          overflow: "hidden",
+          overflow: "visible",
+          marginTop: pm.bannerOuter && pm.bannerOuter !== "none" ? 42 : 0,
           borderColor: pm.accentColor || undefined,
           boxShadow: pm.accentColor ? `0 0 28px ${pm.accentColor}33` : undefined,
           "--pac": pm.accentColor || "var(--cyan)",
         }}
       >
-        <div
-          style={{
-            height: p.canBanner ? 180 : 112,
-            background: p.canBanner && f.banner
-              ? `url(${f.banner}) center/cover no-repeat`
-              : isStaff
-              ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 28%,transparent),color-mix(in srgb,var(--accent2) 38%,transparent),color-mix(in srgb,var(--pink) 28%,transparent))"
-              : tier >= 3
-              ? "linear-gradient(125deg,#ffc83d33,#7b2cff55,#00e5ff33)"
-              : "linear-gradient(125deg,var(--card),var(--bg))",
-            position: "relative",
-            overflow: "hidden",
-            borderBottom: "1px solid var(--line)",
-          }}
-        >
-          {p.canBanner && <BannerOverlay decoKey={f.bannerDeco} />}
-          <BannerFxOverlay fx={pm.bannerFx} accent={pm.accentColor} />
-          {p.canBanner && (
-            <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, zIndex: 3, display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <label className="btn g s file-btn" style={{ background: "#07071acc" }}>
-                {busyImg === "banner" ? "جاري التجهيز…" : "🖼 تغيير الغلاف"}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/*"
-                  onChange={onPickBanner}
-                />
-              </label>
-              <button
-                type="button"
-                className="btn p s"
-                style={{ background: "linear-gradient(135deg,#7b2cffdd,#ff2e93dd)", border: "1px solid #ffffff33" }}
-                onClick={() => setBannerDecoOpen(true)}
-              >
-                ✨ تحديد البانر
-              </button>
-            </div>
-          )}
+        <div className="prof-banner-wrap">
+          <BannerOuterOverlay outerKey={pm.bannerOuter} />
+          <div
+            className="prof-banner-inner"
+            style={{
+              height: p.canBanner ? 180 : 112,
+              background: p.canBanner && f.banner
+                ? `url(${f.banner}) center/cover no-repeat`
+                : isStaff
+                ? "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 28%,transparent),color-mix(in srgb,var(--accent2) 38%,transparent),color-mix(in srgb,var(--pink) 28%,transparent))"
+                : tier >= 3
+                ? "linear-gradient(125deg,#ffc83d33,#7b2cff55,#00e5ff33)"
+                : "linear-gradient(125deg,var(--card),var(--bg))",
+              position: "relative",
+              overflow: "hidden",
+              borderBottom: "1px solid var(--line)",
+            }}
+          >
+            {p.canBanner && <BannerOverlay decoKey={f.bannerDeco} />}
+            <BannerFxOverlay fx={pm.bannerFx} accent={pm.accentColor} />
+            {p.canBanner && (
+              <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, zIndex: 3, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <label className="btn g s file-btn" style={{ background: "#07071acc" }}>
+                  {busyImg === "banner" ? "جاري التجهيز…" : "🖼 تغيير الغلاف"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/*"
+                    onChange={onPickBanner}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn p s"
+                  style={{ background: "linear-gradient(135deg,#7b2cffdd,#ff2e93dd)", border: "1px solid #ffffff33" }}
+                  onClick={() => setBannerDecoOpen(true)}
+                >
+                  ✨ تحديد البانر
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="prof-head">
@@ -732,6 +738,7 @@ export default function ProfileForm({
         name={f.name}
         frameKey={f.frameStyle}
         currentKey={f.bannerDeco || "none"}
+        currentOuter={pm.bannerOuter || "none"}
         activeDecorations={activeDecorations}
         takenUnique={takenUnique}
         isAdmin={isSuper}
@@ -740,6 +747,10 @@ export default function ProfileForm({
           setF((cur) => ({ ...cur, bannerDeco: nextKey }));
           const nm = nextKey ? BANNER_DECOS[nextKey]?.n || nextKey : "بدون زينة";
           say(`✅ تم اختيار زينة البانر «${nm}» — اضغط «حفظ كل التغييرات» لتثبيتها!`);
+        }}
+        onSelectOuter={(nextOuter) => {
+          setPm((cur) => ({ ...cur, bannerOuter: nextOuter || "none" }));
+          say("✅ تم تحديث الإطار الخارجي فوق الحواف — اضغط «حفظ كل التغييرات» لتثبيته!");
         }}
       />
       <ProfileStylePicker

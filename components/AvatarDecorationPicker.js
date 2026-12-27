@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { DECO_TIERS, FRAMES, FREE_FRAME_KEYS, PAID_COLLECTIONS, PAID_FRAME_KEYS, PAID_FRAME_PRICE } from "@/lib/themes";
 import AvatarFrame from "./AvatarFrame";
+import ReceiptUploader from "./ReceiptUploader";
 
 const TIER_NAMES = {
   1: "Lite",
@@ -29,8 +30,9 @@ export default function AvatarDecorationPicker({
   const [previewKey, setPreviewKey] = useState(currentKey || "default");
   const [mounted, setMounted] = useState(false);
   const [buying, setBuying] = useState(false);
-  const [payForm, setPayForm] = useState({ phone: "", ref: "" });
+  const [payForm, setPayForm] = useState({ phone: "", ref: "", receipt: "" });
   const [payMsg, setPayMsg] = useState("");
+  const [charityDone, setCharityDone] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export default function AvatarDecorationPicker({
       setPreviewKey(currentKey || "default");
       setBuying(false);
       setPayMsg("");
+      setCharityDone(false);
     }
   }, [open, currentKey]);
 
@@ -102,6 +105,7 @@ export default function AvatarDecorationPicker({
 
   async function submitPurchase() {
     setPayMsg("");
+    setCharityDone(false);
     const phone = payForm.phone.replace(/\D/g, "");
     if (!/^\d{11,12}$/.test(phone)) {
       return setPayMsg("رقم الهاتف لازم يكون 11 أو 12 رقم");
@@ -117,6 +121,7 @@ export default function AvatarDecorationPicker({
         frameKey: previewKey,
         phone,
         ref: payForm.ref.trim(),
+        receipt: payForm.receipt || "",
       }),
     });
     if (r.status === 401) {
@@ -125,8 +130,9 @@ export default function AvatarDecorationPicker({
     }
     const j = await r.json().catch(() => ({}));
     if (r.ok) {
+      setCharityDone(true);
       setPayMsg("✅ تم إرسال طلب شراء الإطار! هيفتحلك دائمًا بعد تأكيد التحويل.");
-      setPayForm({ phone: "", ref: "" });
+      setPayForm({ phone: "", ref: "", receipt: "" });
     } else {
       setPayMsg(j.error || "تعذر إرسال الطلب");
     }
@@ -428,13 +434,27 @@ export default function AvatarDecorationPicker({
                   onChange={(e) => setPayForm({ ...payForm, ref: e.target.value })}
                 />
               </div>
+              <ReceiptUploader
+                value={payForm.receipt}
+                onChange={(url) => setPayForm((cur) => ({ ...cur, receipt: url }))}
+                label="📷 رفع صورة إيصال التحويل (اختياري)"
+              />
               <div className="row" style={{ margin: 0 }}>
                 <button type="button" className="btn" style={{ flex: 1 }} onClick={submitPurchase}>
                   ✅ إرسال طلب شراء ({PAID_FRAME_PRICE} ج.م)
                 </button>
                 <button type="button" className="btn g s" onClick={() => setBuying(false)}>إلغاء</button>
               </div>
-              {payMsg && <p style={{ margin: 0, fontSize: 12, color: "var(--cyan)", textAlign: "center" }}>{payMsg}</p>}
+              {payMsg && (
+                <div className={charityDone ? "charity-note" : ""} style={{ fontSize: 12, textAlign: "center", color: charityDone ? "#d8ffe8" : "var(--cyan)" }}>
+                  <div>{payMsg}</div>
+                  {charityDone && (
+                    <div style={{ marginTop: 4, fontWeight: 800, color: "#4ade80" }}>
+                      🤲 شكرًا لدعمك! جزء من هذا المبلغ هيطلع تلقائيًا لأعمال خيرية ❤️
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ) : previewLocked && isOwnerOnlyPreview ? (
             <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.8, cursor: "not-allowed", color: "#f5d0fe" }}>

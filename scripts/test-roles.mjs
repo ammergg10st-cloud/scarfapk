@@ -99,10 +99,13 @@ t("All roles can customize core profile fields while higher ranks keep custom ti
     assert.equal(p.themes.length, 20);
     assert.equal(p.socialKeys.length, 4);
   }
-  // Super Admin gets ALL 10 free + 17 Premium + 21 paid JoJo/JJK/Bleach frames FREE (48 total)!
-  assert.equal(pAdmin.frames.length, 48);
+  // Super Admin gets ALL 10 free + 17 Premium + 26 paid JoJo/JJK/Bleach/AOT frames FREE (53 total)!
+  assert.equal(pAdmin.frames.length, 53);
   assert.equal(pAdmin.frames.includes("bleach_ichigo"), true);
   assert.equal(pAdmin.frames.includes("bleach_rukia"), true);
+  assert.equal(pAdmin.frames.includes("aot_levi"), true);
+  assert.equal(pAdmin.frames.includes("aot_mikasa"), true);
+  assert.equal(pAdmin.frames.includes("aot_eren"), true);
   assert.equal(pAdmin.frames.includes("jojo_jotaro"), true);
   assert.equal(pAdmin.frames.includes("jojo_dio"), true);
   assert.equal(pAdmin.frames.includes("jojo_joseph_egypt"), true);

@@ -24,12 +24,31 @@ function parseDecoRef(ref = "") {
   return { frameKey: m[1], ref: m[2] };
 }
 
+function cleanReceipt(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const r2Base = process.env.R2_PUBLIC_URL || "";
+  if (r2Base && s.startsWith(r2Base)) return s;
+  if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(s) && s.length <= 450_000) return s;
+  return "";
+}
+
+const CHARITY_MSG = "❤️ جزء من هذا المبلغ يذهب تلقائيًا لأعمال خيرية — جزاك الله خيرًا!";
+
 export const POST = guard(async (req) => {
   const u = await needUser();
   const b = await req.json();
+  const isDonation = b.kind === "donation";
   const phone = String(b.phone || "").replace(/[\s+\-]/g, "");
-  if (!/^\d{11,12}$/.test(phone)) return Response.json({ error: "رقم الهاتف لازم يكون 11 أو 12 رقم" }, { status: 400 });
-  if (!b.ref?.trim()) return Response.json({ error: "اكتب رقم العملية" }, { status: 400 });
+  if (isDonation) {
+    if (phone && !/^\d{10,13}$/.test(phone)) {
+      return Response.json({ error: "رقم الهاتف غير صحيح" }, { status: 400 });
+    }
+  } else {
+    if (!/^\d{11,12}$/.test(phone)) return Response.json({ error: "رقم الهاتف لازم يكون 11 أو 12 رقم" }, { status: 400 });
+    if (!b.ref?.trim()) return Response.json({ error: "اكتب رقم العملية" }, { status: 400 });
+  }
+  const receipt = cleanReceipt(b.receipt);
 
   if (b.kind === "banner_fx") {
     const fxKey = String(b.fxKey || "").trim();
@@ -80,16 +99,16 @@ export const POST = guard(async (req) => {
         amount: PAID_FRAME_PRICE,
         phone,
         ref: `BFX:${fxKey}|${cleanRef}`,
-        receipt: typeof b.receipt === "string" && b.receipt.startsWith(process.env.R2_PUBLIC_URL || "~") ? b.receipt : "",
+        receipt,
       },
     });
     await notifyAdmins({
       title: `⛓️ طلب شراء مؤثر بانر: ${fxLabel}`,
-      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}`,
+      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}${receipt ? " • مرفق إيصال" : ""}`,
       link: "/admin?tab=pay",
       kind: "sub_admin",
     });
-    return Response.json({ ok: true, id: p.id });
+    return Response.json({ ok: true, id: p.id, charity: true, message: CHARITY_MSG });
   }
 
   if (b.kind === "banner_deco") {
@@ -142,16 +161,16 @@ export const POST = guard(async (req) => {
         amount: PAID_FRAME_PRICE,
         phone,
         ref: `BDECO:${bannerKey}|${cleanRef}`,
-        receipt: typeof b.receipt === "string" && b.receipt.startsWith(process.env.R2_PUBLIC_URL || "~") ? b.receipt : "",
+        receipt,
       },
     });
     await notifyAdmins({
       title: `🖼️ طلب شراء بانر: ${BANNER_DECOS[bannerKey]?.n || bannerKey}`,
-      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}`,
+      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}${receipt ? " • مرفق إيصال" : ""}`,
       link: "/admin?tab=pay",
       kind: "sub_admin",
     });
-    return Response.json({ ok: true, id: p.id });
+    return Response.json({ ok: true, id: p.id, charity: true, message: CHARITY_MSG });
   }
 
   if (b.kind === "decoration") {
@@ -203,16 +222,16 @@ export const POST = guard(async (req) => {
         amount: PAID_FRAME_PRICE,
         phone,
         ref: `DECO:${frameKey}|${cleanRef}`,
-        receipt: typeof b.receipt === "string" && b.receipt.startsWith(process.env.R2_PUBLIC_URL || "~") ? b.receipt : "",
+        receipt,
       },
     });
     await notifyAdmins({
       title: `🎨 طلب شراء إطار: ${FRAMES[frameKey]?.n || frameKey}`,
-      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}`,
+      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}${receipt ? " • مرفق إيصال" : ""}`,
       link: "/admin?tab=pay",
       kind: "sub_admin",
     });
-    return Response.json({ ok: true, id: p.id });
+    return Response.json({ ok: true, id: p.id, charity: true, message: CHARITY_MSG });
   }
 
   const premium = b.kind === "premium";
@@ -225,12 +244,36 @@ export const POST = guard(async (req) => {
       kind: premium ? "premium" : "donation",
       plan: premium ? +b.plan : 0,
       amount,
-      phone,
-      ref: b.ref.trim().slice(0, 60),
-      receipt: typeof b.receipt === "string" && b.receipt.startsWith(process.env.R2_PUBLIC_URL || "~") ? b.receipt : "",
+      phone: phone || "—",
+      ref: (b.ref?.trim() || (premium ? "" : "تبرع مباشر")).slice(0, 60),
+      receipt,
+      // Donations do NOT require admin confirmation!
+      status: premium ? "pending" : "received",
     },
   });
-  return Response.json({ ok: true, id: p.id });
+  if (premium) {
+    await notifyAdmins({
+      title: `👑 طلب اشتراك ${PLAN_CONFIG[+b.plan]?.label || ""} — ${amount} ج.م`,
+      body: `${u.name} (${u.email}) • عملية: ${b.ref?.trim() || ""}${receipt ? " • مرفق إيصال" : ""}`,
+      link: "/admin?tab=pay",
+      kind: "sub_admin",
+    });
+  } else {
+    await notifyAdmins({
+      title: `💖 تبرع جديد: ${amount} ج.م`,
+      body: `من ${u.name} (${u.email}) — تم الاستلام تلقائيًا بدون حاجة لتأكيد`,
+      link: "/admin?tab=pay",
+      kind: "sub_admin",
+    });
+    await notifyUser({
+      userId: u.id,
+      title: "🙏 شكرًا من القلب على تبرعك!",
+      body: `وصل دعمك بقيمة ${amount} ج.م! جزء من المبلغ هيطلع تلقائيًا لأعمال خيرية — جزاك الله كل خير ❤️`,
+      link: "/premium#donate",
+      kind: "info",
+    });
+  }
+  return Response.json({ ok: true, id: p.id, status: p.status, charity: true, message: CHARITY_MSG });
 });
 
 export const GET = guard(async () => {

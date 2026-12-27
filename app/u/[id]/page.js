@@ -9,6 +9,7 @@ import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
+import BannerOuterOverlay from "@/components/BannerOuterOverlay";
 import BannerFxOverlay from "@/components/BannerFxOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
 import { computeBadges } from "@/lib/badges.mjs";
@@ -177,29 +178,34 @@ export default async function PublicProfilePage({ params }) {
 
       {/* Hero Profile Banner */}
       <div
-        className="box"
+        className="box prof-card-shell"
         style={{
           padding: 0,
-          overflow: "hidden",
+          overflow: "visible",
+          marginTop: meta.bannerOuter && meta.bannerOuter !== "none" ? 42 : 0,
           ...(themeObj?.vars || {}),
           borderColor: meta.accentColor || undefined,
           boxShadow: meta.accentColor ? `0 0 32px ${meta.accentColor}38` : undefined,
           "--pac": meta.accentColor || "var(--cyan)",
         }}
       >
-        <div
-          style={{
-            height: 200,
-            position: "relative",
-            overflow: "hidden",
-            background: user.banner
-              ? `url(${user.banner}) center/cover no-repeat`
-              : "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--accent2) 45%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))",
-            borderBottom: "1px solid var(--line)",
-          }}
-        >
-          <BannerOverlay decoKey={displayBannerDeco} />
-          <BannerFxOverlay fx={meta.bannerFx} accent={meta.accentColor} />
+        <div className="prof-banner-wrap">
+          <BannerOuterOverlay outerKey={meta.bannerOuter} />
+          <div
+            className="prof-banner-inner"
+            style={{
+              height: 200,
+              position: "relative",
+              overflow: "hidden",
+              background: user.banner
+                ? `url(${user.banner}) center/cover no-repeat`
+                : "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--accent2) 45%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))",
+              borderBottom: "1px solid var(--line)",
+            }}
+          >
+            <BannerOverlay decoKey={displayBannerDeco} />
+            <BannerFxOverlay fx={meta.bannerFx} accent={meta.accentColor} />
+          </div>
         </div>
         <div className="prof-head">
           <div className="prof-av-row">

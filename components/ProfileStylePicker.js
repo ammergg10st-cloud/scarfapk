@@ -17,6 +17,7 @@ import {
 import AvatarFrame from "./AvatarFrame";
 import BannerOverlay from "./BannerOverlay";
 import BannerFxOverlay from "./BannerFxOverlay";
+import ReceiptUploader from "./ReceiptUploader";
 
 const TABS = [
   { key: "banner", label: "🎬 حركة البانر", count: BANNER_FX.length },
@@ -45,8 +46,9 @@ export default function ProfileStylePicker({
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState(initialTab || "effects");
   const [buying, setBuying] = useState(false);
-  const [payForm, setPayForm] = useState({ phone: "", ref: "" });
+  const [payForm, setPayForm] = useState({ phone: "", ref: "", receipt: "" });
   const [payMsg, setPayMsg] = useState("");
+  const [charityDone, setCharityDone] = useState(false);
   const [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState({
     nameEffect: currentMeta.nameEffect || "default",
@@ -158,6 +160,7 @@ export default function ProfileStylePicker({
 
   async function submitBfxPurchase() {
     setPayMsg("");
+    setCharityDone(false);
     const phone = payForm.phone.replace(/\D/g, "");
     if (!/^\d{11,12}$/.test(phone)) return setPayMsg("رقم الهاتف لازم يكون 11 أو 12 رقم");
     if (!payForm.ref.trim()) return setPayMsg("اكتب رقم عملية التحويل");
@@ -169,6 +172,7 @@ export default function ProfileStylePicker({
         fxKey: activeBfx.key,
         phone,
         ref: payForm.ref.trim(),
+        receipt: payForm.receipt || "",
       }),
     });
     if (r.status === 401) {
@@ -177,8 +181,9 @@ export default function ProfileStylePicker({
     }
     const j = await r.json().catch(() => ({}));
     if (r.ok) {
+      setCharityDone(true);
       setPayMsg("✅ تم إرسال طلب شراء مؤثر البانر! هيفتحلك دائمًا بعد تأكيد التحويل.");
-      setPayForm({ phone: "", ref: "" });
+      setPayForm({ phone: "", ref: "", receipt: "" });
     } else {
       setPayMsg(j.error || "تعذر إرسال الطلب");
     }
@@ -387,7 +392,23 @@ export default function ProfileStylePicker({
                   إرسال طلب الشراء
                 </button>
               </div>
-              {payMsg && <p className="hint" style={{ margin: 0, color: payMsg.startsWith("✅") ? "#4ade80" : "#fca5a5" }}>{payMsg}</p>}
+              <div style={{ marginTop: 8 }}>
+                <ReceiptUploader
+                  value={payForm.receipt}
+                  onChange={(url) => setPayForm((cur) => ({ ...cur, receipt: url }))}
+                  label="📷 رفع صورة إيصال التحويل (اختياري)"
+                />
+              </div>
+              {payMsg && (
+                <div className={charityDone ? "charity-note" : ""} style={{ marginTop: 8, fontSize: 12, textAlign: "center", color: charityDone ? "#d8ffe8" : "#fca5a5" }}>
+                  <div>{payMsg}</div>
+                  {charityDone && (
+                    <div style={{ marginTop: 4, fontWeight: 800, color: "#4ade80" }}>
+                      🤲 شكرًا لدعمك! جزء من هذا المبلغ هيطلع تلقائيًا لأعمال خيرية ❤️
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
