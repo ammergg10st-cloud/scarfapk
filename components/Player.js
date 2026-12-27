@@ -23,16 +23,35 @@ function toEmbedUrl(raw) {
   return "";
 }
 
+function qualityTag(h = 0) {
+  if (h >= 2160) return "4K UHD";
+  if (h >= 1440) return "1440p QHD";
+  if (h >= 1080) return "1080p HD";
+  if (h >= 720) return "720p HD";
+  if (h >= 480) return "480p";
+  if (h >= 360) return "360p";
+  if (h > 0) return `${h}p`;
+  return "";
+}
+
 export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, startAt, prev, next, ad, dlName = "scarf-episode.mp4" }) {
   const v = useRef(), last = useRef(0), hls = useRef();
   const embedUrl = toEmbedUrl(src);
   const isHls = !embedUrl && /\.m3u8(\?|$)/.test(src || "");
-  const [q, setQ] = useState("n"), [err, setErr] = useState(false), [auto, setAuto] = useState(true), [pre, setPre] = useState(false), [n, setN] = useState(5);
+  const [q, setQ] = useState("n");
+  const [hlsLevels, setHlsLevels] = useState([]); // [{ idx, height, label }]
+  const [hlsLevel, setHlsLevel] = useState(-1); // -1 = Auto
+  const [activeRes, setActiveRes] = useState("");
+  const [err, setErr] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [pre, setPre] = useState(false);
+  const [n, setN] = useState(5);
   const [dlPct, setDlPct] = useState(null);
   const [dlErr, setDlErr] = useState("");
   const [showSubAd, setShowSubAd] = useState(false);
   const [lockedDl, setLockedDl] = useState(!canDl);
   const [mounted, setMounted] = useState(false);
+  const [speed, setSpeed] = useState("1");
 
   useEffect(() => {
     setLockedDl(!canDl);
@@ -40,7 +59,11 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    try {
+      const savedQ = localStorage.getItem("scarf_pref_q");
+      if (savedQ === "h" && hq && canHQ && !isHls) setQ("h");
+    } catch {}
+  }, [hq, canHQ, isHls]);
 
   useEffect(() => {
     if (!showSubAd) return;
@@ -67,10 +90,12 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     const el = v.current;
     if (!el) return;
     const m = () => {
+      if (el.videoHeight) setActiveRes(qualityTag(el.videoHeight));
       if (startAt > 5 && startAt < el.duration - 5) el.currentTime = startAt;
     };
     el.addEventListener("loadedmetadata", m, { once: true });
-  }, [embedUrl]);
+  }, [embedUrl, startAt]);
+
   useEffect(() => {
     if (!isHls) return;
     const el = v.current;
@@ -83,10 +108,37 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     import("hls.js").then(({ default: Hls }) => {
       if (dead) return;
       if (!Hls.isSupported()) return setErr(true);
-      const h = new Hls();
+      const h = new Hls({ capLevelToPlayerSize: false, autoStartLoad: true });
       hls.current = h;
       h.loadSource(src);
       h.attachMedia(el);
+      h.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
+        const list = (data?.levels || [])
+          .map((lv, idx) => ({
+            idx,
+            height: Number(lv.height || 0),
+            bitrate: Number(lv.bitrate || 0),
+            label: qualityTag(Number(lv.height || 0)) || `${Math.round((lv.bitrate || 0) / 1000)} kbps`,
+          }))
+          .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate);
+        setHlsLevels(list);
+
+        // Restore preferred resolution if allowed
+        try {
+          const pref = Number(localStorage.getItem("scarf_pref_res") || 0);
+          if (pref > 0) {
+            const match = list.find((x) => x.height === pref);
+            if (match && (match.height < 1080 || canHQ)) {
+              h.currentLevel = match.idx;
+              setHlsLevel(match.idx);
+            }
+          }
+        } catch {}
+      });
+      h.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => {
+        const lv = h.levels?.[data?.level];
+        if (lv?.height) setActiveRes(qualityTag(lv.height));
+      });
       h.on(Hls.Events.ERROR, (_e, d) => {
         if (d.fatal) setErr(true);
       });
@@ -94,8 +146,9 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     return () => {
       dead = true;
       hls.current?.destroy();
+      setHlsLevels([]);
     };
-  }, [src, isHls]);
+  }, [src, isHls, canHQ]);
 
   const skip = () => {
     sessionStorage.setItem("ad_" + animeId, "1");
@@ -113,20 +166,57 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     });
   }
 
+  function changeHlsQuality(e) {
+    const val = Number(e.target.value);
+    const h = hls.current;
+    if (!h) return;
+    if (val >= 0) {
+      const target = hlsLevels.find((x) => x.idx === val);
+      if (target && target.height >= 1080 && !canHQ) {
+        setShowSubAd(true);
+        return;
+      }
+      h.currentLevel = val;
+      setHlsLevel(val);
+      if (target?.label) setActiveRes(target.label);
+      try { localStorage.setItem("scarf_pref_res", String(target?.height || 0)); } catch {}
+    } else {
+      h.currentLevel = -1;
+      setHlsLevel(-1);
+      try { localStorage.setItem("scarf_pref_res", "0"); } catch {}
+    }
+  }
+
   function quality(e) {
     const val = e.target.value;
-    if (val === "h" && !canHQ) return (location.href = "/premium");
-    const el = v.current, t = el.currentTime, play = !el.paused;
+    if (val === "h" && !canHQ) {
+      setShowSubAd(true);
+      return;
+    }
+    const el = v.current;
+    const t = el.currentTime;
+    const play = !el.paused;
     setQ(val);
+    try { localStorage.setItem("scarf_pref_q", val); } catch {}
     el.src = val === "h" ? hq : src;
     el.addEventListener(
       "loadedmetadata",
       () => {
+        if (el.videoHeight) setActiveRes(qualityTag(el.videoHeight));
         el.currentTime = t;
         if (play) el.play();
       },
       { once: true }
     );
+  }
+
+  async function togglePiP() {
+    try {
+      const el = v.current;
+      if (!el) return;
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else if (el.requestPictureInPicture) await el.requestPictureInPicture();
+    } catch {}
   }
 
   async function download() {
@@ -138,7 +228,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     setDlErr("");
 
     try {
-      const targetUrl = String(src || "");
+      const targetUrl = String(q === "h" && hq ? hq : src || "");
       const isStream = targetUrl.startsWith("/api/episodes/stream/");
       const dlUrl = isStream
         ? `${targetUrl}${targetUrl.includes("?") ? "&" : "?"}download=1`
@@ -241,7 +331,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
       ) : (
         <video
           ref={v}
-          src={isHls ? undefined : src}
+          src={isHls ? undefined : q === "h" && hq ? hq : src}
           poster={poster || undefined}
           controls
           controlsList={lockedDl ? "nodownload noremoteplayback" : undefined}
@@ -266,24 +356,61 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
         </p>
       )}
 
-      <div className="row">
+      <div className="row" style={{ gap: 8 }}>
         {prev && <Link className="btn g s" href={"/watch/" + prev}>السابقة</Link>}
         {next && <Link className="btn g s" href={"/watch/" + next}>التالية</Link>}
         {!embedUrl && (
           <>
-            <select onChange={(e) => (v.current.playbackRate = +e.target.value)} defaultValue="1">
-              {[0.75, 1, 1.25, 1.5, 2].map((r) => (
-                <option key={r} value={r}>{r}x</option>
+            <select
+              aria-label="سرعة التشغيل"
+              value={speed}
+              onChange={(e) => {
+                setSpeed(e.target.value);
+                if (v.current) v.current.playbackRate = +e.target.value;
+              }}
+            >
+              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => (
+                <option key={r} value={String(r)}>{r}x</option>
               ))}
             </select>
-            {hq && !isHls && (
-              <select value={q} onChange={quality}>
-                <option value="n">جودة عادية</option>
-                <option value="h">{canHQ ? "1080p / 4K" : "🔒 1080p / 4K (Plus)"}</option>
+
+            {/* Real HLS Multi-Resolution Quality Selector */}
+            {isHls && hlsLevels.length > 1 && (
+              <select
+                aria-label="دقة الفيديو"
+                value={String(hlsLevel)}
+                onChange={changeHlsQuality}
+                style={{ borderColor: "var(--cyan)" }}
+              >
+                <option value="-1">🎞 تلقائي{activeRes ? ` (${activeRes})` : ""}</option>
+                {hlsLevels.map((lv) => (
+                  <option key={lv.idx} value={String(lv.idx)}>
+                    {lv.height >= 1080 && !canHQ ? `🔒 ${lv.label} (Plus)` : lv.label}
+                  </option>
+                ))}
               </select>
             )}
-            <button className="btn g s" onClick={() => (v.current.currentTime += 85)}>
+
+            {/* Direct Video Dual Quality Selector (Standard vs 1080p/4K) */}
+            {hq && !isHls && (
+              <select aria-label="دقة الفيديو" value={q} onChange={quality} style={{ borderColor: "var(--cyan)" }}>
+                <option value="n">🎞 جودة عادية</option>
+                <option value="h">{canHQ ? "✨ 1080p / 4K" : "🔒 1080p / 4K (Plus)"}</option>
+              </select>
+            )}
+
+            {/* Live Active Resolution Badge */}
+            {activeRes && (
+              <span className="tag ok" style={{ fontSize: 11 }} title="الدقة الحالية للفيديو">
+                🎞 {activeRes}
+              </span>
+            )}
+
+            <button type="button" className="btn g s" onClick={() => { if (v.current) v.current.currentTime += 85; }}>
               تخطي المقدمة +85ث
+            </button>
+            <button type="button" className="btn g s" onClick={togglePiP} title="نافذة مصغّرة">
+              ⧉ PiP
             </button>
             <label className="hint">
               <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> تشغيل التالية تلقائيًا
@@ -316,7 +443,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
             onClick={() => setShowSubAd(false)}
             role="dialog"
             aria-modal="true"
-            aria-label="ترقية الاشتراك لتحميل الحلقات"
+            aria-label="ترقية الاشتراك لتحميل أو رفع الدقة"
           >
             <div
               className="modal-card"
@@ -324,25 +451,30 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
               style={{ textAlign: "center", borderColor: "var(--org)" }}
             >
               <div style={{ fontSize: 44, lineHeight: 1.1, marginBottom: 6 }}>💎</div>
-              <h3 style={{ margin: "0 0 6px", fontSize: 20 }}>تحميل الحلقات للمشتركين فقط</h3>
+              <h3 style={{ margin: "0 0 6px", fontSize: 20 }}>الجودة العالية والتحميل للمشتركين</h3>
               <p className="hint" style={{ margin: "0 0 14px", fontSize: 13.5 }}>
-                اشترك الآن في باقة <b>Max</b> أو <b>Annual VIP</b> وحمّل أي حلقة لمشاهدتها أوفلاين بدون إعلانات وبأعلى جودة!
+                اشترك الآن في باقة <b>Plus</b> لدقة <b>1080p / 4K</b> أو باقة <b>Max / Annual VIP</b> لتحميل أي حلقة أوفلاين بدون إعلانات!
               </p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 14, textAlign: "start" }}>
+                <div className="box" style={{ margin: 0, padding: 12, borderColor: "var(--cyan)" }}>
+                  <b style={{ display: "block", color: "var(--cyan)", fontSize: 14 }}>✨ Plus</b>
+                  <div style={{ fontSize: 20, fontWeight: 800, margin: "2px 0" }}>25 ج.م <small className="hint">/ شهر</small></div>
+                  <span className="hint" style={{ fontSize: 11.5 }}>دقة 1080p / 4K • بدون إعلانات</span>
+                </div>
                 <div className="box" style={{ margin: 0, padding: 12, borderColor: "var(--pink)" }}>
                   <b style={{ display: "block", color: "var(--pink)", fontSize: 14 }}>👑 Max</b>
                   <div style={{ fontSize: 20, fontWeight: 800, margin: "2px 0" }}>35 ج.م <small className="hint">/ شهر</small></div>
-                  <span className="hint" style={{ fontSize: 11.5 }}>تحميل الحلقات • بدون إعلانات • 1080p/4K</span>
+                  <span className="hint" style={{ fontSize: 11.5 }}>تحميل الحلقات • 1080p/4K • بدون إعلانات</span>
                 </div>
                 <div className="box" style={{ margin: 0, padding: 12, borderColor: "var(--org)" }}>
                   <b style={{ display: "block", color: "var(--org)", fontSize: 14 }}>💎 Annual VIP</b>
                   <div style={{ fontSize: 20, fontWeight: 800, margin: "2px 0" }}>250 ج.م <small className="hint">/ سنة</small></div>
-                  <span className="hint" style={{ fontSize: 11.5 }}>وفّر 40% • لقب مخصّص • دخول مبكر • تحميل</span>
+                  <span className="hint" style={{ fontSize: 11.5 }}>وفّر 40% • لقب مخصّص • تحميل • 4K</span>
                 </div>
               </div>
               <div className="row" style={{ justifyContent: "center", margin: 0 }}>
                 <Link href="/premium" className="btn p" onClick={() => setShowSubAd(false)}>
-                  👑 اشترك الآن وافتح التحميل
+                  👑 اشترك الآن
                 </Link>
                 <button type="button" className="btn g" onClick={() => setShowSubAd(false)}>
                   لاحقًا

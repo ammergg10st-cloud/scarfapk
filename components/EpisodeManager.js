@@ -92,8 +92,9 @@ function uploadToR2(file, onP) {
 }
 
 async function uploadVideoChunked({ file, f, autoThumb, onP }) {
+  const maxMb = Math.round(MAX_CHUNKED_VIDEO_BYTES / (1024 * 1024));
   if (file.size > MAX_CHUNKED_VIDEO_BYTES) {
-    throw new Error("حجم الفيديو أكبر من 60MB. فعّل Cloudflare R2 أو ضع رابط فيديو مباشر (Drive / YouTube / ok.ru / MP4).");
+    throw new Error(`حجم الفيديو أكبر من ${maxMb}MB. فعّل Cloudflare R2 أو ضع رابط فيديو مباشر (Drive / YouTube / ok.ru / MP4).`);
   }
   const init = await J("/api/episodes", "POST", {
     animeId: f.animeId,
@@ -103,6 +104,7 @@ async function uploadVideoChunked({ file, f, autoThumb, onP }) {
     description: f.description,
     publishAt: f.publishAt,
     thumbnailUrl: f.thumbnailUrl || autoThumb || "",
+    hqUrl: f.hqUrl || "",
     chunked: true,
     sizeBytes: file.size,
     mimeType: file.type || "",
@@ -117,19 +119,24 @@ async function uploadVideoChunked({ file, f, autoThumb, onP }) {
     const end = Math.min(file.size, start + VIDEO_CHUNK_BYTES);
     const b64 = await blobToBase64(file.slice(start, end));
     const done = idx === totalChunks - 1;
-    const res = await J("/api/episodes/chunk", "POST", {
-      episodeId: init.id,
-      idx,
-      data: b64,
-      done,
-      totalBytes: file.size,
-      ...(done && (f.thumbnailUrl || autoThumb) ? { thumbnailUrl: f.thumbnailUrl || autoThumb } : {}),
-    });
-    if (!res.ok) {
-      await J("/api/episodes/" + init.id, "PATCH", { uploadStatus: "failed", uploadError: res.error || "فشل رفع جزء من الفيديو" });
-      throw new Error(res.error || "فشل رفع جزء من الفيديو");
+    let res = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      res = await J("/api/episodes/chunk", "POST", {
+        episodeId: init.id,
+        idx,
+        data: b64,
+        done,
+        totalBytes: file.size,
+        ...(done && (f.thumbnailUrl || autoThumb) ? { thumbnailUrl: f.thumbnailUrl || autoThumb } : {}),
+      });
+      if (res.ok) break;
+      await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
     }
-    onP(Math.round(((idx + 1) / totalChunks) * 100));
+    if (!res?.ok) {
+      await J("/api/episodes/" + init.id, "PATCH", { uploadStatus: "failed", uploadError: res?.error || "فشل رفع جزء من الفيديو" });
+      throw new Error(res?.error || "فشل رفع جزء من الفيديو");
+    }
+    onP(Math.round(((idx + 1) / totalChunks) * 100), end, file.size);
   }
   return init.id;
 }
@@ -143,6 +150,7 @@ export default function EpisodeManager({ anime, reload }) {
   const [isErr, setIsErr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pct, setPct] = useState(0);
+  const [upInfo, setUpInfo] = useState("");
   const [up, setUp] = useState(null);
   const [edit, setEdit] = useState(null);
   const tusRef = useRef(null), poll = useRef(null), pick = useRef(null), pickFor = useRef(null);
@@ -224,18 +232,30 @@ export default function EpisodeManager({ anime, reload }) {
           const c = await J("/api/episodes", "POST", { ...f, videoUrl, thumbnailUrl: f.thumbnailUrl || autoThumb });
           if (!c.ok) throw new Error(c.error || "تعذر حفظ الحلقة");
         } else {
-          // 2) Automatic fallback: direct chunked upload (up to 60 MB, streams smoothly with HTTP 206!)
-          say("جاري رفع الفيديو مباشرة من جهازك على أجزاء… لا تغلق الصفحة");
-          await uploadVideoChunked({ file, f, autoThumb, onP: setPct });
+          // 2) Automatic fallback: direct chunked upload (up to 250 MB, 2MB chunks with retries, streams via HTTP 206!)
+          say("جاري رفع الفيديو مباشرة من جهازك بجودة عالية على أجزاء… لا تغلق الصفحة");
+          await uploadVideoChunked({
+            file,
+            f,
+            autoThumb,
+            onP: (p, sent, tot) => {
+              setPct(p);
+              if (sent && tot) {
+                setUpInfo(`${(sent / 1048576).toFixed(1)} / ${(tot / 1048576).toFixed(1)} MB`);
+              }
+            },
+          });
         }
 
         setF({ ...f, num: "", title: "", description: "", videoUrl: "", hqUrl: "", thumbnailUrl: "" });
         setFile(null);
         setPct(0);
+        setUpInfo("");
         say("✅ تم رفع الفيديو ونشر الحلقة بنجاح وإرسال الإشعار للأعضاء!");
         reload();
       } catch (e) {
         setPct(0);
+        setUpInfo("");
         say(e.message || "تعذر رفع الفيديو", true);
       }
       setBusy(false);
@@ -330,8 +350,12 @@ export default function EpisodeManager({ anime, reload }) {
       {mode === "device" && (
         <>
           <p className="hint" style={{ margin: "4px 0 8px" }}>
-            يرفع الفيديو من جهازك مباشرةً (<b>MP4 / WebM</b>) مع التقاط صورة مصغرة تلقائيًا! يرفع حتى <b>60MB</b> مباشرةً بدون أي إعدادات (أو حجم مفتوح لو Cloudflare R2 مفعّل).
+            يرفع الفيديو من جهازك مباشرةً بأعلى جودة (<b>MP4 / WebM</b>) مع التقاط صورة مصغرة تلقائيًا! يرفع حتى <b>250MB</b> مباشرةً بأجزاء سريعة 2MB وإعادة محاولة تلقائية (أو حجم مفتوح لو Cloudflare R2 مفعّل).
           </p>
+          <div className="row" style={{ marginBottom: 6 }}>
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط جودة عالية 1080p / 4K إضافي (اختياري)" value={f.hqUrl} onChange={set("hqUrl")} />
+            <input dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }} placeholder="رابط صورة مصغرة (اختياري)" value={f.thumbnailUrl} onChange={set("thumbnailUrl")} />
+          </div>
           <div className="row">
             <label className="btn g s file-btn">
               {file ? `🎬 ${file.name} (${(file.size / 1024 / 1024).toFixed(1)}MB)` : "📂 اختر فيديو MP4 / WebM"}
@@ -339,11 +363,14 @@ export default function EpisodeManager({ anime, reload }) {
             </label>
             {file && <button type="button" className="btn g s" onClick={() => setFile(null)}>إزالة</button>}
             <label className="hint">موعد النشر <input type="datetime-local" value={f.publishAt} onChange={set("publishAt")} /></label>
-            <button className="btn c" disabled={busy} onClick={start}>{busy ? `جاري الرفع ${pct}%` : "🚀 رفع ونشر فورًا"}</button>
+            <button className="btn c" disabled={busy} onClick={start}>{busy ? `جاري الرفع ${pct}%${upInfo ? ` (${upInfo})` : ""}` : "🚀 رفع ونشر فورًا"}</button>
           </div>
           {pct > 0 && pct < 100 && (
-            <div style={{ background: "#090924", borderRadius: 8, overflow: "hidden", height: 14, margin: "8px 0" }}>
-              <div style={{ width: pct + "%", height: "100%", background: "linear-gradient(90deg,var(--cyan),var(--pink))", transition: "width .25s" }} />
+            <div style={{ margin: "8px 0" }}>
+              <div style={{ background: "#090924", borderRadius: 8, overflow: "hidden", height: 14 }}>
+                <div style={{ width: pct + "%", height: "100%", background: "linear-gradient(90deg,var(--cyan),var(--pink))", transition: "width .25s" }} />
+              </div>
+              {upInfo && <span className="hint" style={{ fontSize: 11.5 }}>{upInfo} • {pct}%</span>}
             </div>
           )}
         </>

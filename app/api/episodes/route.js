@@ -25,7 +25,7 @@ export const POST = guard(async (req) => {
   if (b.chunked) {
     const sizeBytes = Number(b.sizeBytes || 0);
     if (sizeBytes <= 0 || sizeBytes > MAX_CHUNKED_VIDEO_BYTES) {
-      return Response.json({ error: "الحد الأقصى للرفع المباشر بدون R2 هو 60MB (فعّل R2 للملفات الأكبر)." }, { status: 400 });
+      return Response.json({ error: "الحد الأقصى للرفع المباشر بدون R2 هو 250MB (فعّل R2 للملفات الأكبر)." }, { status: 400 });
     }
     const e = await db.episode.create({
       data: {
@@ -37,6 +37,7 @@ export const POST = guard(async (req) => {
         publishAt: b.publishAt ? new Date(b.publishAt) : new Date(),
         uploadStatus: "uploading",
         videoUrl: "",
+        hqUrl: typeof b.hqUrl === "string" && /^https?:\/\//i.test(b.hqUrl.trim()) ? b.hqUrl.trim() : "",
         thumbnailUrl: cleanThumb(b.thumbnailUrl),
         mimeType: inferVideoMime(b.mimeType, b.fileName || ""),
         sizeBytes,
