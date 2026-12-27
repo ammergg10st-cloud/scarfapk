@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { PAID_FRAME_PRICE } from "@/lib/themes";
 import {
   ACCENT_PRESETS,
   AVATAR_GLOWS,
   BANNER_FX,
   NAME_EFFECTS,
   NAME_FONTS,
+  STYLE_PRESETS,
   avatarGlowClass,
   nameClasses,
   nameEffectClass,
@@ -17,10 +19,10 @@ import BannerOverlay from "./BannerOverlay";
 import BannerFxOverlay from "./BannerFxOverlay";
 
 const TABS = [
+  { key: "banner", label: "🎬 حركة البانر", count: BANNER_FX.length },
   { key: "effects", label: "🎨 ألوان الاسم", count: NAME_EFFECTS.length },
   { key: "fonts", label: "✍️ الخطوط", count: NAME_FONTS.length },
   { key: "glows", label: "💫 الهالة", count: AVATAR_GLOWS.length },
-  { key: "banner", label: "🎬 حركة البانر", count: BANNER_FX.length },
   { key: "accent", label: "🌈 الإضاءة", count: ACCENT_PRESETS.length },
 ];
 
@@ -34,10 +36,18 @@ export default function ProfileStylePicker({
   name = "Scarf Member",
   frameKey = "default",
   currentMeta = {},
+  activeDecorations = [],
+  takenUnique = {},
+  isAdmin = false,
+  payNumber = "01556582484",
   onApply,
 }) {
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState(initialTab || "effects");
+  const [buying, setBuying] = useState(false);
+  const [payForm, setPayForm] = useState({ phone: "", ref: "" });
+  const [payMsg, setPayMsg] = useState("");
+  const [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState({
     nameEffect: currentMeta.nameEffect || "default",
     nameFont: currentMeta.nameFont || "default",
@@ -53,6 +63,8 @@ export default function ProfileStylePicker({
   useEffect(() => {
     if (open) {
       setTab(initialTab || "effects");
+      setBuying(false);
+      setPayMsg("");
       setDraft({
         nameEffect: currentMeta.nameEffect || "default",
         nameFont: currentMeta.nameFont || "default",
@@ -74,6 +86,13 @@ export default function ProfileStylePicker({
 
   if (!mounted || !open) return null;
 
+  const ownedBfx = new Map();
+  for (const d of activeDecorations || []) {
+    if (typeof d?.frameKey === "string" && d.frameKey.startsWith("bfx:")) {
+      ownedBfx.set(d.frameKey.slice(4), d.expiresAt || null);
+    }
+  }
+
   const displayName = (name || "Scarf Member").trim() || "Scarf Member";
   const bannerBg = banner
     ? `url(${banner}) center/cover no-repeat`
@@ -84,20 +103,125 @@ export default function ProfileStylePicker({
   const activeGlow = AVATAR_GLOWS.find((g) => g.key === draft.avatarGlow) || AVATAR_GLOWS[0];
   const activeBfx = BANNER_FX.find((b) => b.key === draft.bannerFx) || BANNER_FX[0];
 
+  const isPaidBfx = Boolean(activeBfx.paid);
+  const isUniqueBfx = Boolean(activeBfx.unique);
+  const uqState = isUniqueBfx ? takenUnique?.[`bfx:${activeBfx.key}`] || null : null;
+  const takenByOther = Boolean(!isAdmin && uqState?.taken && !uqState?.byMe);
+  const pendingByOther = Boolean(!isAdmin && uqState?.pending && !uqState?.pendingByMe);
+  const pendingByMe = Boolean(!isAdmin && uqState?.pending && uqState?.pendingByMe);
+  const blockedUnique = takenByOther || pendingByOther;
+  const bfxUnlocked = !isPaidBfx || isAdmin || ownedBfx.has(activeBfx.key);
+  const bfxExpiry = ownedBfx.get(activeBfx.key);
+
+  const animeFxList = BANNER_FX.filter((b) => b.anime);
+  const classicFxList = BANNER_FX.filter((b) => !b.anime);
+
   function apply() {
+    if (!bfxUnlocked) return;
     onApply?.(draft);
     onClose?.();
   }
 
+  function applyPreset(p) {
+    setBuying(false);
+    setPayMsg("");
+    setDraft({
+      nameEffect: p.nameEffect,
+      nameFont: p.nameFont,
+      avatarGlow: p.avatarGlow,
+      bannerFx: p.bannerFx,
+      accentColor: p.accentColor,
+    });
+  }
+
   function randomize() {
+    setBuying(false);
+    setPayMsg("");
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const freeFx = BANNER_FX.filter((x) => x.key !== "none" && (!x.paid || isAdmin || ownedBfx.has(x.key)));
     setDraft({
       nameEffect: pick(NAME_EFFECTS.filter((x) => x.key !== "default")).key,
       nameFont: pick(NAME_FONTS).key,
       avatarGlow: pick(AVATAR_GLOWS.filter((x) => x.key !== "none")).key,
-      bannerFx: pick(BANNER_FX.filter((x) => x.key !== "none")).key,
+      bannerFx: pick(freeFx).key,
       accentColor: pick(ACCENT_PRESETS),
     });
+  }
+
+  async function copyNumber() {
+    try {
+      await navigator.clipboard.writeText(payNumber);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  }
+
+  async function submitBfxPurchase() {
+    setPayMsg("");
+    const phone = payForm.phone.replace(/\D/g, "");
+    if (!/^\d{11,12}$/.test(phone)) return setPayMsg("رقم الهاتف لازم يكون 11 أو 12 رقم");
+    if (!payForm.ref.trim()) return setPayMsg("اكتب رقم عملية التحويل");
+    const r = await fetch("/api/payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "banner_fx",
+        fxKey: activeBfx.key,
+        phone,
+        ref: payForm.ref.trim(),
+      }),
+    });
+    if (r.status === 401) {
+      location.href = "/login";
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      setPayMsg("✅ تم إرسال طلب شراء مؤثر البانر! هيفتحلك دائمًا بعد تأكيد التحويل.");
+      setPayForm({ phone: "", ref: "" });
+    } else {
+      setPayMsg(j.error || "تعذر إرسال الطلب");
+    }
+  }
+
+  function renderBfxTile(bf) {
+    const on = draft.bannerFx === bf.key;
+    const locked = Boolean(bf.paid && !isAdmin && !ownedBfx.has(bf.key));
+    const uq = bf.unique ? takenUnique?.[`bfx:${bf.key}`] : null;
+    const soldOut = Boolean(bf.unique && locked && uq?.taken && !uq?.byMe);
+    const pendingOther = Boolean(bf.unique && locked && uq?.pending && !uq?.pendingByMe);
+    return (
+      <button
+        key={bf.key}
+        type="button"
+        className={
+          "banner-deco-tile" +
+          (on ? " on" : "") +
+          (bf.unique ? " deco-tile-unique" : "") +
+          (soldOut || pendingOther ? " sold-out" : "")
+        }
+        style={{ position: "relative" }}
+        onClick={() => {
+          setDraft((d) => ({ ...d, bannerFx: bf.key }));
+          setBuying(false);
+          setPayMsg("");
+        }}
+      >
+        {bf.unique && <span className="deco-unique-pill">1/1</span>}
+        {soldOut ? (
+          <span className="deco-price-badge sold">مباع</span>
+        ) : pendingOther ? (
+          <span className="deco-price-badge sold">محجوز</span>
+        ) : locked ? (
+          <span className="deco-price-badge">{bf.price || PAID_FRAME_PRICE}ج</span>
+        ) : null}
+        <div className="banner-deco-thumb" style={{ background: bannerBg }}>
+          <BannerOverlay decoKey={bannerDeco} />
+          <BannerFxOverlay fx={bf.key} accent={draft.accentColor} />
+        </div>
+        <span className="deco-tile-name">{bf.label}</span>
+      </button>
+    );
   }
 
   return createPortal(
@@ -115,9 +239,23 @@ export default function ProfileStylePicker({
             ✕
           </button>
           <h3>🎨 استوديو مظهر البروفايل</h3>
-          <button type="button" className="deco-save-btn" onClick={apply}>
-            اختيار
-          </button>
+          {bfxUnlocked ? (
+            <button type="button" className="deco-save-btn" onClick={apply}>
+              اختيار
+            </button>
+          ) : blockedUnique ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#fca5a5", cursor: "not-allowed" }}>
+              1/1 محجوز
+            </span>
+          ) : pendingByMe ? (
+            <span className="deco-save-btn" style={{ background: "#2d2638", color: "#facc15", cursor: "default" }}>
+              قيد المراجعة
+            </span>
+          ) : (
+            <button type="button" className="deco-save-btn vip" onClick={() => setBuying(true)}>
+              {activeBfx.price || PAID_FRAME_PRICE} ج.م
+            </button>
+          )}
         </div>
 
         {/* Live full mini-profile preview */}
@@ -151,6 +289,51 @@ export default function ProfileStylePicker({
               </div>
             </div>
           </div>
+
+          {isPaidBfx && (
+            <div className="row" style={{ margin: "10px 0 0", justifyContent: "center", gap: 6 }}>
+              {isUniqueBfx && (
+                <span className="tag" style={{ fontSize: 10.5, background: "linear-gradient(135deg,#9333ea,#ec4899)", color: "#fff", border: 0 }}>
+                  1/1 حصري لشخص واحد
+                </span>
+              )}
+              {!bfxUnlocked && takenByOther ? (
+                <span className="tag" style={{ fontSize: 11, background: "#3b1721", color: "#fca5a5", borderColor: "#ef444488" }}>
+                  ⛔ تم امتلاكه بالفعل (1/1)
+                </span>
+              ) : !bfxUnlocked && pendingByOther ? (
+                <span className="tag" style={{ fontSize: 11, background: "#332814", color: "#fcd34d", borderColor: "#f59e0b88" }}>
+                  ⏳ محجوز بطلب شراء قيد المراجعة
+                </span>
+              ) : !bfxUnlocked && pendingByMe ? (
+                <span className="tag gold" style={{ fontSize: 11 }}>⏳ طلبك قيد المراجعة</span>
+              ) : !bfxUnlocked ? (
+                <span className="tag gold" style={{ fontSize: 11 }}>💎 مدفوع • {activeBfx.price || PAID_FRAME_PRICE} ج.م</span>
+              ) : isAdmin ? (
+                <span className="tag ok" style={{ fontSize: 11 }}>👑 مجاني لك (الأدمن)</span>
+              ) : bfxExpiry ? (
+                <span className="tag gold" style={{ fontSize: 11 }}>⏳ تجربة حتى {new Date(bfxExpiry).toLocaleDateString("ar-EG")}</span>
+              ) : (
+                <span className="tag ok" style={{ fontSize: 11 }}>✨ مملوك دائمًا</span>
+              )}
+            </div>
+          )}
+
+          {/* One-click Anime Combo Presets */}
+          <div className="pst-preset-bar">
+            <small className="hint" style={{ fontSize: 10.5, flexShrink: 0 }}>⚡ أطقم جاهزة:</small>
+            {STYLE_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={"pst-preset-pill" + (draft.bannerFx === p.bannerFx && draft.nameEffect === p.nameEffect ? " on" : "")}
+                style={{ "--pp-c": p.accentColor }}
+                onClick={() => applyPreset(p)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Tabs */}
@@ -172,6 +355,58 @@ export default function ProfileStylePicker({
 
         {/* Visual tile grid */}
         <div className="deco-scroll">
+          {buying && !bfxUnlocked && !blockedUnique && !pendingByMe && (
+            <div className="box" style={{ marginTop: 0, marginBottom: 14, borderColor: "#9333ea" }}>
+              <div className="row" style={{ margin: "0 0 8px", justifyContent: "space-between" }}>
+                <b style={{ color: "#f5d0fe" }}>💎 شراء {activeBfx.label} — {activeBfx.price || PAID_FRAME_PRICE} ج.م</b>
+                <button type="button" className="btn g s" onClick={() => setBuying(false)}>إغلاق</button>
+              </div>
+              <p className="hint" style={{ margin: "0 0 8px", fontSize: 12 }}>
+                حوّل مبلغ <b>{activeBfx.price || PAID_FRAME_PRICE} ج.م</b> عبر فودافون كاش / إنستاباي إلى الرقم:
+                <b dir="ltr" style={{ marginInlineStart: 6, color: "#facc15" }}>{payNumber}</b>
+                <button type="button" className="btn g s" style={{ marginInlineStart: 8, padding: "2px 8px", fontSize: 11 }} onClick={copyNumber}>
+                  {copied ? "✔ تم النسخ" : "نسخ"}
+                </button>
+              </p>
+              <div className="row" style={{ margin: "0 0 8px", gap: 8 }}>
+                <input
+                  dir="ltr"
+                  style={{ flex: 1, minWidth: 140 }}
+                  placeholder="رقم الهاتف المحوّل منه"
+                  value={payForm.phone}
+                  onChange={(e) => setPayForm({ ...payForm, phone: e.target.value })}
+                />
+                <input
+                  dir="ltr"
+                  style={{ flex: 1, minWidth: 140 }}
+                  placeholder="رقم العملية / المرجع"
+                  value={payForm.ref}
+                  onChange={(e) => setPayForm({ ...payForm, ref: e.target.value })}
+                />
+                <button type="button" className="btn p s" onClick={submitBfxPurchase}>
+                  إرسال طلب الشراء
+                </button>
+              </div>
+              {payMsg && <p className="hint" style={{ margin: 0, color: payMsg.startsWith("✅") ? "#4ade80" : "#fca5a5" }}>{payMsg}</p>}
+            </div>
+          )}
+
+          {tab === "banner" && (
+            <>
+              <h4 className="deco-sec-title" style={{ color: "#e9d5ff" }}>
+                🔥 مشاهد وتأثيرات أنمي متحركة ({animeFxList.length})
+              </h4>
+              <div className="banner-deco-grid" style={{ marginBottom: 16 }}>
+                {animeFxList.map(renderBfxTile)}
+              </div>
+
+              <h4 className="deco-sec-title">✨ تأثيرات جوية وكلاسيكية ({classicFxList.length})</h4>
+              <div className="banner-deco-grid">
+                {classicFxList.map(renderBfxTile)}
+              </div>
+            </>
+          )}
+
           {tab === "effects" && (
             <>
               <h4 className="deco-sec-title">اختر لون وتأثير الاسم ({NAME_EFFECTS.length} شكل متحرك)</h4>
@@ -249,31 +484,6 @@ export default function ProfileStylePicker({
                         </div>
                       </div>
                       <span className="deco-tile-name">{ag.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          {tab === "banner" && (
-            <>
-              <h4 className="deco-sec-title">اختر حركة فوق الغلاف ({BANNER_FX.length} مؤثرات حية)</h4>
-              <div className="banner-deco-grid">
-                {BANNER_FX.map((bf) => {
-                  const on = draft.bannerFx === bf.key;
-                  return (
-                    <button
-                      key={bf.key}
-                      type="button"
-                      className={"banner-deco-tile" + (on ? " on" : "")}
-                      onClick={() => setDraft((d) => ({ ...d, bannerFx: bf.key }))}
-                    >
-                      <div className="banner-deco-thumb" style={{ background: bannerBg }}>
-                        <BannerOverlay decoKey={bannerDeco} />
-                        <BannerFxOverlay fx={bf.key} accent={draft.accentColor} />
-                      </div>
-                      <span className="deco-tile-name">{bf.label}</span>
                     </button>
                   );
                 })}

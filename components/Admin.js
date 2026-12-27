@@ -5,7 +5,8 @@ import { ASSIGNABLE_ROLES, ROLE_LABELS } from "@/lib/roles.mjs";
 import { compressImage } from "@/lib/image";
 import { AUDIO_CHUNK_BYTES, MAX_CHUNKED_AUDIO_BYTES } from "@/lib/music.mjs";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories.mjs";
-import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, PAID_BANNER_FX_KEYS, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS, UNIQUE_BANNER_FX_KEYS } from "@/lib/themes";
+import { BANNER_FX } from "@/lib/profile-meta.mjs";
 import CategoryPicker from "./CategoryPicker";
 import ImagePreview from "./ImagePreview";
 import { useConfirm } from "./ConfirmProvider";
@@ -1688,6 +1689,21 @@ export default function Admin({ me, initialTab = "" }) {
                       </option>
                     );
                   })}
+                  {PAID_BANNER_FX_KEYS.map((k) => {
+                    const isUq = UNIQUE_BANNER_FX_KEYS.includes(k);
+                    const owner = isUq ? uniqueOwners[`bfx:${k}`] : null;
+                    const lbl = BANNER_FX.find((x) => x.key === k)?.label || k;
+                    const suffix = isUq
+                      ? owner
+                        ? ` — [1/1 مملوك لـ ${owner.userName}]`
+                        : " — [1/1 حصري لشخص واحد]"
+                      : "";
+                    return (
+                      <option key={`bfx:${k}`} value={`bfx:${k}`}>
+                        🎬 {lbl} (مؤثر بانر){suffix}
+                      </option>
+                    );
+                  })}
                 </select>
                 <label className="row" style={{ margin: 0, gap: 5, fontSize: 13 }}>
                   <input
@@ -1743,6 +1759,8 @@ export default function Admin({ me, initialTab = "" }) {
                       <span key={d.frameKey} className="tag gold" style={{ gap: 6 }}>
                         {d.frameKey.startsWith("banner:")
                           ? `🖼️ ${BANNER_DECOS[d.frameKey.slice(7)]?.n || d.frameKey}`
+                          : d.frameKey.startsWith("bfx:")
+                          ? `🎬 ${BANNER_FX.find((x) => x.key === d.frameKey.slice(4))?.label || d.frameKey}`
                           : FRAMES[d.frameKey]?.n || d.frameKey}
                         <small style={{ opacity: 0.85 }}>
                           ({d.expiresAt ? new Date(d.expiresAt).toLocaleDateString("ar-EG") : "دائم"})
@@ -1794,7 +1812,9 @@ export default function Admin({ me, initialTab = "" }) {
             <div className="row" key={p.id} style={{ borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
               <b>{p.user.name}</b>
               <span className="tag">
-                {p.kind === "banner_deco"
+                {p.kind === "banner_fx"
+                  ? `مؤثر بانر: ${BANNER_FX.find((x) => x.key === String(p.ref || "").match(/^BFX:([a-z0-9_]+)\|/i)?.[1])?.label || "حصري"}`
+                  : p.kind === "banner_deco"
                   ? `بانر: ${BANNER_DECOS[String(p.ref || "").match(/^BDECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "حصري"}`
                   : p.kind === "decoration"
                   ? `إطار: ${FRAMES[String(p.ref || "").match(/^DECO:([a-z0-9_]+)\|/i)?.[1] || ""]?.n || "JoJo"}`

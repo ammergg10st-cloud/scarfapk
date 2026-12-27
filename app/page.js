@@ -429,6 +429,16 @@ async function HomeInner({ searchParams }) {
                   <b>{lang === "en" ? "Air Schedule" : "جدول البث"}</b>
                   <small>{lang === "en" ? "Live countdown to next episode" : "عدّاد تنازلي للحلقة القادمة"}</small>
                 </Link>
+                <Link href="/wheel" className="portal-card p2">
+                  <span className="portal-ic">🎡</span>
+                  <b>{lang === "en" ? "Spin Wheel" : "عجلة حظ الأنمي"}</b>
+                  <small>{lang === "en" ? "Spin to pick your next anime!" : "لفّ العجلة وسيب القدر يختارلك"}</small>
+                </Link>
+                <Link href="/quotes" className="portal-card p4">
+                  <span className="portal-ic">❝</span>
+                  <b>{lang === "en" ? "Quotes Studio" : "صالة الاقتباسات"}</b>
+                  <small>{lang === "en" ? "Download neon quote PNG cards" : "انسخ وحمّل بطاقات اقتباسات PNG"}</small>
+                </Link>
               </div>
             </section>
           )}

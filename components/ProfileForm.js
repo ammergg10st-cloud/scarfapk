@@ -752,6 +752,10 @@ export default function ProfileForm({
         name={f.name}
         frameKey={f.frameStyle}
         currentMeta={pm}
+        activeDecorations={activeDecorations}
+        takenUnique={takenUnique}
+        isAdmin={isSuper}
+        payNumber={payNumber}
         onApply={(next) => {
           setPm((cur) => ({ ...cur, ...next }));
           say("✅ تم تطبيق ستايل البروفايل في المعاينة! اضغط «حفظ كل التغييرات» لتثبيته.");

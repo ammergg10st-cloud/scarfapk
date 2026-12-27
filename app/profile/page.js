@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, isStaff, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys } from "@/lib/perks.mjs";
-import { UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS, BANNER_DECOS } from "@/lib/themes";
+import { UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS, UNIQUE_BANNER_FX_KEYS, PAID_BANNER_FX_KEYS, BANNER_DECOS } from "@/lib/themes";
 import { computeLevel, parseProfileMeta } from "@/lib/profile-meta.mjs";
 import { computeBadges } from "@/lib/badges.mjs";
 import ProfileForm from "@/components/ProfileForm";
@@ -21,10 +21,12 @@ export default async function Profile() {
   const allUniqueDbKeys = [
     ...UNIQUE_FRAME_KEYS,
     ...UNIQUE_BANNER_KEYS.map((k) => `banner:${k}`),
+    ...UNIQUE_BANNER_FX_KEYS.map((k) => `bfx:${k}`),
   ];
   const pendingUniqueFilters = [
     ...UNIQUE_FRAME_KEYS.map((k) => ({ kind: "decoration", ref: { startsWith: `DECO:${k}|` } })),
     ...UNIQUE_BANNER_KEYS.map((k) => ({ kind: "banner_deco", ref: { startsWith: `BDECO:${k}|` } })),
+    ...UNIQUE_BANNER_FX_KEYS.map((k) => ({ kind: "banner_fx", ref: { startsWith: `BFX:${k}|` } })),
   ];
 
   const [initialWorks, decoRows, uniqueRows, pendingUniquePays, animeOptions, trackOptions, userCounts, quizRow] = await Promise.all([
@@ -101,9 +103,11 @@ export default async function Profile() {
   }
   for (const p of pendingUniquePays) {
     const isBanner = p.kind === "banner_deco";
-    const m = String(p.ref || "").match(isBanner ? /^BDECO:([a-z0-9_]+)\|/i : /^DECO:([a-z0-9_]+)\|/i);
+    const isBfx = p.kind === "banner_fx";
+    const re = isBfx ? /^BFX:([a-z0-9_]+)\|/i : isBanner ? /^BDECO:([a-z0-9_]+)\|/i : /^DECO:([a-z0-9_]+)\|/i;
+    const m = String(p.ref || "").match(re);
     if (!m) continue;
-    const fk = isBanner ? `banner:${m[1]}` : m[1];
+    const fk = isBfx ? `bfx:${m[1]}` : isBanner ? `banner:${m[1]}` : m[1];
     if (takenUnique[fk]?.taken) continue;
     takenUnique[fk] = {
       taken: false,
@@ -144,7 +148,7 @@ export default async function Profile() {
 
   const totalLikes = initialWorks.reduce((acc, w) => acc + (w._count?.likes || 0), 0);
   const activeSet = new Set(activeDecos.map((d) => d.frameKey));
-  const hasUniqueOne = activeSet.has("jjk_toji") || activeSet.has("banner:jjk_toji_banner");
+  const hasUniqueOne = activeSet.has("jjk_toji") || activeSet.has("banner:jjk_toji_banner") || activeSet.has("bfx:toji_curse");
   const levelInfo = computeLevel({
     worksCount: initialWorks.length,
     likesCount: totalLikes,
@@ -166,7 +170,14 @@ export default async function Profile() {
     hasUniqueOne,
     createdAt: u.createdAt,
   });
-  const profileMeta = parseProfileMeta(u.profileMeta);
+  const rawMeta = parseProfileMeta(u.profileMeta);
+  const ownedBfxKeys = activeDecos
+    .filter((r) => r.frameKey.startsWith("bfx:"))
+    .map((r) => r.frameKey.slice(4));
+  const profileMeta =
+    rawMeta.bannerFx && PAID_BANNER_FX_KEYS.includes(rawMeta.bannerFx) && !isAdmin(u) && !ownedBfxKeys.includes(rawMeta.bannerFx)
+      ? { ...rawMeta, bannerFx: "none" }
+      : rawMeta;
 
   return (
     <ProfileForm

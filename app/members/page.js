@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getUser, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys, isFrameAllowed } from "@/lib/perks.mjs";
-import { FRAMES, BANNER_DECOS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_BANNER_FX_KEYS } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
@@ -135,7 +135,14 @@ export default async function MembersPage({ searchParams }) {
             const displayFrameKey = isFrameAllowed(u.frameStyle, u, tier, ownedPaid) ? u.frameStyle : "default";
             const frame = FRAMES[displayFrameKey] || FRAMES.default;
             const socials = parseSocialLinks(u.social);
-            const uMeta = parseProfileMeta(u.profileMeta);
+            const uRawMeta = parseProfileMeta(u.profileMeta);
+            const ownedBfx = (u.decorations || [])
+              .filter((r) => typeof r.frameKey === "string" && r.frameKey.startsWith("bfx:") && (!r.expiresAt || new Date(r.expiresAt).getTime() > Date.now()))
+              .map((r) => r.frameKey.slice(4));
+            const uMeta =
+              uRawMeta.bannerFx && PAID_BANNER_FX_KEYS.includes(uRawMeta.bannerFx) && !info.isAdmin && !ownedBfx.includes(uRawMeta.bannerFx)
+                ? { ...uRawMeta, bannerFx: "none" }
+                : uRawMeta;
             const uMood = moodInfo(uMeta.mood);
             const uNameCls = nameClasses(uMeta);
             const uGlowCls = avatarGlowClass(uMeta.avatarGlow);

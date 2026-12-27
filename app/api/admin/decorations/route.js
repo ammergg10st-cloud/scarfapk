@@ -1,13 +1,20 @@
 import { db } from "@/lib/db";
 import { needAdmin, guard } from "@/lib/auth";
-import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, PAID_BANNER_FX_KEYS, OWNER_ONLY_FRAME_KEYS, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS, UNIQUE_BANNER_FX_KEYS } from "@/lib/themes";
+import { BANNER_FX } from "@/lib/profile-meta.mjs";
 import { notifyUser } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
 
-const ALL_UNIQUE_KEYS = [...UNIQUE_FRAME_KEYS, ...UNIQUE_BANNER_KEYS.map((k) => `banner:${k}`)];
+const ALL_UNIQUE_KEYS = [
+  ...UNIQUE_FRAME_KEYS,
+  ...UNIQUE_BANNER_KEYS.map((k) => `banner:${k}`),
+  ...UNIQUE_BANNER_FX_KEYS.map((k) => `bfx:${k}`),
+];
 
 function labelForKey(k) {
-  return k.startsWith("banner:") ? BANNER_DECOS[k.slice(7)]?.n || k : FRAMES[k]?.n || k;
+  if (k.startsWith("banner:")) return BANNER_DECOS[k.slice(7)]?.n || k;
+  if (k.startsWith("bfx:")) return BANNER_FX.find((x) => x.key === k.slice(4))?.label || k;
+  return FRAMES[k]?.n || k;
 }
 
 function isActiveRow(r, now = Date.now()) {
@@ -57,10 +64,11 @@ export const POST = guard(async (req) => {
     return Response.json({ error: "هذا الإطار مخصص للأدمن الرئيسي فقط ولا يمكن منحه لأي مستخدم." }, { status: 403 });
   }
   const allowedBannerGrantKeys = PAID_BANNER_KEYS.map((k) => `banner:${k}`);
+  const allowedBannerFxGrantKeys = PAID_BANNER_FX_KEYS.map((k) => `bfx:${k}`);
   const requestedKeys =
     rawKey === "ALL"
       ? PAID_FRAME_KEYS
-      : PAID_FRAME_KEYS.includes(rawKey) || allowedBannerGrantKeys.includes(rawKey)
+      : PAID_FRAME_KEYS.includes(rawKey) || allowedBannerGrantKeys.includes(rawKey) || allowedBannerFxGrantKeys.includes(rawKey)
       ? [rawKey]
       : [];
   if (!requestedKeys.length) return Response.json({ error: "اختر إطارًا صالحًا" }, { status: 400 });

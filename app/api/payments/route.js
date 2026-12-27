@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { needUser, needAdmin, guard } from "@/lib/auth";
-import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, OWNER_ONLY_FRAME_KEYS, OWNER_ONLY_BANNER_KEYS, PAID_FRAME_PRICE, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS } from "@/lib/themes";
+import { FRAMES, BANNER_DECOS, PAID_FRAME_KEYS, PAID_BANNER_KEYS, PAID_BANNER_FX_KEYS, OWNER_ONLY_FRAME_KEYS, OWNER_ONLY_BANNER_KEYS, PAID_FRAME_PRICE, UNIQUE_FRAME_KEYS, UNIQUE_BANNER_KEYS, UNIQUE_BANNER_FX_KEYS } from "@/lib/themes";
+import { BANNER_FX } from "@/lib/profile-meta.mjs";
 import { notifyAdmins, notifyUser } from "@/lib/notify";
 
 const PLAN_CONFIG = {
@@ -29,6 +30,67 @@ export const POST = guard(async (req) => {
   const phone = String(b.phone || "").replace(/[\s+\-]/g, "");
   if (!/^\d{11,12}$/.test(phone)) return Response.json({ error: "رقم الهاتف لازم يكون 11 أو 12 رقم" }, { status: 400 });
   if (!b.ref?.trim()) return Response.json({ error: "اكتب رقم العملية" }, { status: 400 });
+
+  if (b.kind === "banner_fx") {
+    const fxKey = String(b.fxKey || "").trim();
+    if (!PAID_BANNER_FX_KEYS.includes(fxKey)) {
+      return Response.json({ error: "حركة بانر غير صالحة" }, { status: 400 });
+    }
+    const fxMeta = BANNER_FX.find((x) => x.key === fxKey);
+    const fxLabel = fxMeta?.label || fxKey;
+    const dbKey = `bfx:${fxKey}`;
+    if (UNIQUE_BANNER_FX_KEYS.includes(fxKey)) {
+      const now = Date.now();
+      const [owners, pendingOrders] = await Promise.all([
+        db.userDecoration.findMany({ where: { frameKey: dbKey }, select: { userId: true, expiresAt: true } }),
+        db.payment.findMany({
+          where: { kind: "banner_fx", status: "pending", ref: { startsWith: `BFX:${fxKey}|` } },
+          select: { userId: true },
+        }),
+      ]);
+      const activeOwner = owners.find((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > now);
+      if (activeOwner) {
+        return Response.json(
+          {
+            error:
+              activeOwner.userId === u.id
+                ? "أنت تمتلك هذا المؤثر الحصري (1/1) بالفعل!"
+                : "هذا المؤثر حصري لشخص واحد فقط (1/1) وتم امتلاكه بالفعل!",
+          },
+          { status: 409 }
+        );
+      }
+      if (pendingOrders.length) {
+        return Response.json(
+          {
+            error: pendingOrders.some((x) => x.userId === u.id)
+              ? "لديك طلب شراء قيد المراجعة لهذا المؤثر بالفعل."
+              : "هذا المؤثر الحصري (1/1) محجوز حاليًا بطلب شراء قيد المراجعة!",
+          },
+          { status: 409 }
+        );
+      }
+    }
+    const cleanRef = b.ref.trim().slice(0, 40);
+    const p = await db.payment.create({
+      data: {
+        userId: u.id,
+        kind: "banner_fx",
+        plan: PAID_FRAME_PRICE,
+        amount: PAID_FRAME_PRICE,
+        phone,
+        ref: `BFX:${fxKey}|${cleanRef}`,
+        receipt: typeof b.receipt === "string" && b.receipt.startsWith(process.env.R2_PUBLIC_URL || "~") ? b.receipt : "",
+      },
+    });
+    await notifyAdmins({
+      title: `⛓️ طلب شراء مؤثر بانر: ${fxLabel}`,
+      body: `${u.name} (${u.email}) — ${PAID_FRAME_PRICE} ج.م • عملية: ${cleanRef}`,
+      link: "/admin?tab=pay",
+      kind: "sub_admin",
+    });
+    return Response.json({ ok: true, id: p.id });
+  }
 
   if (b.kind === "banner_deco") {
     const bannerKey = String(b.bannerKey || "").trim();
@@ -195,6 +257,63 @@ export const PATCH = guard(async (req) => {
         where: { id: p.userId },
         data: { tier: cfg.tier, premiumUntil: new Date(+base + cfg.days * 864e5) },
       });
+    } else if (p.kind === "banner_fx") {
+      const m = String(p.ref || "").match(/^BFX:([a-z0-9_]+)\|(.*)$/i);
+      const fxKey = m?.[1] || "";
+      if (fxKey && PAID_BANNER_FX_KEYS.includes(fxKey)) {
+        const dbKey = `bfx:${fxKey}`;
+        const fxLabel = BANNER_FX.find((x) => x.key === fxKey)?.label || fxKey;
+        if (UNIQUE_BANNER_FX_KEYS.includes(fxKey)) {
+          const now = Date.now();
+          const result = await db.$transaction(async (tx) => {
+            const existing = await tx.userDecoration.findMany({
+              where: { frameKey: dbKey },
+              include: { user: { select: { name: true } } },
+            });
+            const otherOwner = existing.find(
+              (r) => r.userId !== p.userId && (!r.expiresAt || new Date(r.expiresAt).getTime() > now)
+            );
+            if (otherOwner) {
+              return { blocked: true, ownerName: otherOwner.user?.name || "عضو آخر" };
+            }
+            await tx.userDecoration.upsert({
+              where: { userId_frameKey: { userId: p.userId, frameKey: dbKey } },
+              create: { userId: p.userId, frameKey: dbKey, expiresAt: null, grantedBy: me.name || "Admin" },
+              update: { expiresAt: null, grantedBy: me.name || "Admin" },
+            });
+            await tx.payment.update({ where: { id }, data: { status: "approved" } });
+            return { blocked: false };
+          });
+          if (result.blocked) {
+            return Response.json(
+              {
+                error: `المؤثر الحصري (1/1) مملوك حاليًا لـ «${result.ownerName}» — ارفض هذا الطلب أو اسحبه منه أولًا.`,
+              },
+              { status: 409 }
+            );
+          }
+          await notifyUser({
+            userId: p.userId,
+            title: `🎉 تم تفعيل مؤثر ${fxLabel} (1/1 حصري)`,
+            body: "مبروك! أصبحت المالك الوحيد لمؤثر البانر المتحرك الحصري — ادخل بروفايلك لتطبيقه.",
+            link: "/profile",
+            kind: "deco_gift",
+          });
+          return Response.json({ ok: true });
+        }
+        await db.userDecoration.upsert({
+          where: { userId_frameKey: { userId: p.userId, frameKey: dbKey } },
+          create: { userId: p.userId, frameKey: dbKey, expiresAt: null, grantedBy: me.name || "Admin" },
+          update: { expiresAt: null, grantedBy: me.name || "Admin" },
+        });
+        await notifyUser({
+          userId: p.userId,
+          title: `🎉 تم تفعيل مؤثر ${fxLabel}`,
+          body: "شكرًا لشرائك! مؤثر البانر المتحرك الآن ملكك دائمًا — ادخل بروفايلك لتطبيقه.",
+          link: "/profile",
+          kind: "deco_gift",
+        });
+      }
     } else if (p.kind === "banner_deco") {
       const m = String(p.ref || "").match(/^BDECO:([a-z0-9_]+)\|(.*)$/i);
       const bannerKey = m?.[1] || "";

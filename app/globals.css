@@ -2192,6 +2192,300 @@ html[dir="ltr"] .lb-row:hover{transform:translateX(2px)}
 }
 @keyframes bfxSpot{from{background-position:0% 50%}to{background-position:100% 50%}}
 
+/* Anime Scene Banner FX (13 Layered Scenes including 1-of-1 Toji Curse!) */
+.bfx-toji_curse{
+  background:radial-gradient(ellipse at 20% 80%,#581c87aa,transparent 55%),
+             radial-gradient(ellipse at 85% 20%,#7e22ce88,transparent 50%),
+             linear-gradient(125deg,#07020f88,transparent 45%,#1a062baa);
+}
+.bfx-toji-aura{
+  position:absolute;inset:-20%;
+  background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0 12deg,rgba(168,85,247,.16) 13deg 15deg,transparent 16deg 28deg);
+  animation:ringSpin 18s linear infinite;mix-blend-mode:screen;
+}
+.bfx-toji-slash{
+  position:absolute;left:-20%;right:-20%;height:3px;top:45%;
+  background:linear-gradient(90deg,transparent,#e9d5ff,#ffffff,#a855f7,transparent);
+  box-shadow:0 0 16px #c084fc,0 0 28px #7e22ce;
+  transform:rotate(-16deg) translateX(-100%);
+  animation:tojiSlash 2.8s cubic-bezier(.15,.85,.25,1) infinite;
+}
+.bfx-toji-slash.s2{top:62%;height:2px;transform:rotate(-14deg) translateX(-100%);animation-delay:1.4s;opacity:.8}
+@keyframes tojiSlash{
+  0%,58%{transform:rotate(-16deg) translateX(-110%);opacity:0}
+  65%{opacity:1}
+  82%{transform:rotate(-16deg) translateX(110%);opacity:.9}
+  100%{transform:rotate(-16deg) translateX(110%);opacity:0}
+}
+.bfx-toji-kanji{
+  position:absolute;font-weight:900;color:#e9d5ff55;letter-spacing:2px;
+  text-shadow:0 0 14px #9333eacc;user-select:none;
+  animation:tojiKanji 4.5s ease-in-out infinite alternate;
+}
+.bfx-toji-kanji.k1{top:6%;inset-inline-start:6%;font-size:clamp(22px,3.6vw,34px)}
+.bfx-toji-kanji.k2{bottom:6%;inset-inline-end:8%;font-size:clamp(20px,3.2vw,30px);animation-delay:-2s}
+@keyframes tojiKanji{from{opacity:.35;transform:translateY(4px)}to{opacity:.88;transform:translateY(-4px)}}
+.bfx-toji-tag{
+  position:absolute;top:8px;inset-inline-end:10px;padding:1px 7px;border-radius:999px;
+  background:linear-gradient(135deg,#9333ea,#ec4899);color:#fff;font-size:9px;font-weight:900;
+  box-shadow:0 0 12px #ec489999;letter-spacing:.5px;
+}
+.bfx-toji-chain{
+  position:absolute;width:140%;height:12px;left:-20%;
+  background:repeating-linear-gradient(90deg,transparent 0 8px,#c084fc88 8px 10px,#0a0314 10px 18px,#c084fc88 18px 20px,transparent 20px 26px);
+  border-radius:99px;opacity:.45;
+  animation:tojiChain 6s linear infinite;
+}
+.bfx-toji-chain.c1{top:14%;transform:rotate(-8deg)}
+.bfx-toji-chain.c2{bottom:12%;transform:rotate(6deg);animation-direction:reverse;opacity:.35}
+@keyframes tojiChain{from{background-position:0 0}to{background-position:104px 0}}
+.bfx-toji-sparks{
+  position:absolute;inset:0;
+  background-image:radial-gradient(circle,#f5d0fe 1.6px,transparent 2.4px),radial-gradient(circle,#a855f7 2px,transparent 2.8px);
+  background-size:66px 88px,92px 108px;
+  animation:bfxRise 4.2s linear infinite;opacity:.85;
+}
+
+.bfx-gojo_void{
+  background:radial-gradient(circle at 50% 50%,#0ea5e955,#312e8177 52%,#020617aa 100%);
+}
+.bfx-void-ring{
+  position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);
+  border:2px solid #7dd3fcaa;box-shadow:0 0 22px #38bdf888,inset 0 0 16px #818cf866;
+  animation:voidPulse 3.6s ease-in-out infinite;
+}
+.bfx-void-ring.r1{width:110px;height:110px}
+.bfx-void-ring.r2{width:190px;height:190px;border-color:#a855f788;animation-delay:1.8s}
+@keyframes voidPulse{0%,100%{transform:translate(-50%,-50%) scale(.82);opacity:.35}50%{transform:translate(-50%,-50%) scale(1.25);opacity:.95}}
+.bfx-void-stars{
+  position:absolute;inset:0;
+  background-image:repeating-linear-gradient(120deg,transparent 0 24px,rgba(224,242,254,.3) 24px 25.5px);
+  background-size:160px 160px;animation:bfxRain 1.2s linear infinite;
+}
+.bfx-void-glyph{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:clamp(34px,6vw,54px);font-weight:900;color:#e0f2fe88;
+  text-shadow:0 0 20px #38bdf8,0 0 40px #818cf8;
+  animation:voidPulse 3s ease-in-out infinite;
+}
+
+.bfx-sukuna_shrine{
+  background:radial-gradient(circle at 75% 30%,#dc262688,transparent 50%),linear-gradient(180deg,#1a020677,#450a0a88);
+}
+.bfx-shrine-moon{
+  position:absolute;width:96px;height:96px;border-radius:50%;top:-18px;inset-inline-end:12%;
+  background:radial-gradient(circle,#ff4d6d,#991b1b 70%,transparent 72%);
+  box-shadow:0 0 36px #dc2626aa;opacity:.65;
+}
+.bfx-shrine-slash{
+  position:absolute;left:-15%;right:-15%;height:2px;
+  background:linear-gradient(90deg,transparent,#ffffff,#ff4d6d,transparent);
+  box-shadow:0 0 12px #ff2442;
+  animation:shrineCut 2.4s ease-in-out infinite;opacity:0;
+}
+.bfx-shrine-slash.s1{top:28%;transform:rotate(9deg)}
+.bfx-shrine-slash.s2{top:56%;transform:rotate(-13deg);animation-delay:.8s}
+.bfx-shrine-slash.s3{top:74%;transform:rotate(4deg);animation-delay:1.6s}
+@keyframes shrineCut{0%,68%,100%{opacity:0;transform:scaleX(.2)}74%{opacity:1;transform:scaleX(1)}84%{opacity:0;transform:scaleX(1.1)}}
+
+.bfx-jojo_menacing{
+  background:linear-gradient(135deg,#3b076466,transparent 55%,#581c8755);
+}
+.bfx-go{
+  position:absolute;font-weight:900;color:#d8b4fe;
+  text-shadow:2px 2px 0 #4c1d95,0 0 14px #a855f7;
+  animation:jojoFloat 3.4s ease-in-out infinite;
+}
+.bfx-go.g1{bottom:4%;left:10%;font-size:26px;transform:rotate(-14deg)}
+.bfx-go.g2{bottom:20%;left:26%;font-size:32px;transform:rotate(-10deg);animation-delay:.6s}
+.bfx-go.g3{top:10%;right:14%;font-size:28px;transform:rotate(-18deg);animation-delay:1.2s}
+.bfx-go.g4{bottom:10%;right:28%;font-size:22px;transform:rotate(-8deg);animation-delay:1.8s}
+.bfx-go.g5{top:18%;left:46%;font-size:20px;transform:rotate(-12deg);animation-delay:2.4s}
+@keyframes jojoFloat{
+  0%,100%{transform:translateY(6px) rotate(-14deg) scale(.94);opacity:.45}
+  50%{transform:translateY(-8px) rotate(-10deg) scale(1.1);opacity:.95}
+}
+
+.bfx-getsuga{overflow:hidden;background:linear-gradient(90deg,transparent,#7c2d1233,transparent)}
+.bfx-getsuga-wave{
+  position:absolute;top:-30%;bottom:-30%;width:44%;left:-48%;
+  border-radius:50%;border-right:10px solid #ff6a00;
+  box-shadow:14px 0 32px #ef4444cc,inset -8px 0 22px #000000cc;
+  animation:getsugaSweep 2.9s cubic-bezier(.2,.8,.25,1) infinite;
+}
+.bfx-getsuga-wave.w2{border-right-color:#ffffff;box-shadow:10px 0 20px #ff6a00aa;animation-delay:1.45s;opacity:.75}
+@keyframes getsugaSweep{0%{left:-50%;opacity:0}20%{opacity:1}80%{opacity:.9}100%{left:110%;opacity:0}}
+
+.bfx-sun_breathing{background:radial-gradient(ellipse at 50% 100%,#ea580c77,transparent 65%)}
+.bfx-sun-arc{
+  position:absolute;inset:-40%;border-radius:50%;
+  border:6px solid transparent;border-top-color:#facc15;border-right-color:#f97316;
+  filter:drop-shadow(0 0 18px #ef4444);animation:ringSpin 5s linear infinite;opacity:.75;
+}
+.bfx-sun-glow{
+  position:absolute;inset:0;
+  background-image:radial-gradient(circle,#fde047 1.8px,transparent 2.4px),radial-gradient(circle,#f97316 2.2px,transparent 3px);
+  background-size:70px 90px,100px 110px;animation:bfxRise 3.8s linear infinite;
+}
+
+.bfx-water_breathing{background:linear-gradient(180deg,#08334444,#0e749066)}
+.bfx-water-wave{
+  position:absolute;left:-20%;right:-20%;height:42%;bottom:-14%;border-radius:46%;
+  border-top:3px solid #67e8f9cc;background:linear-gradient(180deg,#06b6d433,transparent);
+  animation:waterDrift 4.4s ease-in-out infinite alternate;
+}
+.bfx-water-wave.w2{bottom:-6%;height:34%;border-top-color:#e0f2febb;animation-direction:alternate-reverse;animation-duration:3.5s}
+@keyframes waterDrift{from{transform:translateX(-4%) rotate(-1.5deg)}to{transform:translateX(4%) rotate(1.5deg)}}
+.bfx-water-foam{
+  position:absolute;inset:0;
+  background-image:radial-gradient(circle,#e0f2fe 1.6px,transparent 2.2px),radial-gradient(circle,#22d3ee 1.8px,transparent 2.4px);
+  background-size:84px 70px,112px 92px;animation:bfxFall 5.2s linear infinite;opacity:.7;
+}
+
+.bfx-titan_bolt{background:linear-gradient(180deg,#451a0355,#78350f44)}
+.bfx-tbolt{
+  position:absolute;top:-10%;bottom:-10%;width:4px;
+  background:linear-gradient(180deg,#fff,#facc15,#f97316,transparent);
+  box-shadow:0 0 18px #facc15,0 0 32px #f97316;opacity:0;
+  animation:tBoltFlash 3.2s infinite;
+}
+.bfx-tbolt.b1{left:28%;transform:rotate(12deg)}
+.bfx-tbolt.b2{right:24%;transform:rotate(-10deg);animation-delay:1.6s}
+@keyframes tBoltFlash{0%,80%,100%{opacity:0}83%{opacity:1}86%{opacity:.15}89%{opacity:.95}93%{opacity:0}}
+.bfx-tflash{
+  position:absolute;inset:0;background:#fde04733;opacity:0;animation:tBoltFlash 3.2s infinite;
+}
+
+.bfx-shadow_arise{background:radial-gradient(circle at 50% 85%,#1e1b4bcc,#020617bb 70%)}
+.bfx-shadow-mist{
+  position:absolute;inset:0;
+  background-image:radial-gradient(circle,#38bdf8 1.6px,transparent 2.4px),radial-gradient(circle,#818cf8 2.2px,transparent 3px);
+  background-size:74px 96px,104px 124px;animation:bfxRise 4.6s linear infinite;opacity:.85;
+}
+.bfx-shadow-eyes{
+  position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:64px;height:14px;
+  background:radial-gradient(circle at 14px 7px,#38bdf8 4px,transparent 6px),
+             radial-gradient(circle at 50px 7px,#38bdf8 4px,transparent 6px);
+  filter:drop-shadow(0 0 10px #38bdf8);opacity:.7;
+  animation:voidPulse 3.2s ease-in-out infinite;
+}
+
+.bfx-sharingan_mist{background:radial-gradient(circle at 50% 50%,#7f1d1d66,#09010188 85%)}
+.bfx-sh-ring{
+  position:absolute;left:50%;top:50%;width:104px;height:104px;border-radius:50%;
+  transform:translate(-50%,-50%);border:3px solid #ef4444cc;
+  box-shadow:0 0 24px #dc2626bb,inset 0 0 20px #991b1b99;
+  animation:ringSpin 6s linear infinite;
+}
+.bfx-sh-ring::before{
+  content:"•  •  •";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:#000;font-size:26px;letter-spacing:10px;
+}
+.bfx-sh-mist{
+  position:absolute;inset:0;background:linear-gradient(120deg,transparent,#ef444426,transparent);
+  background-size:220% 100%;animation:bfxAurora 5s ease-in-out infinite alternate;
+}
+
+.bfx-sakura_storm{background:linear-gradient(135deg,#83184333,transparent,#f472b622)}
+.bfx-sak-layer{
+  position:absolute;inset:0;
+  background-image:
+    radial-gradient(ellipse 7px 4px,#ffd1e8 60%,transparent 65%),
+    radial-gradient(ellipse 6px 3.5px,#ff7eb6 60%,transparent 65%),
+    radial-gradient(ellipse 5px 3px,#fff 60%,transparent 65%);
+  background-size:74px 74px,106px 96px,88px 82px;
+  animation:bfxFall 4.2s linear infinite;
+}
+.bfx-sak-layer.l2{background-size:94px 86px,120px 104px,68px 66px;animation-duration:6s;opacity:.7}
+
+.bfx-speed_lines{overflow:hidden}
+.bfx-speed-spin{
+  position:absolute;inset:-45%;
+  background:repeating-conic-gradient(from 0deg,transparent 0 5deg,rgba(255,255,255,.16) 5.5deg 6.5deg,transparent 7deg 12deg);
+  -webkit-mask:radial-gradient(circle,transparent 30%,#000 62%);
+  mask:radial-gradient(circle,transparent 30%,#000 62%);
+  animation:ringSpin 8s linear infinite;
+}
+
+.bfx-neon_city{background:linear-gradient(180deg,#1e1b4b66 0%,#701a7555 55%,#09081aaa 56%)}
+.bfx-city-sun{
+  position:absolute;left:50%;bottom:38%;transform:translateX(-50%);width:90px;height:90px;border-radius:50%;
+  background:linear-gradient(180deg,#fde047,#ff2e93);opacity:.55;box-shadow:0 0 32px #ff2e93aa;
+}
+.bfx-city-grid{
+  position:absolute;left:-20%;right:-20%;bottom:0;height:46%;
+  background-image:
+    linear-gradient(0deg,rgba(0,229,255,.35) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,46,147,.32) 1px,transparent 1px);
+  background-size:28px 18px;
+  transform:perspective(140px) rotateX(48deg);transform-origin:bottom;
+  animation:cityScroll 1.8s linear infinite;
+}
+@keyframes cityScroll{from{background-position:0 0}to{background-position:0 18px}}
+
+/* One-click Anime Combo Preset Bar inside ProfileStylePicker */
+.pst-preset-bar{
+  display:flex;align-items:center;gap:6px;margin-top:10px;overflow-x:auto;padding-bottom:2px;
+  scrollbar-width:none;
+}
+.pst-preset-bar::-webkit-scrollbar{display:none}
+.pst-preset-pill{
+  padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer;
+  background:#191a2a;border:1px solid #353756;color:#e5e7fb;flex-shrink:0;
+  transition:transform .14s ease,border-color .14s ease,background .14s ease;
+}
+.pst-preset-pill:hover{border-color:var(--pp-c,var(--cyan));transform:translateY(-1px)}
+.pst-preset-pill.on{
+  border-color:var(--pp-c,var(--cyan));
+  background:color-mix(in srgb,var(--pp-c,var(--cyan)) 26%,#151628);
+  box-shadow:0 0 12px color-mix(in srgb,var(--pp-c,var(--cyan)) 40%,transparent);
+}
+
+/* Anime Spin Wheel Page (/wheel) */
+.wheel-layout{
+  display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:22px;align-items:center;
+}
+@media(max-width:720px){.wheel-layout{grid-template-columns:1fr}}
+.wheel-stage{
+  position:relative;width:min(340px,86vw);aspect-ratio:1/1;margin:0 auto;
+}
+.wheel-pointer{
+  position:absolute;top:-12px;left:50%;transform:translateX(-50%);z-index:5;
+  font-size:30px;color:#ffc83d;filter:drop-shadow(0 4px 10px #000c);line-height:1;
+}
+.wheel-disc{
+  width:100%;height:100%;border-radius:50%;
+  box-shadow:0 0 0 6px #181533,0 0 36px color-mix(in srgb,var(--cyan) 32%,transparent),0 18px 46px #000b;
+}
+.wheel-side{display:flex;flex-direction:column;gap:4px}
+.wheel-win-card{
+  margin-top:12px;padding:14px;border-radius:18px;
+  background:linear-gradient(145deg,#1d1740,#0f0c24);
+  border:1.5px solid #ffc83d;box-shadow:0 0 28px #ffc83d33;
+  animation:cfmPop .28s ease;
+}
+.wheel-win-badge{font-size:12px;font-weight:900;color:#ffc83d;margin-bottom:10px}
+.wheel-win-body{display:flex;gap:12px;align-items:center}
+.wheel-win-cov{
+  width:68px;height:96px;border-radius:10px;overflow:hidden;flex-shrink:0;
+  background:#241f52;display:flex;align-items:center;justify-content:center;font-size:28px;
+}
+.wheel-win-cov img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* Quotes Gallery (/quotes) */
+.quotes-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;
+}
+.quote-card{
+  display:flex;flex-direction:column;justify-content:space-between;padding:14px;border-radius:16px;
+  background:linear-gradient(155deg,#171530,#0d0c1f);border:1.5px solid var(--line);
+  transition:transform .16s ease,box-shadow .16s ease;
+}
+.quote-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px color-mix(in srgb,var(--qc,var(--cyan)) 22%,transparent)}
+.quote-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.quote-txt{margin:0 0 10px;font-size:15px;font-weight:700;line-height:1.7;color:#f5f3ff}
+.quote-auth{font-size:12.5px}
+
 /* Color Swatches Row */
 .swatch-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
 .swatch-dot{

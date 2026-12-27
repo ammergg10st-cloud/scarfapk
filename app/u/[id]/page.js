@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getUser, isAdmin, can, tierOf } from "@/lib/auth";
 import { permissionsFor } from "@/lib/roles.mjs";
 import { profilePerks, activePaidKeys, isFrameAllowed } from "@/lib/perks.mjs";
-import { FRAMES, THEMES, BANNER_DECOS } from "@/lib/themes";
+import { FRAMES, THEMES, BANNER_DECOS, PAID_BANNER_FX_KEYS } from "@/lib/themes";
 import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
@@ -70,7 +70,14 @@ export default async function PublicProfilePage({ params }) {
   const themeObj = THEMES[user.theme] || THEMES.default;
   const socials = parseSocialLinks(user.social);
 
-  const meta = parseProfileMeta(user.profileMeta);
+  const rawMeta = parseProfileMeta(user.profileMeta);
+  const ownedBfx = decoRows
+    .filter((r) => typeof r.frameKey === "string" && r.frameKey.startsWith("bfx:") && (!r.expiresAt || new Date(r.expiresAt).getTime() > Date.now()))
+    .map((r) => r.frameKey.slice(4));
+  const meta =
+    rawMeta.bannerFx && PAID_BANNER_FX_KEYS.includes(rawMeta.bannerFx) && !info.isAdmin && !ownedBfx.includes(rawMeta.bannerFx)
+      ? { ...rawMeta, bannerFx: "none" }
+      : rawMeta;
   const mood = moodInfo(meta.mood);
   const nameCls = nameClasses(meta);
   const glowCls = avatarGlowClass(meta.avatarGlow);
@@ -115,7 +122,7 @@ export default async function PublicProfilePage({ params }) {
       .filter((r) => !r.expiresAt || new Date(r.expiresAt).getTime() > Date.now())
       .map((r) => r.frameKey)
   );
-  const hasUniqueOne = activeDecoSet.has("jjk_toji") || activeDecoSet.has("banner:jjk_toji_banner");
+  const hasUniqueOne = activeDecoSet.has("jjk_toji") || activeDecoSet.has("banner:jjk_toji_banner") || activeDecoSet.has("bfx:toji_curse");
   const levelInfo = computeLevel({
     worksCount: works.length,
     likesCount: totalLikes,

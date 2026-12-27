@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
 import { needUser, tierOf, isAdmin, guard } from "@/lib/auth";
-import { THEMES, FRAMES, BANNER_DECOS } from "@/lib/themes";
+import { THEMES, FRAMES, BANNER_DECOS, PAID_BANNER_FX_KEYS } from "@/lib/themes";
 import { activePaidKeys, isFrameAllowed, profilePerks } from "@/lib/perks.mjs";
 import { normalizeSocialUrl } from "@/lib/social.mjs";
-import { sanitizeProfileMeta } from "@/lib/profile-meta.mjs";
+import { BANNER_FX, sanitizeProfileMeta, parseProfileMeta } from "@/lib/profile-meta.mjs";
 
 export const PATCH = guard(async (req) => {
   const u = await needUser();
@@ -76,7 +76,21 @@ export const PATCH = guard(async (req) => {
     d.adminTitle = b.adminTitle.trim().slice(0, 60);
   }
   if ("profileMeta" in b && b.profileMeta) {
-    d.profileMeta = sanitizeProfileMeta(b.profileMeta);
+    const parsedMeta = parseProfileMeta(b.profileMeta);
+    if (parsedMeta.bannerFx && PAID_BANNER_FX_KEYS.includes(parsedMeta.bannerFx) && !isAdmin(u)) {
+      const ownFx = await db.userDecoration
+        .findFirst({ where: { userId: u.id, frameKey: `bfx:${parsedMeta.bannerFx}` }, select: { expiresAt: true } })
+        .catch(() => null);
+      const activeFx = ownFx && (!ownFx.expiresAt || new Date(ownFx.expiresAt).getTime() > Date.now());
+      if (!activeFx) {
+        const fxLabel = BANNER_FX.find((x) => x.key === parsedMeta.bannerFx)?.label || parsedMeta.bannerFx;
+        return Response.json(
+          { error: `حركة البانر الحصرية «${fxLabel}» مدفوعة (25 ج.م) أو غير مفعّلة لحسابك` },
+          { status: 403 }
+        );
+      }
+    }
+    d.profileMeta = sanitizeProfileMeta(parsedMeta);
   }
   if (perks.socialKeys.length > 0 && typeof b.social === "string") {
     try {
