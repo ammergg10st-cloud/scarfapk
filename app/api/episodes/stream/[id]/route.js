@@ -58,6 +58,15 @@ async function handleStream(req, params, headOnly = false) {
     return new Response("Episode video missing", { status: 404 });
   }
 
+  // Detect actual stored chunk size from chunk #0 so BOTH legacy 1MB episodes and new 2MB episodes stream flawlessly!
+  const firstChunk = await db.episodeChunk.findFirst({
+    where: { episodeId: id, idx: 0 },
+    select: { data: true },
+  });
+  if (!firstChunk) return new Response("Video chunk missing", { status: 404 });
+  const firstChunkBuf = Buffer.from(firstChunk.data, "base64");
+  const chunkSize = firstChunkBuf.length || VIDEO_CHUNK_BYTES;
+
   let total = Number(ep.sizeBytes || 0);
   if (!total) {
     const allMeta = await db.episodeChunk.findMany({
@@ -114,19 +123,24 @@ async function handleStream(req, params, headOnly = false) {
     });
   }
 
-  const firstIdx = Math.floor(start / VIDEO_CHUNK_BYTES);
-  const lastIdx = Math.floor(end / VIDEO_CHUNK_BYTES);
-  const chunks = await db.episodeChunk.findMany({
-    where: { episodeId: id, idx: { gte: firstIdx, lte: lastIdx } },
-    orderBy: { idx: "asc" },
-    select: { idx: true, data: true },
-  });
+  const firstIdx = Math.floor(start / chunkSize);
+  const lastIdx = Math.floor(end / chunkSize);
+  const chunks =
+    firstIdx === 0 && lastIdx === 0
+      ? [{ idx: 0, buf: firstChunkBuf }]
+      : (
+          await db.episodeChunk.findMany({
+            where: { episodeId: id, idx: { gte: firstIdx, lte: lastIdx } },
+            orderBy: { idx: "asc" },
+            select: { idx: true, data: true },
+          })
+        ).map((c) => ({ idx: c.idx, buf: c.idx === 0 ? firstChunkBuf : Buffer.from(c.data, "base64") }));
   if (!chunks.length) return new Response("Video chunk missing", { status: 404 });
 
   const parts = [];
   for (const c of chunks) {
-    const buf = Buffer.from(c.data, "base64");
-    const chunkStart = c.idx * VIDEO_CHUNK_BYTES;
+    const buf = c.buf;
+    const chunkStart = c.idx * chunkSize;
     const chunkEnd = chunkStart + buf.length - 1;
     const sliceStart = Math.max(0, start - chunkStart);
     const sliceEnd = Math.min(buf.length, Math.min(end, chunkEnd) - chunkStart + 1);

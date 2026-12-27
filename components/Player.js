@@ -10,16 +10,37 @@ const T = (adId, type) =>
     body: JSON.stringify({ adId, type }),
   }).catch(() => {});
 
+function normalizeVideoSrc(raw) {
+  const s = String(raw || "")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+    .trim();
+  if (!s) return "";
+  if (s.startsWith("/api/episodes/stream/")) return s;
+  if (/^https?:\/\/(www\.)?dropbox\.com\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      u.hostname = "dl.dropboxusercontent.com";
+      u.searchParams.delete("dl");
+      return u.toString();
+    } catch {
+      return s;
+    }
+  }
+  return s;
+}
+
 function toEmbedUrl(raw) {
   const s = String(raw || "").trim();
-  const yt = s.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}?rel=0`;
-  const gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/);
+  const yt = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}?rel=0&modestbranding=1`;
+  const gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([A-Za-z0-9_-]+)/);
   if (gd) return `https://drive.google.com/file/d/${gd[1]}/preview`;
   const ok = s.match(/ok\.ru\/video\/(\d+)/);
   if (ok) return `https://ok.ru/videoembed/${ok[1]}`;
   const dm = s.match(/dailymotion\.com\/video\/([A-Za-z0-9]+)/);
   if (dm) return `https://www.dailymotion.com/embed/video/${dm[1]}`;
+  const vm = s.match(/vimeo\.com\/(\d+)/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
   return "";
 }
 
@@ -34,15 +55,34 @@ function qualityTag(h = 0) {
   return "";
 }
 
+function mediaErrorText(code) {
+  switch (code) {
+    case 1:
+      return "تم إيقاف تحميل الفيديو.";
+    case 2:
+      return "خطأ في الشبكة أثناء تحميل الفيديو — اضغط إعادة المحاولة.";
+    case 3:
+      return "تعذر فك ترميز الفيديو (تأكد أن الصيغة MP4 بترميز H.264).";
+    case 4:
+      return "الرابط أو صيغة الفيديو غير مدعومة من المتصفح (جرّب MP4/WebM أو رابط مباشر).";
+    default:
+      return "تعذر تحميل الفيديو. تأكد أن الرابط مباشر ويعمل أو جرّب لاحقًا.";
+  }
+}
+
 export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, startAt, prev, next, ad, dlName = "scarf-episode.mp4" }) {
-  const v = useRef(), last = useRef(0), hls = useRef();
-  const embedUrl = toEmbedUrl(src);
-  const isHls = !embedUrl && /\.m3u8(\?|$)/.test(src || "");
+  const v = useRef(), last = useRef(0), hls = useRef(), retriedRef = useRef(false);
+  const cleanSrc = normalizeVideoSrc(src);
+  const cleanHq = normalizeVideoSrc(hq);
+  const embedUrl = toEmbedUrl(cleanSrc);
+  const isHls = !embedUrl && /\.m3u8(\?|$)/.test(cleanSrc || "");
+
   const [q, setQ] = useState("n");
-  const [hlsLevels, setHlsLevels] = useState([]); // [{ idx, height, label }]
-  const [hlsLevel, setHlsLevel] = useState(-1); // -1 = Auto
+  const [hlsLevels, setHlsLevels] = useState([]);
+  const [hlsLevel, setHlsLevel] = useState(-1);
   const [activeRes, setActiveRes] = useState("");
-  const [err, setErr] = useState(false);
+  const [errMsg, setErrMsg] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [auto, setAuto] = useState(true);
   const [pre, setPre] = useState(false);
   const [n, setN] = useState(5);
@@ -52,6 +92,10 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
   const [lockedDl, setLockedDl] = useState(!canDl);
   const [mounted, setMounted] = useState(false);
   const [speed, setSpeed] = useState("1");
+  const [fitCover, setFitCover] = useState(false);
+  const [theater, setTheater] = useState(false);
+
+  const activeDirectSrc = q === "h" && cleanHq ? cleanHq : cleanSrc;
 
   useEffect(() => {
     setLockedDl(!canDl);
@@ -61,9 +105,9 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     setMounted(true);
     try {
       const savedQ = localStorage.getItem("scarf_pref_q");
-      if (savedQ === "h" && hq && canHQ && !isHls) setQ("h");
+      if (savedQ === "h" && cleanHq && canHQ && !isHls) setQ("h");
     } catch {}
-  }, [hq, canHQ, isHls]);
+  }, [cleanHq, canHQ, isHls]);
 
   useEffect(() => {
     if (!showSubAd) return;
@@ -90,29 +134,31 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     const el = v.current;
     if (!el) return;
     const m = () => {
+      setErrMsg("");
       if (el.videoHeight) setActiveRes(qualityTag(el.videoHeight));
       if (startAt > 5 && startAt < el.duration - 5) el.currentTime = startAt;
     };
     el.addEventListener("loadedmetadata", m, { once: true });
-  }, [embedUrl, startAt]);
+  }, [embedUrl, startAt, reloadKey, activeDirectSrc]);
 
   useEffect(() => {
     if (!isHls) return;
     const el = v.current;
     if (!el) return;
     if (el.canPlayType("application/vnd.apple.mpegurl")) {
-      el.src = src;
+      el.src = cleanSrc;
       return;
     }
     let dead = false;
     import("hls.js").then(({ default: Hls }) => {
       if (dead) return;
-      if (!Hls.isSupported()) return setErr(true);
+      if (!Hls.isSupported()) return setErrMsg("المتصفح لا يدعم تشغيل بث HLS.");
       const h = new Hls({ capLevelToPlayerSize: false, autoStartLoad: true });
       hls.current = h;
-      h.loadSource(src);
+      h.loadSource(cleanSrc);
       h.attachMedia(el);
       h.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
+        setErrMsg("");
         const list = (data?.levels || [])
           .map((lv, idx) => ({
             idx,
@@ -123,7 +169,6 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
           .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate);
         setHlsLevels(list);
 
-        // Restore preferred resolution if allowed
         try {
           const pref = Number(localStorage.getItem("scarf_pref_res") || 0);
           if (pref > 0) {
@@ -140,7 +185,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
         if (lv?.height) setActiveRes(qualityTag(lv.height));
       });
       h.on(Hls.Events.ERROR, (_e, d) => {
-        if (d.fatal) setErr(true);
+        if (d.fatal) setErrMsg("تعذر تحميل بث الفيديو (HLS). اضغط إعادة المحاولة.");
       });
     });
     return () => {
@@ -148,12 +193,35 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
       hls.current?.destroy();
       setHlsLevels([]);
     };
-  }, [src, isHls, canHQ]);
+  }, [cleanSrc, isHls, canHQ, reloadKey]);
 
   const skip = () => {
     sessionStorage.setItem("ad_" + animeId, "1");
     setPre(false);
   };
+
+  function retryLoad() {
+    retriedRef.current = false;
+    setErrMsg("");
+    setReloadKey((k) => k + 1);
+    const el = v.current;
+    if (el && !isHls) {
+      el.load();
+    }
+  }
+
+  function onVideoError() {
+    const code = v.current?.error?.code || 0;
+    // One automatic silent retry for transient network glitches
+    if (!retriedRef.current && (code === 2 || code === 0)) {
+      retriedRef.current = true;
+      setTimeout(() => {
+        v.current?.load();
+      }, 650);
+      return;
+    }
+    setErrMsg(mediaErrorText(code));
+  }
 
   function save() {
     const el = v.current;
@@ -194,17 +262,19 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
       return;
     }
     const el = v.current;
-    const t = el.currentTime;
-    const play = !el.paused;
+    const t = el?.currentTime || 0;
+    const play = el ? !el.paused : false;
     setQ(val);
+    setErrMsg("");
     try { localStorage.setItem("scarf_pref_q", val); } catch {}
-    el.src = val === "h" ? hq : src;
+    if (!el) return;
+    el.src = val === "h" ? cleanHq : cleanSrc;
     el.addEventListener(
       "loadedmetadata",
       () => {
         if (el.videoHeight) setActiveRes(qualityTag(el.videoHeight));
         el.currentTime = t;
-        if (play) el.play();
+        if (play) el.play().catch(() => {});
       },
       { once: true }
     );
@@ -228,7 +298,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
     setDlErr("");
 
     try {
-      const targetUrl = String(q === "h" && hq ? hq : src || "");
+      const targetUrl = String(activeDirectSrc || "");
       const isStream = targetUrl.startsWith("/api/episodes/stream/");
       const dlUrl = isStream
         ? `${targetUrl}${targetUrl.includes("?") ? "&" : "?"}download=1`
@@ -301,7 +371,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
   }
 
   return (
-    <div className="box">
+    <div className={"box yt-player-box" + (theater ? " theater" : "")}>
       {pre && (
         <div style={{ textAlign: "center" }}>
           <span className="hint">إعلان</span>
@@ -318,37 +388,51 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
         </div>
       )}
 
-      {embedUrl ? (
-        <div style={{ position: "relative", width: "100%", paddingTop: "56.25%", borderRadius: 12, overflow: "hidden", background: "#000", display: pre ? "none" : "block" }}>
+      {/* YouTube-style 16:9 Widescreen Frame */}
+      <div className="yt-player-frame" style={{ display: pre ? "none" : "block" }}>
+        {embedUrl ? (
           <iframe
+            key={reloadKey}
             src={embedUrl}
             title="Scarf Player"
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
             allowFullScreen
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }}
+            className="yt-player-media"
           />
-        </div>
-      ) : (
-        <video
-          ref={v}
-          src={isHls ? undefined : q === "h" && hq ? hq : src}
-          poster={poster || undefined}
-          controls
-          controlsList={lockedDl ? "nodownload noremoteplayback" : undefined}
-          onContextMenu={(e) => {
-            if (lockedDl) e.preventDefault();
-          }}
-          playsInline
-          preload="metadata"
-          style={{ display: pre ? "none" : "block" }}
-          onTimeUpdate={save}
-          onError={() => setErr(true)}
-          onEnded={() => auto && next && (location.href = "/watch/" + next)}
-        />
-      )}
+        ) : (
+          <video
+            key={reloadKey}
+            ref={v}
+            src={isHls ? undefined : activeDirectSrc}
+            poster={poster || undefined}
+            controls
+            controlsList={lockedDl ? "nodownload noremoteplayback" : undefined}
+            onContextMenu={(e) => {
+              if (lockedDl) e.preventDefault();
+            }}
+            playsInline
+            preload="metadata"
+            className={"yt-player-media" + (fitCover ? " cover" : "")}
+            onTimeUpdate={save}
+            onCanPlay={() => setErrMsg("")}
+            onError={onVideoError}
+            onEnded={() => auto && next && (location.href = "/watch/" + next)}
+          />
+        )}
+      </div>
 
-      {err && !embedUrl && (
-        <p style={{ color: "#ff8a8a" }}>تعذر تحميل الفيديو. تأكد أن الرابط مباشر ويعمل أو جرّب لاحقًا.</p>
+      {errMsg && !embedUrl && (
+        <div className="box" style={{ borderColor: "#ff5c7a", marginTop: 10, padding: "10px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <span style={{ color: "#ff9eb0", fontSize: 13.5 }}>⚠️ {errMsg}</span>
+          <div className="row" style={{ margin: 0, gap: 6 }}>
+            <button type="button" className="btn c s" onClick={retryLoad}>↻ إعادة المحاولة</button>
+            {cleanSrc && (
+              <a href={cleanSrc} target="_blank" rel="noopener noreferrer" className="btn g s">
+                ↗ فتح الرابط مباشرة
+              </a>
+            )}
+          </div>
+        </div>
       )}
       {dlErr && (
         <p style={{ color: "#ff8a8a", margin: "8px 0 0", fontSize: 13 }}>
@@ -356,7 +440,7 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
         </p>
       )}
 
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
         {prev && <Link className="btn g s" href={"/watch/" + prev}>السابقة</Link>}
         {next && <Link className="btn g s" href={"/watch/" + next}>التالية</Link>}
         {!embedUrl && (
@@ -374,7 +458,6 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
               ))}
             </select>
 
-            {/* Real HLS Multi-Resolution Quality Selector */}
             {isHls && hlsLevels.length > 1 && (
               <select
                 aria-label="دقة الفيديو"
@@ -391,21 +474,35 @@ export default function Player({ ep, animeId, src, poster, hq, canHQ, canDl, sta
               </select>
             )}
 
-            {/* Direct Video Dual Quality Selector (Standard vs 1080p/4K) */}
-            {hq && !isHls && (
+            {cleanHq && !isHls && (
               <select aria-label="دقة الفيديو" value={q} onChange={quality} style={{ borderColor: "var(--cyan)" }}>
                 <option value="n">🎞 جودة عادية</option>
                 <option value="h">{canHQ ? "✨ 1080p / 4K" : "🔒 1080p / 4K (Plus)"}</option>
               </select>
             )}
 
-            {/* Live Active Resolution Badge */}
             {activeRes && (
               <span className="tag ok" style={{ fontSize: 11 }} title="الدقة الحالية للفيديو">
                 🎞 {activeRes}
               </span>
             )}
 
+            <button
+              type="button"
+              className={"btn s " + (fitCover ? "c" : "g")}
+              onClick={() => setFitCover((x) => !x)}
+              title="التبديل بين احتواء كامل وملء الإطار العرضي"
+            >
+              {fitCover ? "⤡ احتواء كامل" : "⤢ ملء العرض"}
+            </button>
+            <button
+              type="button"
+              className={"btn s " + (theater ? "p" : "g")}
+              onClick={() => setTheater((x) => !x)}
+              title="وضع المسرح مثل يوتيوب"
+            >
+              {theater ? "▣ عادي" : "▭ وضع المسرح"}
+            </button>
             <button type="button" className="btn g s" onClick={() => { if (v.current) v.current.currentTime += 85; }}>
               تخطي المقدمة +85ث
             </button>
