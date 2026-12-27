@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useConfirm } from "./ConfirmProvider";
+import ReactionListButton from "./ReactionListButton";
 import { CATEGORIES } from "@/lib/categories.mjs";
 
 const STATUS_META = {
@@ -184,6 +185,7 @@ export default function RequestsBoard({ initialItems = [], me = null, canManage 
                     {item.user.tier > 0 ? " 👑" : ""} • {new Date(item.createdAt).toLocaleDateString("ar-EG")}
                   </Link>
                   <div className="row" style={{ margin: 0, gap: 6 }}>
+                    <ReactionListButton type="request" id={item.id} compact title={`من صوّتوا (${item.voteCount})`} />
                     {canManage && (
                       <select
                         style={{ padding: "3px 8px", fontSize: 11.5 }}

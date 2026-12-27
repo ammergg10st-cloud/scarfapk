@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import ReactionListButton from "./ReactionListButton";
 
 export default function WorkActions({ workId, initialLikes = 0, initialLiked = false, initialComments = 0 }) {
   const [likes, setLikes] = useState(Number(initialLikes || 0));
@@ -40,6 +41,7 @@ export default function WorkActions({ workId, initialLikes = 0, initialLiked = f
       >
         {liked ? "❤️" : "🤍"} {likes}
       </button>
+      <ReactionListButton type="work" id={workId} compact title="شاهد من عمل لايك" />
       <Link href={`/work/${workId}#comments`} className="btn g s">
         💬 {initialComments}
       </Link>

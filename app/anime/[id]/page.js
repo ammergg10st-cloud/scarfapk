@@ -7,6 +7,7 @@ import { findRelatedAnime, shuffleItems } from "@/lib/related.mjs";
 import { parseCategories } from "@/lib/categories.mjs";
 import FavBtn from "@/components/FavBtn";
 import Social from "@/components/Social";
+import ReactionListButton from "@/components/ReactionListButton";
 import AdBanner from "@/components/AdBanner";
 import PosterBackdrop from "@/components/PosterBackdrop";
 import PosterRail from "@/components/PosterRail";
@@ -28,8 +29,9 @@ export default async function AnimePage({ params }) {
   });
   if (!a || (a.hidden && !canHidden)) notFound();
 
-  const [fav, ad, allAnime] = await Promise.all([
+  const [fav, favCount, ad, allAnime] = await Promise.all([
     u ? db.favorite.findUnique({ where: { userId_animeId: { userId: u.id, animeId: a.id } } }).then(Boolean) : Promise.resolve(false),
+    db.favorite.count({ where: { animeId: a.id } }).catch(() => 0),
     pickAd("home", u),
     db.anime.findMany({
       where: canHidden ? {} : { hidden: false },
@@ -111,6 +113,7 @@ export default async function AnimePage({ params }) {
                 </Link>
               )}
               <FavBtn animeId={a.id} initial={fav} />
+              <ReactionListButton type="anime" id={a.id} label={`في المفضلة (${favCount})`} />
               {canHidden && (
                 <Link className="btn c s" href="/admin?tab=anime">
                   ✏ تعديل / إخفاء / إدارة

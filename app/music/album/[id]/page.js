@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getUser, can } from "@/lib/auth";
 import { publicTrack } from "@/lib/music.mjs";
 import MusicList from "@/components/MusicList";
+import ReactionListButton from "@/components/ReactionListButton";
 
 export const dynamic = "force-dynamic";
 
@@ -61,11 +62,14 @@ export default async function AlbumDetailPage({ params }) {
     <div className="sp-page">
       <div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}>
         <Link href="/music" className="btn g s">← العودة للموسيقى</Link>
-        {manage && (
-          <Link href={`/admin?tab=music&album=${album.id}`} className="btn c s">
-            ➕ إضافة أغنية للألبوم
-          </Link>
-        )}
+        <div className="row" style={{ margin: 0, gap: 6 }}>
+          <ReactionListButton type="album" id={album.id} label={`من حفظوا الألبوم (${albumSaveCount})`} />
+          {manage && (
+            <Link href={`/admin?tab=music&album=${album.id}`} className="btn c s">
+              ➕ إضافة أغنية للألبوم
+            </Link>
+          )}
+        </div>
       </div>
 
       <MusicList

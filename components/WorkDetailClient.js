@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useConfirm } from "./ConfirmProvider";
+import ReactionListButton from "./ReactionListButton";
 import { formatBytes, workMediaCategory } from "@/lib/works.mjs";
 
 export default function WorkDetailClient({ work, initialLiked, initialLikeCount, initialComments, me }) {
@@ -220,6 +221,7 @@ export default function WorkDetailClient({ work, initialLiked, initialLikeCount,
             <button type="button" className={"btn " + (liked ? "p" : "g")} disabled={likeBusy} onClick={toggleLike}>
               {liked ? "❤️ أعجبني" : "🤍 إعجاب"} ({likeCount})
             </button>
+            <ReactionListButton type="work" id={work.id} label={`من أعجبهم (${likeCount})`} />
             <a href="#comments" className="btn g">
               💬 التعليقات ({comments.length})
             </a>

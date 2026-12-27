@@ -10,6 +10,7 @@ import {
   parseLyricsLines,
 } from "@/lib/music.mjs";
 import PosterBackdrop from "./PosterBackdrop";
+import ReactionListButton from "./ReactionListButton";
 import { useConfirm } from "./ConfirmProvider";
 
 export default function TrackDetailClient({ track, queue, me, canManage, initialSaved, initialSaveCount, initialComments }) {
@@ -377,6 +378,7 @@ export default function TrackDetailClient({ track, queue, me, canManage, initial
               >
                 {saved ? "💖 محفوظة" : "♡ حفظ الأغنية"} ({saveCount})
               </button>
+              <ReactionListButton type="track" id={track.id} label={`من حفظوها (${saveCount})`} />
               {parsed.lines.length > 0 && (
                 <button type="button" className="btn c s" onClick={() => { if (!isCurrent) onPlay(); setFullLyrics(true); }}>
                   ⛶ عرض الكلمات كاملة

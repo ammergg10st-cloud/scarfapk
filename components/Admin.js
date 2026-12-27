@@ -243,8 +243,10 @@ export default function Admin({ me, initialTab = "" }) {
   const [userDecos, setUserDecos] = useState([]);
   const [uniqueOwners, setUniqueOwners] = useState({});
   const [discordSearch, setDiscordSearch] = useState("");
-  const [activity, setActivity] = useState({ logs: [], summary: [] });
+  const [activity, setActivity] = useState({ logs: [], summary: [], interactions: [] });
   const [actFilter, setActFilter] = useState("");
+  const [actView, setActView] = useState("uploads");
+  const [reactFilter, setReactFilter] = useState("");
 
   const [ad, setAd] = useState({ title: "", url: "", slot: "home", file: null });
   const [editAd, setEditAd] = useState(null);
@@ -1455,65 +1457,135 @@ export default function Admin({ me, initialTab = "" }) {
         </div>
       )}
 
-      {/* ACTIVITY LOG TAB (Who published what) */}
+      {/* ACTIVITY LOG TAB (Who published what & Who liked/interacted on anything) */}
       {tab === "activity" && isSuper && (
         <div className="box">
-          <div className="row" style={{ justifyContent: "space-between", marginTop: 0 }}>
-            <h3 style={{ margin: 0 }}>📜 سجل النشاط (مين نزّل إيه)</h3>
+          <div className="row" style={{ justifyContent: "space-between", marginTop: 0, flexWrap: "wrap" }}>
+            <h3 style={{ margin: 0 }}>📜 مركز المتابعة (مين نزّل إيه ومين تفاعل)</h3>
             <button className="btn g s" onClick={load}>↻ تحديث</button>
           </div>
 
-          {activity.summary?.length > 0 && (
+          <div className="row" style={{ marginTop: 10, gap: 8 }}>
+            <button
+              type="button"
+              className={"btn s " + (actView === "uploads" ? "c" : "g")}
+              onClick={() => setActView("uploads")}
+            >
+              📤 مين نزّل إيه ({(activity.logs || []).length})
+            </button>
+            <button
+              type="button"
+              className={"btn s " + (actView === "interactions" ? "p" : "g")}
+              onClick={() => setActView("interactions")}
+            >
+              ❤️ مين عمل لايك وتفاعل ({(activity.interactions || []).length})
+            </button>
+          </div>
+
+          {actView === "uploads" ? (
             <>
-              <h4 style={{ margin: "10px 0 6px" }}>ملخص النشر لكل عضو / مشرف</h4>
-              <div className="feat" style={{ marginTop: 0 }}>
-                {activity.summary.map((s) => (
-                  <div key={s.key}>
-                    <b style={{ color: "var(--cyan)" }}>{s.actorName}</b>
-                    <span>{ROLE_LABELS[s.actorRole] || s.actorRole || "عضو"} • {s.total} عملية نشر</span>
-                    <span style={{ fontSize: 11, color: "var(--mu)" }}>
-                      {Object.entries(s.counts || {})
-                        .map(([k, v]) => `${ENT_LBL[k] || k}: ${v}`)
-                        .join(" • ")}
-                    </span>
+              {activity.summary?.length > 0 && (
+                <>
+                  <h4 style={{ margin: "12px 0 6px" }}>ملخص النشر لكل عضو / مشرف</h4>
+                  <div className="feat" style={{ marginTop: 0 }}>
+                    {activity.summary.map((s) => (
+                      <div key={s.key}>
+                        <b style={{ color: "var(--cyan)" }}>{s.actorName}</b>
+                        <span>{ROLE_LABELS[s.actorRole] || s.actorRole || "عضو"} • {s.total} عملية نشر</span>
+                        <span style={{ fontSize: 11, color: "var(--mu)" }}>
+                          {Object.entries(s.counts || {})
+                            .map(([k, v]) => `${ENT_LBL[k] || k}: ${v}`)
+                            .join(" • ")}
+                        </span>
+                      </div>
+                    ))}
                   </div>
+                </>
+              )}
+
+              <div className="row" style={{ marginTop: 12 }}>
+                {[["", "الكل"], ["anime", "أنمي"], ["episode", "حلقات"], ["manga", "مانجا"], ["chapter", "فصول"], ["music", "صوت/موسيقى"], ["news", "أخبار"], ["event", "أحداث"], ["work", "أعمال"], ["discord", "ديسكورد"]].map(([k, l]) => (
+                  <button key={k || "all"} className={"btn s " + (actFilter === k ? "c" : "g")} onClick={() => setActFilter(k)}>
+                    {l}
+                  </button>
                 ))}
+              </div>
+
+              <div style={{ marginTop: 10 }}>
+                {(activity.logs || [])
+                  .filter((x) => !actFilter || x.entityType === actFilter)
+                  .map((x) => (
+                    <div key={x.id} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "8px 0", fontSize: 13 }}>
+                      <span className={"tag" + (x.action === "delete" ? " bad" : x.action === "create" ? " ok" : "")}>
+                        {ACT_LBL[x.action] || x.action}
+                      </span>
+                      <span className="tag gold">{ENT_LBL[x.entityType] || x.entityType}</span>
+                      <b style={{ color: "var(--cyan)" }}>{x.actorName || "غير معروف"}</b>
+                      <span className="hint" style={{ fontSize: 11 }}>({ROLE_LABELS[x.actorRole] || x.actorRole || "عضو"})</span>
+                      <span style={{ flex: 1, minWidth: 160 }}>
+                        <b>{x.title}</b>
+                        {x.details ? <span className="hint"> — {x.details}</span> : null}
+                      </span>
+                      <span className="hint" style={{ fontSize: 11 }}>
+                        {new Date(x.createdAt).toLocaleString("ar-EG")}
+                      </span>
+                    </div>
+                  ))}
+                {!(activity.logs || []).filter((x) => !actFilter || x.entityType === actFilter).length && (
+                  <p className="hint">لا توجد نشاطات مسجّلة في هذا القسم بعد — أي نشر أو تعديل أو حذف جديد سيظهر هنا تلقائيًا.</p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="row" style={{ marginTop: 12, gap: 6 }}>
+                {[
+                  ["", "الكل"],
+                  ["work_like", "❤️ لايكات الأعمال"],
+                  ["work", "🎨 أعمال نُشرت"],
+                  ["anime_fav", "♥ مفضلة الأنمي"],
+                  ["anime_rating", "⭐ تقييمات"],
+                  ["track_save", "🎵 حفظ أغاني"],
+                  ["album_save", "💿 حفظ ألبومات"],
+                  ["request", "🗳️ طلبات دبلجة"],
+                  ["request_vote", "▲ تصويت"],
+                  ["comment", "💬 تعليقات"],
+                ].map(([k, l]) => (
+                  <button key={k || "all"} className={"btn s " + (reactFilter === k ? "p" : "g")} onClick={() => setReactFilter(k)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+
+              <div className="react-list" style={{ marginTop: 12 }}>
+                {(activity.interactions || [])
+                  .filter((x) => !reactFilter || x.kind === reactFilter)
+                  .map((x) => (
+                    <div key={x.id} className="react-row" style={{ cursor: "default" }}>
+                      <a href={`/u/${x.userId}`} className="av" style={{ width: 38, height: 38, fontSize: 14, marginInlineStart: 0, flexShrink: 0 }}>
+                        {x.userPhoto ? <img src={x.userPhoto} alt="" /> : (x.userName || "S")[0].toUpperCase()}
+                      </a>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="row" style={{ margin: 0, gap: 6, flexWrap: "wrap", fontSize: 13 }}>
+                          <a href={`/u/${x.userId}`} style={{ fontWeight: 800, color: "var(--cyan)" }}>{x.userName}</a>
+                          <span className="tag" style={{ fontSize: 10.5 }}>{x.label}</span>
+                          <a href={x.targetHref} style={{ fontWeight: 700, color: "#fff" }}>«{x.targetTitle}»</a>
+                        </div>
+                        {x.detail && <div className="hint" style={{ fontSize: 12, marginTop: 2 }}>{x.detail}</div>}
+                      </div>
+                      {x.createdAt && (
+                        <span className="hint" style={{ fontSize: 11, flexShrink: 0 }}>
+                          {new Date(x.createdAt).toLocaleString("ar-EG")}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                {!(activity.interactions || []).filter((x) => !reactFilter || x.kind === reactFilter).length && (
+                  <p className="hint">لا توجد تفاعلات مسجّلة في هذا التصنيف بعد.</p>
+                )}
               </div>
             </>
           )}
-
-          <div className="row" style={{ marginTop: 12 }}>
-            {[["", "الكل"], ["anime", "أنمي"], ["episode", "حلقات"], ["manga", "مانجا"], ["chapter", "فصول"], ["music", "صوت/موسيقى"], ["news", "أخبار"], ["event", "أحداث"], ["work", "أعمال"], ["discord", "ديسكورد"]].map(([k, l]) => (
-              <button key={k || "all"} className={"btn s " + (actFilter === k ? "c" : "g")} onClick={() => setActFilter(k)}>
-                {l}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ marginTop: 10 }}>
-            {(activity.logs || [])
-              .filter((x) => !actFilter || x.entityType === actFilter)
-              .map((x) => (
-                <div key={x.id} className="row" style={{ borderBottom: "1px solid var(--line)", padding: "8px 0", fontSize: 13 }}>
-                  <span className={"tag" + (x.action === "delete" ? " bad" : x.action === "create" ? " ok" : "")}>
-                    {ACT_LBL[x.action] || x.action}
-                  </span>
-                  <span className="tag gold">{ENT_LBL[x.entityType] || x.entityType}</span>
-                  <b style={{ color: "var(--cyan)" }}>{x.actorName || "غير معروف"}</b>
-                  <span className="hint" style={{ fontSize: 11 }}>({ROLE_LABELS[x.actorRole] || x.actorRole || "عضو"})</span>
-                  <span style={{ flex: 1, minWidth: 160 }}>
-                    <b>{x.title}</b>
-                    {x.details ? <span className="hint"> — {x.details}</span> : null}
-                  </span>
-                  <span className="hint" style={{ fontSize: 11 }}>
-                    {new Date(x.createdAt).toLocaleString("ar-EG")}
-                  </span>
-                </div>
-              ))}
-            {!(activity.logs || []).filter((x) => !actFilter || x.entityType === actFilter).length && (
-              <p className="hint">لا توجد نشاطات مسجّلة في هذا القسم بعد — أي نشر أو تعديل أو حذف جديد سيظهر هنا تلقائيًا.</p>
-            )}
-          </div>
         </div>
       )}
 
