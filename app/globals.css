@@ -2208,20 +2208,25 @@ html[dir="ltr"] .lb-row:hover{transform:translateX(2px)}
 }
 
 /* Visual Profile Style Studio Picker (like Cover/Banner Picker) */
-.pst-sheet{width:min(650px,100%)}
+.pst-sheet{width:min(680px,100%)}
 .pst-live-card{
   border-radius:16px;overflow:visible;border:1.5px solid #ffffff24;background:#12131f;
   transition:border-color .2s ease,box-shadow .2s ease;
 }
 .pst-live-banner{position:relative;height:96px;overflow:hidden;border-radius:14.5px 14.5px 0 0;border-bottom:1px solid #ffffff16}
 .pst-live-body{
-  position:relative;z-index:2;display:flex;align-items:center;gap:16px;
-  padding:0 22px 14px;min-height:50px;overflow:visible;
+  position:relative;z-index:2;display:flex;align-items:center;gap:22px;
+  padding:0 26px 14px;min-height:62px;overflow:visible;
 }
-.pst-live-av{margin-top:-28px;flex-shrink:0}
-.pst-live-meta{flex:1;min-width:0;padding-top:6px}
-.pst-live-name{display:inline-block;padding:3px 10px;margin-inline:-10px;font-size:20px;font-weight:900;line-height:1.3;max-width:calc(100% + 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pst-live-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.pst-live-av{margin-top:-32px;margin-inline:4px;flex-shrink:0}
+.pst-live-meta{
+  flex:1;min-width:0;padding-top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;
+}
+.pst-live-name{
+  display:block;padding:2px 6px 3px;margin:0;font-size:19px;font-weight:900;line-height:1.3;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box;
+}
+.pst-live-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
 .pst-live-chips span{
   font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;
   background:#ffffff12;color:#dce0f5;border:1px solid #ffffff1c;
@@ -2233,15 +2238,19 @@ html[dir="ltr"] .lb-row:hover{transform:translateX(2px)}
 }
 .pst-rand-btn:hover{filter:brightness(1.12);transform:scale(1.04)}
 .pst-tabs{
-  display:flex;gap:6px;padding:10px 14px 8px;overflow-x:auto;flex-shrink:0;
-  border-bottom:1px solid #ffffff12;scrollbar-width:none;
+  display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:10px 12px;
+  overflow:visible;flex-shrink:0;border-bottom:1px solid #ffffff12;
 }
-.pst-tabs::-webkit-scrollbar{display:none}
 .pst-tab{
-  display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;
   border:1.5px solid #2b2d42;background:#1b1d2b;color:#cfd3e6;
-  font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;
+  font-size:11.5px;font-weight:800;white-space:nowrap;cursor:pointer;
   transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+@media(max-width:480px){
+  .pst-live-body{gap:16px;padding:0 18px 14px}
+  .pst-live-name{font-size:16.5px}
+  .pst-tab{padding:5px 9px;font-size:11px}
 }
 .pst-tab small{
   padding:1px 6px;border-radius:999px;background:#ffffff14;font-size:10px;color:#aeb4d0;

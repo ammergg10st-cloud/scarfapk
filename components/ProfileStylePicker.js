@@ -137,7 +137,7 @@ export default function ProfileStylePicker({
             </div>
             <div className="pst-live-body">
               <div className={"ag-wrap pst-live-av " + avatarGlowClass(draft.avatarGlow)}>
-                <AvatarFrame src={photo} name={displayName} frameKey={frameKey} size={60} />
+                <AvatarFrame src={photo} name={displayName} frameKey={frameKey} size={58} />
               </div>
               <div className="pst-live-meta">
                 <b className={"pst-live-name " + nameClasses(draft)}>{displayName}</b>
