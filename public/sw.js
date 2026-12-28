@@ -1,5 +1,5 @@
-// لا نخزّن صفحات HTML أبدًا (حتى لا تظهر نسخة قديمة). نخزّن الملفات الثابتة فقط + إشعارات Push بالخلفية.
-const C = "scarf-v6";
+// لا نخزّن صفحات HTML أبدًا (حتى لا تظهر نسخة قديمة أو يعلّق التطبيق).
+const C = "scarf-v7";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -15,29 +15,24 @@ self.addEventListener("activate", (e) =>
       .keys()
       .then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x))))
       .then(() => self.clients.claim())
-      .then(() =>
-        self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-          clients.forEach((client) => {
-            try { client.postMessage({ type: "SW_ACTIVATED", cache: C }); } catch {}
-          });
-        })
-      )
   )
 );
 
 self.addEventListener("fetch", (e) => {
-  const r = e.request,
-    u = new URL(r.url);
-  if (r.method !== "GET" || u.origin !== location.origin || r.mode === "navigate" || u.pathname.startsWith("/api/")) return;
+  const r = e.request;
+  if (r.method !== "GET") return;
+  let u;
+  try { u = new URL(r.url); } catch { return; }
+  if (u.origin !== location.origin || r.mode === "navigate" || u.pathname.startsWith("/api/")) return;
   if (!(u.pathname.startsWith("/_next/static/") || u.pathname.startsWith("/icons/") || /\.(png|jpg|jpeg|svg|woff2?)$/.test(u.pathname))) return;
   e.respondWith(
     caches.match(r).then(
       (hit) =>
         hit ||
         fetch(r).then((res) => {
-          if (res.ok) {
+          if (res && res.ok) {
             const cp = res.clone();
-            caches.open(C).then((c) => c.put(r, cp));
+            caches.open(C).then((c) => c.put(r, cp)).catch(() => {});
           }
           return res;
         })

@@ -5,15 +5,13 @@ export async function GET() {
     process.env.VERCEL_DEPLOYMENT_ID ||
     process.env.VERCEL_GIT_COMMIT_SHA ||
     process.env.NEXT_PUBLIC_APP_VERSION ||
-    "";
+    "v1";
 
   return Response.json(
-    { version, ts: Date.now() },
+    { version },
     {
       headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
-        Pragma: "no-cache",
-        Expires: "0",
+        "Cache-Control": "no-store, max-age=0",
       },
     }
   );

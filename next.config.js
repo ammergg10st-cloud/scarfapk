@@ -1,7 +1,7 @@
 const buildVersion =
   process.env.VERCEL_DEPLOYMENT_ID ||
   process.env.VERCEL_GIT_COMMIT_SHA ||
-  `build-${Date.now()}`;
+  "local";
 
 /** @type {import('next').NextConfig} */
 module.exports = {
@@ -13,20 +13,13 @@ module.exports = {
       {
         source: "/sw.js",
         headers: [
-          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, max-age=0" },
-        ],
-      },
-      {
-        source: "/manifest.webmanifest",
-        headers: [
-          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, max-age=0" },
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
         ],
       },
       {
         source: "/api/version",
         headers: [
-          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, max-age=0" },
-          { key: "Pragma", value: "no-cache" },
+          { key: "Cache-Control", value: "no-store, max-age=0" },
         ],
       },
     ];
