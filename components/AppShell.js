@@ -245,6 +245,9 @@ function ShellInner({ user, isAdmin, canPanel, tier, discord, children }) {
           <Link href="/?type=series" className={pathname === "/" && type === "series" ? "on" : ""} onClick={close}>
             📺 {t.series}
           </Link>
+          <Link href="/rooms" className={pathname.startsWith("/rooms") || pathname.startsWith("/room/") ? "on" : ""} onClick={close} style={{ color: "var(--pink)" }}>
+            🍿 {t.rooms}
+          </Link>
           <Link href="/music" className={pathname.startsWith("/music") ? "on" : ""} onClick={close}>
             🎵 {t.music}
           </Link>

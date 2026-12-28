@@ -22,7 +22,6 @@ import AvatarFrame from "./AvatarFrame";
 import AvatarDecorationPicker from "./AvatarDecorationPicker";
 import BannerDecorationPicker from "./BannerDecorationPicker";
 import BannerOverlay from "./BannerOverlay";
-import BannerOuterOverlay from "./BannerOuterOverlay";
 import BannerFxOverlay from "./BannerFxOverlay";
 import ProfileStylePicker from "./ProfileStylePicker";
 import { useConfirm } from "./ConfirmProvider";
@@ -161,14 +160,12 @@ export default function ProfileForm({
         style={{
           padding: 0,
           overflow: "visible",
-          marginTop: pm.bannerOuter && pm.bannerOuter !== "none" ? 42 : 0,
           borderColor: pm.accentColor || undefined,
           boxShadow: pm.accentColor ? `0 0 28px ${pm.accentColor}33` : undefined,
           "--pac": pm.accentColor || "var(--cyan)",
         }}
       >
         <div className="prof-banner-wrap">
-          <BannerOuterOverlay outerKey={pm.bannerOuter} />
           <div
             className="prof-banner-inner"
             style={{
@@ -736,7 +733,6 @@ export default function ProfileForm({
         name={f.name}
         frameKey={f.frameStyle}
         currentKey={f.bannerDeco || "none"}
-        currentOuter={pm.bannerOuter || "none"}
         activeDecorations={activeDecorations}
         takenUnique={takenUnique}
         isAdmin={isSuper}
@@ -745,10 +741,6 @@ export default function ProfileForm({
           setF((cur) => ({ ...cur, bannerDeco: nextKey }));
           const nm = nextKey ? BANNER_DECOS[nextKey]?.n || nextKey : "بدون زينة";
           say(`✅ تم اختيار زينة البانر «${nm}» — اضغط «حفظ كل التغييرات» لتثبيتها!`);
-        }}
-        onSelectOuter={(nextOuter) => {
-          setPm((cur) => ({ ...cur, bannerOuter: nextOuter || "none" }));
-          say("✅ تم تحديث الإطار الخارجي فوق الحواف — اضغط «حفظ كل التغييرات» لتثبيته!");
         }}
       />
       <ProfileStylePicker

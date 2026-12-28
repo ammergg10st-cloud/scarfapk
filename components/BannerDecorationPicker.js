@@ -2,10 +2,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { BANNER_DECOS, BANNER_DECO_KEYS, PAID_FRAME_PRICE } from "@/lib/themes";
-import { BANNER_OUTERS } from "@/lib/profile-meta.mjs";
 import AvatarFrame from "./AvatarFrame";
 import BannerOverlay from "./BannerOverlay";
-import BannerOuterOverlay from "./BannerOuterOverlay";
 import ReceiptUploader from "./ReceiptUploader";
 
 export default function BannerDecorationPicker({
@@ -16,17 +14,13 @@ export default function BannerDecorationPicker({
   name = "S",
   frameKey = "default",
   currentKey = "none",
-  currentOuter = "none",
   activeDecorations = [],
   takenUnique = {},
   isAdmin = false,
   payNumber = "01556582484",
   onSelect,
-  onSelectOuter,
 }) {
-  const [tab, setTab] = useState("inner"); // "inner" | "outer"
   const [previewKey, setPreviewKey] = useState(currentKey || "none");
-  const [previewOuter, setPreviewOuter] = useState(currentOuter || "none");
   const [mounted, setMounted] = useState(false);
   const [buying, setBuying] = useState(false);
   const [payForm, setPayForm] = useState({ phone: "", ref: "", receipt: "" });
@@ -41,12 +35,11 @@ export default function BannerDecorationPicker({
   useEffect(() => {
     if (open) {
       setPreviewKey(currentKey && BANNER_DECOS[currentKey] ? currentKey : "none");
-      setPreviewOuter(currentOuter || "none");
       setBuying(false);
       setPayMsg("");
       setCharityDone(false);
     }
-  }, [open, currentKey, currentOuter]);
+  }, [open, currentKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +60,6 @@ export default function BannerDecorationPicker({
   }
 
   const previewItem = BANNER_DECOS[previewKey] || BANNER_DECOS.none;
-  const previewOuterItem = BANNER_OUTERS.find((o) => o.key === previewOuter) || BANNER_OUTERS[0];
   const isOwnerOnly = Boolean(previewItem.ownerOnly);
   const isPaid = Boolean(previewItem.paid);
   const isUnique = Boolean(previewItem.unique);
@@ -83,14 +75,8 @@ export default function BannerDecorationPicker({
   const previewExpiry = ownedBanners.get(previewKey);
 
   const apply = () => {
-    if (tab === "outer") {
-      onSelectOuter?.(previewOuter === "none" ? "none" : previewOuter);
-      onClose?.();
-      return;
-    }
     if (!isUnlocked) return;
     onSelect?.(previewKey === "none" ? "" : previewKey);
-    if (onSelectOuter) onSelectOuter(previewOuter || "none");
     onClose?.();
   };
 
@@ -147,8 +133,8 @@ export default function BannerDecorationPicker({
           <button type="button" className="deco-icon-btn" onClick={onClose} aria-label="إغلاق">
             ✕
           </button>
-          <h3>✨ زينة البانر (داخلي + فوق الحواف)</h3>
-          {tab === "outer" || isUnlocked ? (
+          <h3>✨ تحديد زينة البانر</h3>
+          {isUnlocked ? (
             <button type="button" className="deco-save-btn" onClick={apply}>
               اختيار
             </button>
@@ -171,10 +157,8 @@ export default function BannerDecorationPicker({
           )}
         </div>
 
-        {/* Combined live preview showing BOTH inner banner AND outer pop-out edge! */}
-        <div className="banner-preview-stage" style={{ paddingTop: previewOuter !== "none" ? 38 : 16 }}>
+        <div className="banner-preview-stage">
           <div className="banner-preview-outer-wrap">
-            <BannerOuterOverlay outerKey={previewOuter} compact />
             <div
               className="banner-preview-box"
               style={{
@@ -189,15 +173,13 @@ export default function BannerDecorationPicker({
             </div>
           </div>
           <div className="deco-preview-label" style={{ borderBottom: 0, paddingBottom: 0 }}>
-            <b>{tab === "outer" ? previewOuterItem.label : previewItem.n}</b>
-            {tab === "inner" && isUnique && (
+            <b>{previewItem.n}</b>
+            {isUnique && (
               <span className="tag" style={{ fontSize: 10.5, background: "linear-gradient(135deg,#9333ea,#ec4899)", color: "#fff", border: 0 }}>
                 1/1 حصري لشخص واحد
               </span>
             )}
-            {tab === "outer" ? (
-              <span className="tag ok" style={{ fontSize: 11 }}>✨ فوق الحواف (يشتغل مع البانر الداخلي!)</span>
-            ) : isPaid && !isUnlocked && previewTakenByOther ? (
+            {isPaid && !isUnlocked && previewTakenByOther ? (
               <span className="tag" style={{ fontSize: 11, background: "#3b1721", color: "#fca5a5", borderColor: "#ef444488" }}>
                 ⛔ تم امتلاكه بالفعل (1/1)
               </span>
@@ -219,134 +201,74 @@ export default function BannerDecorationPicker({
               <span className="tag ok" style={{ fontSize: 11 }}>✨ مملوك دائمًا</span>
             ) : (
               <span className="hint" style={{ fontSize: 12 }}>
-                {previewKey === "none" ? "بدون زينة داخلية" : "معاينة حية فوق غلافك الحالي"}
+                {previewKey === "none" ? "بدون زينة" : "معاينة حية فوق غلافك الحالي"}
               </span>
             )}
           </div>
         </div>
 
-        {/* Inner vs Outer Edge Tabs */}
-        <div className="pst-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "inner"}
-            className={"pst-tab" + (tab === "inner" ? " on" : "")}
-            onClick={() => setTab("inner")}
-          >
-            <span>🖼️ داخلي (على الصورة)</span>
-            <small>{BANNER_DECO_KEYS.length - 1}</small>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "outer"}
-            className={"pst-tab" + (tab === "outer" ? " on" : "")}
-            onClick={() => setTab("outer")}
-          >
-            <span>✨ خارجي (فوق الحواف)</span>
-            <small>{BANNER_OUTERS.length - 1}</small>
-          </button>
-        </div>
-
         <div className="deco-scroll">
-          {tab === "inner" ? (
-            <>
-              <h4 className="deco-sec-title">بانرات داخلية وإطارات كاملة ({BANNER_DECO_KEYS.length - 1})</h4>
-              <div className="banner-deco-grid">
+          <h4 className="deco-sec-title">زينة وإطارات البانر ({BANNER_DECO_KEYS.length - 1} شكل متاح)</h4>
+          <div className="banner-deco-grid">
+            <button
+              type="button"
+              className={"banner-deco-tile" + (previewKey === "none" ? " on" : "")}
+              onClick={() => { setPreviewKey("none"); setBuying(false); setPayMsg(""); }}
+            >
+              <div className="banner-deco-thumb none-thumb">
+                <span>⊘</span>
+              </div>
+              <span className="deco-tile-name">بدون زينة</span>
+            </button>
+            {BANNER_DECO_KEYS.filter((k) => k !== "none").map((k) => {
+              const item = BANNER_DECOS[k];
+              if (!item) return null;
+              const locked = !isAdmin && (item.ownerOnly || (item.paid && !ownedBanners.has(k)));
+              const isUqTile = Boolean(item.unique);
+              const uqState = isUqTile ? takenUnique?.[`banner:${k}`] : null;
+              const soldOut = Boolean(isUqTile && locked && uqState?.taken && !uqState?.byMe);
+              const pendingOther = Boolean(isUqTile && locked && uqState?.pending && !uqState?.pendingByMe);
+              return (
                 <button
+                  key={k}
                   type="button"
-                  className={"banner-deco-tile" + (previewKey === "none" ? " on" : "")}
-                  onClick={() => { setPreviewKey("none"); setBuying(false); setPayMsg(""); }}
+                  className={
+                    "banner-deco-tile" +
+                    (previewKey === k ? " on" : "") +
+                    (item.ownerOnly || isUqTile ? " deco-tile-unique" : "") +
+                    (soldOut || pendingOther ? " sold-out" : "")
+                  }
+                  style={{ position: "relative" }}
+                  onClick={() => { setPreviewKey(k); setBuying(false); setPayMsg(""); setCharityDone(false); }}
+                  title={`${item.n}${isUqTile ? " (1/1 حصري لشخص واحد)" : ""}`}
                 >
-                  <div className="banner-deco-thumb none-thumb">
-                    <span>⊘</span>
+                  {isUqTile && <span className="deco-unique-pill">1/1</span>}
+                  {soldOut ? (
+                    <span className="deco-price-badge sold">مباع</span>
+                  ) : pendingOther ? (
+                    <span className="deco-price-badge sold">محجوز</span>
+                  ) : item.paid && locked ? (
+                    <span className="deco-price-badge">{PAID_FRAME_PRICE}ج</span>
+                  ) : null}
+                  <div
+                    className="banner-deco-thumb"
+                    style={{
+                      background: banner
+                        ? `url(${banner}) center/cover no-repeat`
+                        : "linear-gradient(125deg,#2a3570,#a1407a)",
+                    }}
+                  >
+                    <BannerOverlay decoKey={k} />
                   </div>
-                  <span className="deco-tile-name">بدون زينة</span>
+                  <span className="deco-tile-name">{item.n}</span>
                 </button>
-                {BANNER_DECO_KEYS.filter((k) => k !== "none").map((k) => {
-                  const item = BANNER_DECOS[k];
-                  if (!item) return null;
-                  const locked = !isAdmin && (item.ownerOnly || (item.paid && !ownedBanners.has(k)));
-                  const isUqTile = Boolean(item.unique);
-                  const uqState = isUqTile ? takenUnique?.[`banner:${k}`] : null;
-                  const soldOut = Boolean(isUqTile && locked && uqState?.taken && !uqState?.byMe);
-                  const pendingOther = Boolean(isUqTile && locked && uqState?.pending && !uqState?.pendingByMe);
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      className={
-                        "banner-deco-tile" +
-                        (previewKey === k ? " on" : "") +
-                        (item.ownerOnly || isUqTile ? " deco-tile-unique" : "") +
-                        (soldOut || pendingOther ? " sold-out" : "")
-                      }
-                      style={{ position: "relative" }}
-                      onClick={() => { setPreviewKey(k); setBuying(false); setPayMsg(""); setCharityDone(false); }}
-                      title={`${item.n}${isUqTile ? " (1/1 حصري لشخص واحد)" : ""}`}
-                    >
-                      {isUqTile && <span className="deco-unique-pill">1/1</span>}
-                      {soldOut ? (
-                        <span className="deco-price-badge sold">مباع</span>
-                      ) : pendingOther ? (
-                        <span className="deco-price-badge sold">محجوز</span>
-                      ) : item.paid && locked ? (
-                        <span className="deco-price-badge">{PAID_FRAME_PRICE}ج</span>
-                      ) : null}
-                      <div
-                        className="banner-deco-thumb"
-                        style={{
-                          background: banner
-                            ? `url(${banner}) center/cover no-repeat`
-                            : "linear-gradient(125deg,#2a3570,#a1407a)",
-                        }}
-                      >
-                        <BannerOverlay decoKey={k} />
-                      </div>
-                      <span className="deco-tile-name">{item.n}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <>
-              <h4 className="deco-sec-title">إطارات خارجية بتطلع فوق الحواف (تشتغل مع البانر الداخلي!)</h4>
-              <div className="banner-deco-grid">
-                {BANNER_OUTERS.map((o) => {
-                  const on = previewOuter === o.key;
-                  return (
-                    <button
-                      key={o.key}
-                      type="button"
-                      className={"banner-deco-tile" + (on ? " on" : "")}
-                      onClick={() => setPreviewOuter(o.key)}
-                    >
-                      <div
-                        className="banner-deco-thumb"
-                        style={{
-                          overflow: "visible",
-                          marginTop: o.key !== "none" ? 18 : 0,
-                          background: banner
-                            ? `url(${banner}) center/cover no-repeat`
-                            : "linear-gradient(125deg,#2a3570,#a1407a)",
-                        }}
-                      >
-                        <BannerOuterOverlay outerKey={o.key} compact />
-                        <BannerOverlay decoKey={previewKey} outside className="compact" />
-                      </div>
-                      <span className="deco-tile-name">{o.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
+              );
+            })}
+          </div>
         </div>
 
         <div className="deco-footer">
-          {tab === "inner" && buying && !isUnlocked && isPaid && !isOwnerOnly && !previewBlockedUnique && !previewPendingByMe ? (
+          {buying && !isUnlocked && isPaid && !isOwnerOnly && !previewBlockedUnique && !previewPendingByMe ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div className="row" style={{ margin: 0, justifyContent: "space-between", background: "#090924", padding: "8px 12px", borderRadius: 12, border: "1px solid #facc1566" }}>
                 <div>
@@ -394,10 +316,6 @@ export default function BannerDecorationPicker({
                 </div>
               )}
             </div>
-          ) : tab === "outer" ? (
-            <button type="button" className="btn c" style={{ width: "100%" }} onClick={apply}>
-              ✨ تطبيق «{previewOuterItem.label}» فوق الحواف
-            </button>
           ) : !isUnlocked && isPaid && previewBlockedUnique ? (
             <button type="button" className="btn g" disabled style={{ width: "100%", opacity: 0.72, cursor: "not-allowed", color: "#fca5a5" }}>
               {previewTakenByOther

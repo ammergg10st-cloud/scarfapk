@@ -86,15 +86,20 @@ export default async function Watch({ params }) {
   return (
     <>
       <PosterBackdrop src={e.thumbnailUrl || e.anime.cover} />
-      <div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}>
+      <div className="row" style={{ marginTop: 0, justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
         <Link className="btn g s" href={`/anime/${e.animeId}`}>
           ← {e.anime.title}
         </Link>
-        {canHidden && (
-          <Link className="btn g s" href="/admin?tab=ep">
-            ⚙ إدارة الحلقات
+        <div className="row" style={{ margin: 0, gap: 6 }}>
+          <Link className="btn p s" href={`/rooms?ep=${e.id}`}>
+            🍿 شاهد مع أصحابك
           </Link>
-        )}
+          {canHidden && (
+            <Link className="btn g s" href="/admin?tab=ep">
+              ⚙ إدارة الحلقات
+            </Link>
+          )}
+        </div>
       </div>
 
       <h2 style={{ margin: "6px 0 4px" }}>

@@ -9,7 +9,6 @@ import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
-import BannerOuterOverlay from "@/components/BannerOuterOverlay";
 import BannerFxOverlay from "@/components/BannerFxOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
 import { computeBadges } from "@/lib/badges.mjs";
@@ -182,7 +181,6 @@ export default async function PublicProfilePage({ params }) {
         style={{
           padding: 0,
           overflow: "visible",
-          marginTop: meta.bannerOuter && meta.bannerOuter !== "none" ? 42 : 0,
           ...(themeObj?.vars || {}),
           borderColor: meta.accentColor || undefined,
           boxShadow: meta.accentColor ? `0 0 32px ${meta.accentColor}38` : undefined,
@@ -190,7 +188,6 @@ export default async function PublicProfilePage({ params }) {
         }}
       >
         <div className="prof-banner-wrap">
-          <BannerOuterOverlay outerKey={meta.bannerOuter} />
           <div
             className="prof-banner-inner"
             style={{

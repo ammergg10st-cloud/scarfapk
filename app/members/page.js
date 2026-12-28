@@ -8,7 +8,6 @@ import { parseSocialLinks } from "@/lib/social.mjs";
 import WorkActions from "@/components/WorkActions";
 import AvatarFrame from "@/components/AvatarFrame";
 import BannerOverlay from "@/components/BannerOverlay";
-import BannerOuterOverlay from "@/components/BannerOuterOverlay";
 import BannerFxOverlay from "@/components/BannerFxOverlay";
 import { workMediaBadge } from "@/lib/works.mjs";
 import { avatarGlowClass, moodInfo, nameClasses, parseProfileMeta } from "@/lib/profile-meta.mjs";
@@ -153,14 +152,12 @@ export default async function MembersPage({ searchParams }) {
                 className="dl-card"
                 style={{
                   padding: 0,
-                  overflow: uMeta.bannerOuter && uMeta.bannerOuter !== "none" ? "visible" : "hidden",
-                  marginTop: uMeta.bannerOuter && uMeta.bannerOuter !== "none" ? 22 : 0,
+                  overflow: "visible",
                   borderColor: uMeta.accentColor ? `${uMeta.accentColor}88` : undefined,
                 }}
               >
                 <Link href={`/u/${u.id}`} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
                   <div className="prof-banner-wrap">
-                    <BannerOuterOverlay outerKey={uMeta.bannerOuter} compact />
                     <div
                       className="prof-banner-inner"
                       style={{

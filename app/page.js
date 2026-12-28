@@ -399,6 +399,11 @@ async function HomeInner({ searchParams }) {
                 <h2>{lang === "en" ? "✨ Explore Scarf Zone" : "✨ استكشف عالم Scarf"}</h2>
               </div>
               <div className="portal-grid">
+                <Link href="/rooms" className="portal-card p2">
+                  <span className="portal-ic">🍿</span>
+                  <b>{lang === "en" ? "Watch Rooms" : "غرف المشاهدة"}</b>
+                  <small>{lang === "en" ? "Watch with friends + live voice call" : "اتفرج مع أصحابك + مكالمة صوتية"}</small>
+                </Link>
                 <Link href="/quiz" className="portal-card p1">
                   <span className="portal-ic">🧠</span>
                   <b>{lang === "en" ? "Anime Quiz" : "تحدّي الأنمي"}</b>

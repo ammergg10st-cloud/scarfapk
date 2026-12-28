@@ -47,6 +47,9 @@ model User {
   quizScore    QuizScore?
   animeRequests AnimeRequest[]
   requestVotes  AnimeRequestVote[]
+  hostedRooms   WatchRoom[]
+  roomMembers   WatchRoomMember[]
+  roomMessages  WatchRoomMessage[]
 }
 model QuizScore {
   id         String   @id @default(cuid())
@@ -399,4 +402,81 @@ model AnimeRequestVote {
   request   AnimeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   createdAt DateTime     @default(now())
   @@id([userId, requestId])
+}
+model WatchRoom {
+  id             String             @id @default(cuid())
+  code           String             @unique
+  title          String
+  hostId         String
+  host           User               @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  privacy        String             @default("invite")
+  allowGuestCtrl Boolean            @default(false)
+  episodeId      String?
+  videoUrl       String             @default("")
+  videoTitle     String             @default("")
+  videoPoster    String             @default("")
+  isPlaying      Boolean            @default(false)
+  currentTime    Float              @default(0)
+  syncAt         DateTime           @default(now())
+  closed         Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  members        WatchRoomMember[]
+  messages       WatchRoomMessage[]
+  signals        WatchRoomSignal[]
+  reactions      WatchRoomReaction[]
+  polls          WatchRoomPoll[]
+}
+model WatchRoomMember {
+  roomId    String
+  userId    String
+  room      WatchRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String    @default("member")
+  invited   Boolean   @default(false)
+  inVoice   Boolean   @default(false)
+  muted     Boolean   @default(false)
+  lastSeen  DateTime  @default(now())
+  createdAt DateTime  @default(now())
+  @@id([roomId, userId])
+}
+model WatchRoomMessage {
+  id        String    @id @default(cuid())
+  roomId    String
+  room      WatchRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  kind      String    @default("chat")
+  createdAt DateTime  @default(now())
+}
+model WatchRoomReaction {
+  id        String    @id @default(cuid())
+  roomId    String
+  room      WatchRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String
+  userName  String    @default("")
+  emoji     String
+  createdAt DateTime  @default(now())
+}
+model WatchRoomSignal {
+  id        String    @id @default(cuid())
+  roomId    String
+  room      WatchRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  fromId    String
+  toId      String
+  kind      String
+  payload   String
+  createdAt DateTime  @default(now())
+  @@index([roomId, toId, createdAt])
+}
+model WatchRoomPoll {
+  id        String    @id @default(cuid())
+  roomId    String
+  room      WatchRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String
+  question  String
+  options   String    @default("[]")
+  votes     String    @default("{}")
+  createdAt DateTime  @default(now())
 }
