@@ -25,7 +25,43 @@ export const dynamic = "force-dynamic";
 export default async function Root({ children }) {
   const cookieStore = cookies();
   const lang = normalizeLang(cookieStore.get("scarf_lang")?.value);
-  const u = await getUser();
+
+  let u = null;
+  let dbErr = null;
+  try {
+    u = await getUser();
+  } catch (e) {
+    console.error("ROOT_DB_ERROR", e?.code || "", e?.message || e);
+    dbErr = e;
+  }
+
+  if (dbErr) {
+    const code = dbErr?.code ? ` (${dbErr.code})` : "";
+    return (
+      <html lang={lang} dir={lang === "en" ? "ltr" : "rtl"} data-theme="default">
+        <body style={{ background: "#07071a", color: "#fff", margin: 0, padding: 20, fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ maxWidth: 480, margin: "12vh auto 0", padding: 24, borderRadius: 20, background: "#12102c", border: "1.5px solid #00e5ff66", textAlign: "center", boxShadow: "0 20px 60px #000a" }}>
+            <div style={{ fontSize: 52, marginBottom: 10 }}>🛠️</div>
+            <h2 style={{ margin: "0 0 8px", fontSize: 22 }}>
+              {lang === "en" ? "Database temporarily unavailable" : "قاعدة البيانات مش متاحة حاليًا"}
+            </h2>
+            <p style={{ color: "#c2c5e6", fontSize: 14, lineHeight: 1.7, margin: "0 0 14px" }}>
+              {lang === "en"
+                ? `Could not connect to PostgreSQL${code}. Please check Neon status or try again shortly.`
+                : `تعذّر الاتصال بقاعدة البيانات (Neon PostgreSQL)${code}. لو أنت صاحب الموقع: افتح لوحة Neon وتأكد إن القاعدة Active ومش خلصت الباقة/المساحة، وبعدين اضغط إعادة المحاولة.`}
+            </p>
+            <a
+              href="/"
+              style={{ display: "inline-block", padding: "10px 22px", borderRadius: 12, background: "linear-gradient(135deg,#ff2e93,#7b2cff)", color: "#fff", fontWeight: 800, textDecoration: "none", fontSize: 14 }}
+            >
+              {lang === "en" ? "↻ Try Again" : "↻ إعادة المحاولة"}
+            </a>
+          </div>
+        </body>
+      </html>
+    );
+  }
+
   const tier = tierOf(u);
   const perks = profilePerks(u, tier);
   const themeKey = u && perks.themes.includes(u.theme) ? u.theme : "default";
