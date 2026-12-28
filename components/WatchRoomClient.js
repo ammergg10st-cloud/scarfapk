@@ -4,17 +4,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AvatarFrame from "./AvatarFrame";
 import { useConfirm } from "./ConfirmProvider";
-import { ROOM_EMOJIS, ROOM_PRIVACY, roomEmbedUrl } from "@/lib/rooms.mjs";
-
-const ICE_SERVERS = [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" },
-];
+import {
+  DEFAULT_ICE_SERVERS,
+  ROOM_EMOJIS,
+  ROOM_PRIVACY,
+  ROOM_SOUNDS,
+  playRoomSound,
+  roomEmbedUrl,
+} from "@/lib/rooms.mjs";
 
 const PRIVACY_LABEL = {
   public: "🌍 عامة",
   link: "🔗 برابط / كود",
-  invite: "🔒 بدعوة فقط",
+  invite: "🔒 مقفولة / بدعوة",
+};
+
+const PEER_STATE_META = {
+  connecting: { label: "جاري الربط...", color: "#facc15" },
+  connected: { label: "متصل ✓", color: "#4ade80" },
+  disconnected: { label: "انقطع مؤقتًا", color: "#fb923c" },
+  failed: { label: "فشل الربط", color: "#f87171" },
 };
 
 function fmtTime(sec) {
@@ -25,6 +34,23 @@ function fmtTime(sec) {
   return h > 0
     ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
     : `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function unlockAudioContext() {
+  if (typeof window === "undefined") return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = window.__scarfAudioCtx || new AC();
+    window.__scarfAudioCtx = ctx;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    // Tiny silent buffer unlock for iOS Safari / Android WebView
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {}
 }
 
 export default function WatchRoomClient({ initialData, episodes = [], allUsers = [] }) {
@@ -38,11 +64,32 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
   const [polls, setPolls] = useState(initialData.polls || []);
   const [floatingEmojis, setFloatingEmojis] = useState([]);
   const [roomError, setRoomError] = useState("");
+  const [cinemaMode, setCinemaMode] = useState(false);
+
+  // Countdown 3-2-1-GO & Ready Check overlays
+  const [countdown, setCountdown] = useState(null); // 3 | 2 | 1 | "GO!" | null
+  const [readyBanner, setReadyBanner] = useState(false);
+  const [sfxToast, setSfxToast] = useState(null); // { icon, label, by }
+
+  // Sync indicator
+  const [syncDrift, setSyncDrift] = useState(0);
 
   // Side panel tab
   const [tab, setTab] = useState("chat");
   const [chatText, setChatText] = useState("");
   const [sendingMsg, setSendingMsg] = useState(false);
+
+  // Voice Note (Walkie-Talkie fallback for strict 4G/5G NATs)
+  const [recording, setRecording] = useState(false);
+  const [recSec, setRecSec] = useState(0);
+  const [recErr, setRecErr] = useState("");
+  const mediaRecRef = useRef(null);
+  const recChunksRef = useRef([]);
+  const recTimerRef = useRef(null);
+
+  // Pin note
+  const [pinDraft, setPinDraft] = useState(initialData.room.pinnedNote?.text || "");
+  const [pinBusy, setPinBusy] = useState(false);
 
   // Poll creation
   const [pollOpen, setPollOpen] = useState(false);
@@ -54,6 +101,7 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
   const [inviteSel, setInviteSel] = useState([]);
   const [inviteMsg, setInviteMsg] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [nudgeBusy, setNudgeBusy] = useState(false);
 
   // Host settings
   const [editTitle, setEditTitle] = useState(initialData.room.title);
@@ -76,32 +124,62 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
   const seenReactionsRef = useRef(new Set());
   const chatEndRef = useRef(null);
   const lastMsgCountRef = useRef(initialData.messages?.length || 0);
+  const pollRoomNowRef = useRef(null);
+  const pollSignalNowRef = useRef(null);
+  const countdownTimerRef = useRef(null);
 
   // WebRTC Voice Call state & refs
   const [inVoice, setInVoice] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [speakerVol, setSpeakerVol] = useState(1);
   const [voiceErr, setVoiceErr] = useState("");
   const [voiceStatus, setVoiceStatus] = useState("");
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [remotePeerIds, setRemotePeerIds] = useState([]);
+  const [peerStates, setPeerStates] = useState({}); // peerId -> connecting|connected|disconnected|failed
+  const [speakingMap, setSpeakingMap] = useState({}); // userId -> boolean
+  const [micLevel, setMicLevel] = useState(0); // 0..100
+  const [hasTurn, setHasTurn] = useState(false);
+  const [showVoiceTools, setShowVoiceTools] = useState(false);
+
+  const iceServersRef = useRef(DEFAULT_ICE_SERVERS);
   const localStreamRef = useRef(null);
   const peersRef = useRef(new Map()); // peerId -> RTCPeerConnection
   const remoteStreamsRef = useRef(new Map()); // peerId -> MediaStream
   const pendingIceRef = useRef(new Map()); // peerId -> RTCIceCandidateInit[]
   const audioElsRef = useRef(new Map()); // peerId -> <audio>
-  const signalCursorRef = useRef(0);
+  const analyserMapRef = useRef(new Map()); // userId -> { analyser, data, src }
+  const meterTimerRef = useRef(null);
   const inVoiceRef = useRef(false);
   const mutedRef = useRef(false);
-  const membersRef = useRef(members);
+  const speakerVolRef = useRef(1);
+  const isHostRef = useRef(me.isHost || me.isAdmin);
+  const canControlRef = useRef(me.isHost || me.isAdmin || room.allowGuestCtrl);
 
-  useEffect(() => { inVoiceRef.current = inVoice; }, [inVoice]);
+  useEffect(() => {
+    inVoiceRef.current = inVoice;
+    if (typeof window !== "undefined") window.__scarfInVoice = inVoice;
+    return () => {
+      if (typeof window !== "undefined" && !inVoiceRef.current) window.__scarfInVoice = false;
+    };
+  }, [inVoice]);
   useEffect(() => { mutedRef.current = muted; }, [muted]);
-  useEffect(() => { membersRef.current = members; }, [members]);
+  useEffect(() => {
+    speakerVolRef.current = speakerVol;
+    audioElsRef.current.forEach((el) => {
+      if (el) {
+        try { el.volume = speakerVol; } catch {}
+      }
+    });
+  }, [speakerVol]);
 
   const canControl = me.isHost || me.isAdmin || room.allowGuestCtrl;
+  useEffect(() => { canControlRef.current = canControl; }, [canControl]);
   const embedSrc = useMemo(() => roomEmbedUrl(room.videoUrl || ""), [room.videoUrl]);
   const isHls = !embedSrc && /\.m3u8(\?|$)/i.test(room.videoUrl || "");
   const onlineCount = useMemo(() => members.filter((m) => m.online).length, [members]);
   const voiceMembers = useMemo(() => members.filter((m) => m.inVoice), [members]);
+  const otherVoicePeers = useMemo(() => voiceMembers.filter((m) => m.userId !== me.id), [voiceMembers, me.id]);
 
   const invitableUsers = useMemo(() => {
     const memberSet = new Set(members.map((m) => m.userId));
@@ -113,20 +191,75 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     });
   }, [allUsers, members, inviteSearch]);
 
-  // Spawn floating emojis over the video
-  const spawnEmojis = useCallback((list) => {
+  // Trigger dramatic 3..2..1..GO overlay + beep + synced auto-play
+  const triggerCountdownLocal = useCallback(() => {
+    if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+    let n = 3;
+    setCountdown(3);
+    playRoomSound("tick", speakerVolRef.current * 0.7);
+    countdownTimerRef.current = setInterval(() => {
+      n -= 1;
+      if (n > 0) {
+        setCountdown(n);
+        playRoomSound("tick", speakerVolRef.current * 0.7);
+      } else if (n === 0) {
+        setCountdown("GO!");
+        playRoomSound("go", speakerVolRef.current * 0.8);
+        if (canControlRef.current && videoRef.current && videoRef.current.paused) {
+          videoRef.current.play().catch(() => {});
+        }
+      } else {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+        setCountdown(null);
+      }
+    }, 950);
+  }, []);
+
+  // Spawn floating emojis / SFX / control events received from room polling
+  const handleRoomEvents = useCallback((list) => {
     if (!Array.isArray(list) || !list.length) return;
     const fresh = [];
     for (const r of list) {
       if (!r?.id || seenReactionsRef.current.has(r.id)) continue;
       seenReactionsRef.current.add(r.id);
-      if (seenReactionsRef.current.size > 200) {
+      if (seenReactionsRef.current.size > 250) {
         const first = seenReactionsRef.current.values().next().value;
         seenReactionsRef.current.delete(first);
       }
+
+      const val = String(r.emoji || "");
+      if (val.startsWith("sfx:")) {
+        const meta = ROOM_SOUNDS.find((s) => s.key === val);
+        playRoomSound(val, speakerVolRef.current * 0.75);
+        if (meta) {
+          setSfxToast({ id: r.id, icon: meta.icon, label: meta.label, by: r.userName || "" });
+          setTimeout(() => {
+            setSfxToast((cur) => (cur?.id === r.id ? null : cur));
+          }, 2200);
+        }
+        fresh.push({
+          id: r.id,
+          emoji: meta?.icon || "🔊",
+          userName: `${r.userName || ""} • ${meta?.label || "صوت"}`,
+          left: 16 + Math.random() * 68,
+          dur: 2.5,
+        });
+        continue;
+      }
+      if (val === "ctrl:countdown") {
+        triggerCountdownLocal();
+        continue;
+      }
+      if (val === "ctrl:ready") {
+        setReadyBanner(true);
+        playRoomSound("tick", speakerVolRef.current * 0.55);
+        continue;
+      }
+
       fresh.push({
         id: r.id,
-        emoji: r.emoji,
+        emoji: val,
         userName: r.userName || "",
         left: 10 + Math.random() * 80,
         dur: 2.6 + Math.random() * 1.1,
@@ -138,6 +271,19 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
       const ids = new Set(fresh.map((x) => x.id));
       setFloatingEmojis((prev) => prev.filter((x) => !ids.has(x.id)));
     }, 4200);
+  }, [triggerCountdownLocal]);
+
+  // Load ICE servers (STUN + optional TURN) once on mount
+  useEffect(() => {
+    fetch("/api/rooms/ice", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (Array.isArray(j?.iceServers) && j.iceServers.length > 0) {
+          iceServersRef.current = j.iceServers;
+        }
+        setHasTurn(Boolean(j?.hasTurn));
+      })
+      .catch(() => {});
   }, []);
 
   // Load video source / HLS
@@ -180,17 +326,19 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
   }, [room.videoUrl, embedSrc, isHls]);
 
   // Apply remote playback sync to <video>
-  const syncVideoToRoom = useCallback((r) => {
+  const syncVideoToRoom = useCallback((r, force = false) => {
     const v = videoRef.current;
     if (!v || embedSrc) return;
-    // Skip aggressive overwrite if user JUST pushed an update < 1.2s ago
-    if (Date.now() - lastPushRef.current < 1200) return;
+    if (!force && Date.now() - lastPushRef.current < 1200) return;
 
     const targetTime = Number(r.currentTime || 0);
     const drift = Math.abs((v.currentTime || 0) - targetTime);
-    if (Number.isFinite(targetTime) && targetTime >= 0 && drift > 2.2) {
+    setSyncDrift(Number.isFinite(drift) ? Math.round(drift) : 0);
+
+    if (Number.isFinite(targetTime) && targetTime >= 0 && (force || drift > 2.2)) {
       applyingRemoteRef.current = true;
       try { v.currentTime = targetTime; } catch {}
+      setSyncDrift(0);
       setTimeout(() => { applyingRemoteRef.current = false; }, 350);
     }
 
@@ -234,26 +382,21 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
         }
         if (!r.ok) return;
         const j = await r.json();
-        setRoom((prev) => {
-          // If host changed settings remotely, keep host form synced gently when unchanged
-          if (prev.videoUrl !== j.room.videoUrl) {
-            return j.room;
-          }
-          return j.room;
-        });
+        setRoom(j.room);
         setMembers(j.members || []);
         setMessages(j.messages || []);
         setPolls(j.polls || []);
-        spawnEmojis(j.reactions || []);
-        syncVideoToRoom(j.room);
+        handleRoomEvents(j.reactions || []);
+        if (!j.room.closed) syncVideoToRoom(j.room);
       } catch {}
     };
+    pollRoomNowRef.current = poll;
     const timer = setInterval(poll, 2000);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [room.id, spawnEmojis, syncVideoToRoom]);
+  }, [room.id, handleRoomEvents, syncVideoToRoom]);
 
   // Auto-scroll chat when new messages arrive
   useEffect(() => {
@@ -263,7 +406,100 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     lastMsgCountRef.current = messages.length;
   }, [messages.length, tab]);
 
+  // ================= WebRTC Audio Level Metering =================
+  const attachAnalyser = useCallback((userId, stream) => {
+    if (!stream || typeof window === "undefined") return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = window.__scarfAudioCtx || new AC();
+      window.__scarfAudioCtx = ctx;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const prev = analyserMapRef.current.get(userId);
+      if (prev?.src) {
+        try { prev.src.disconnect(); } catch {}
+      }
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.7;
+      src.connect(analyser);
+      analyserMapRef.current.set(userId, { analyser, data: new Uint8Array(analyser.frequencyBinCount), src });
+    } catch {}
+  }, []);
+
+  const detachAnalyser = useCallback((userId) => {
+    const item = analyserMapRef.current.get(userId);
+    if (item?.src) {
+      try { item.src.disconnect(); } catch {}
+    }
+    analyserMapRef.current.delete(userId);
+  }, []);
+
+  useEffect(() => {
+    if (!inVoice) {
+      setMicLevel(0);
+      setSpeakingMap({});
+      if (meterTimerRef.current) {
+        clearInterval(meterTimerRef.current);
+        meterTimerRef.current = null;
+      }
+      return;
+    }
+    meterTimerRef.current = setInterval(() => {
+      const nextSpeak = {};
+      analyserMapRef.current.forEach(({ analyser, data }, uid) => {
+        try {
+          analyser.getByteFrequencyData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) sum += data[i];
+          const avg = sum / data.length;
+          if (uid === me.id) {
+            const pct = mutedRef.current ? 0 : Math.min(100, Math.round(avg * 2.8));
+            setMicLevel(pct);
+            nextSpeak[uid] = pct > 10;
+          } else {
+            nextSpeak[uid] = avg > 6;
+          }
+        } catch {}
+      });
+      setSpeakingMap(nextSpeak);
+    }, 120);
+    return () => {
+      if (meterTimerRef.current) {
+        clearInterval(meterTimerRef.current);
+        meterTimerRef.current = null;
+      }
+    };
+  }, [inVoice, me.id]);
+
   // ================= WebRTC Mesh Voice Call =================
+  const tryPlayAudioEl = useCallback((el, stream) => {
+    if (!el || !stream) return;
+    if (el.srcObject !== stream) el.srcObject = stream;
+    el.muted = false;
+    el.volume = speakerVolRef.current;
+    const p = el.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        setAutoplayBlocked(false);
+      }).catch((err) => {
+        if (err?.name === "NotAllowedError") {
+          setAutoplayBlocked(true);
+        }
+      });
+    }
+  }, []);
+
+  const unlockRemoteAudios = useCallback(() => {
+    unlockAudioContext();
+    setAutoplayBlocked(false);
+    audioElsRef.current.forEach((el, pid) => {
+      const stream = remoteStreamsRef.current.get(pid);
+      if (el && stream) tryPlayAudioEl(el, stream);
+    });
+  }, [tryPlayAudioEl]);
+
   const sendSignal = useCallback(async (toId, kind, payloadObj) => {
     try {
       await fetch(`/api/rooms/${room.id}/signal`, {
@@ -282,16 +518,29 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     }
     remoteStreamsRef.current.delete(peerId);
     pendingIceRef.current.delete(peerId);
+    detachAnalyser(peerId);
     setRemotePeerIds((prev) => prev.filter((id) => id !== peerId));
+    setPeerStates((prev) => {
+      const cp = { ...prev };
+      delete cp[peerId];
+      return cp;
+    });
+  }, [detachAnalyser]);
+
+  const setPeerState = useCallback((peerId, state) => {
+    setPeerStates((prev) => (prev[peerId] === state ? prev : { ...prev, [peerId]: state }));
   }, []);
 
   const ensurePeer = useCallback((peerId) => {
     if (peersRef.current.has(peerId)) return peersRef.current.get(peerId);
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
+    setPeerState(peerId, "connecting");
 
     const local = localStreamRef.current;
     if (local) {
-      local.getTracks().forEach((tr) => pc.addTrack(tr, local));
+      local.getAudioTracks().forEach((tr) => {
+        try { pc.addTrack(tr, local); } catch {}
+      });
     }
 
     pc.onicecandidate = (ev) => {
@@ -301,67 +550,147 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     pc.ontrack = (ev) => {
       const stream = ev.streams?.[0] || new MediaStream([ev.track]);
       remoteStreamsRef.current.set(peerId, stream);
+      attachAnalyser(peerId, stream);
       const el = audioElsRef.current.get(peerId);
-      if (el && el.srcObject !== stream) {
-        el.srcObject = stream;
-        el.play().catch(() => {});
-      }
+      if (el) tryPlayAudioEl(el, stream);
       setRemotePeerIds((prev) => (prev.includes(peerId) ? prev : [...prev, peerId]));
+      setPeerState(peerId, "connected");
     };
 
-    pc.onconnectionstatechange = () => {
-      if (["failed", "closed"].includes(pc.connectionState)) {
+    const handleState = () => {
+      const st = pc.connectionState || pc.iceConnectionState;
+      if (st === "connected" || st === "completed") {
+        setPeerState(peerId, "connected");
+        setVoiceErr("");
+      } else if (st === "connecting" || st === "checking" || st === "new") {
+        setPeerState(peerId, "connecting");
+      } else if (st === "disconnected") {
+        setPeerState(peerId, "disconnected");
+        // Try ICE restart after brief grace
+        setTimeout(async () => {
+          if (peersRef.current.get(peerId) !== pc) return;
+          if (["disconnected", "failed"].includes(pc.iceConnectionState) && me.id < peerId) {
+            try {
+              const offer = await pc.createOffer({ iceRestart: true });
+              await pc.setLocalDescription(offer);
+              await sendSignal(peerId, "offer", offer);
+            } catch {}
+          }
+        }, 3000);
+      } else if (st === "failed") {
+        setPeerState(peerId, "failed");
+        if (me.id < peerId) {
+          pc.createOffer({ iceRestart: true })
+            .then((offer) => pc.setLocalDescription(offer).then(() => sendSignal(peerId, "offer", offer)))
+            .catch(() => {});
+        }
+      } else if (st === "closed") {
         closePeer(peerId);
       }
     };
+    pc.onconnectionstatechange = handleState;
+    pc.oniceconnectionstatechange = handleState;
 
     peersRef.current.set(peerId, pc);
     return pc;
-  }, [sendSignal, closePeer]);
+  }, [sendSignal, closePeer, attachAnalyser, tryPlayAudioEl, setPeerState, me.id]);
 
   const leaveVoice = useCallback(() => {
     inVoiceRef.current = false;
     setInVoice(false);
     setVoiceStatus("");
+    setAutoplayBlocked(false);
+    if (typeof window !== "undefined") window.__scarfInVoice = false;
     peersRef.current.forEach((pc) => {
       try { pc.close(); } catch {}
     });
     peersRef.current.clear();
     remoteStreamsRef.current.clear();
     pendingIceRef.current.clear();
+    analyserMapRef.current.forEach((_, uid) => detachAnalyser(uid));
     setRemotePeerIds([]);
+    setPeerStates({});
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((tr) => tr.stop());
       localStreamRef.current = null;
     }
-    fetch(`/api/rooms/${room.id}?inVoice=0&muted=0`, { cache: "no-store" }).catch(() => {});
-  }, [room.id]);
+    fetch(`/api/rooms/${room.id}?inVoice=0&muted=0`, { cache: "no-store", keepalive: true }).catch(() => {});
+  }, [room.id, detachAnalyser]);
 
   const joinVoice = useCallback(async () => {
     setVoiceErr("");
+    unlockAudioContext(); // Must run inside user click gesture!
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setVoiceErr("المتصفح لا يدعم المكالمة الصوتية هنا — افتح الموقع من Chrome/Safari عبر HTTPS.");
+      setVoiceErr("المتصفح لا يدعم المكالمة الصوتية هنا — افتح الموقع من Chrome أو Safari عبر HTTPS.");
       return;
     }
-    setVoiceStatus("جاري فتح المايك...");
+    setVoiceStatus("جاري فتح المايكروفون...");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false,
-      });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false,
+        });
+      } catch (constraintErr) {
+        // Fallback for older Android/headset drivers that reject detailed audio constraints
+        if (constraintErr?.name === "OverconstrainedError" || constraintErr?.name === "TypeError") {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        } else {
+          throw constraintErr;
+        }
+      }
+
+      const audioTrack = stream.getAudioTracks()[0];
+      if (!audioTrack || audioTrack.readyState !== "live") {
+        throw new Error("no-track");
+      }
+
       localStreamRef.current = stream;
-      signalCursorRef.current = Date.now() - 5000;
+      attachAnalyser(me.id, stream);
       inVoiceRef.current = true;
       mutedRef.current = false;
       setMuted(false);
       setInVoice(true);
       setVoiceStatus("متصل بالمكالمة");
+      if (typeof window !== "undefined") window.__scarfInVoice = true;
+      playRoomSound("tick", 0.35);
+
       await fetch(`/api/rooms/${room.id}?inVoice=1&muted=0`, { cache: "no-store" }).catch(() => {});
-    } catch {
+      pollRoomNowRef.current?.();
+      pollSignalNowRef.current?.();
+    } catch (err) {
       setVoiceStatus("");
-      setVoiceErr("تعذر الوصول للمايكروفون — اسمح بصلاحية المايك من المتصفح وجرب تاني.");
+      if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+        setVoiceErr("تم رفض صلاحية المايكروفون — اسمح بالمايك من إعدادات المتصفح واضغط تاني.");
+      } else if (err?.name === "NotFoundError" || err?.name === "DevicesNotFoundError") {
+        setVoiceErr("مفيش مايكروفون متصل بالجهاز.");
+      } else {
+        setVoiceErr("تعذر تشغيل المايكروفون — جرّب إعادة تحميل الصفحة أو استخدام الفويس نوت في الشات.");
+      }
     }
-  }, [room.id]);
+  }, [room.id, me.id, attachAnalyser]);
+
+  const reconnectVoice = useCallback(async () => {
+    unlockRemoteAudios();
+    setVoiceErr("");
+    setVoiceStatus("جاري إعادة ربط الصوت...");
+    // Close existing peer connections and rebuild cleanly
+    [...peersRef.current.keys()].forEach((pid) => closePeer(pid));
+    const others = members.filter((m) => m.inVoice && m.userId !== me.id).map((m) => m.userId);
+    for (const pid of others) {
+      if (me.id < pid) {
+        const pc = ensurePeer(pid);
+        try {
+          const offer = await pc.createOffer({ iceRestart: true });
+          await pc.setLocalDescription(offer);
+          await sendSignal(pid, "offer", offer);
+        } catch {}
+      }
+    }
+    setVoiceStatus("متصل بالمكالمة");
+    pollSignalNowRef.current?.();
+  }, [unlockRemoteAudios, closePeer, members, me.id, ensurePeer, sendSignal]);
 
   const toggleMute = useCallback(() => {
     const next = !mutedRef.current;
@@ -380,12 +709,9 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     remotePeerIds.forEach((peerId) => {
       const el = audioElsRef.current.get(peerId);
       const stream = remoteStreamsRef.current.get(peerId);
-      if (el && stream && el.srcObject !== stream) {
-        el.srcObject = stream;
-        el.play().catch(() => {});
-      }
+      if (el && stream) tryPlayAudioEl(el, stream);
     });
-  }, [remotePeerIds]);
+  }, [remotePeerIds, tryPlayAudioEl]);
 
   // Connect to peers currently in voice (deterministic initiator: me.id < peer.userId)
   useEffect(() => {
@@ -411,23 +737,33 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     });
   }, [inVoice, members, me.id, ensurePeer, closePeer, sendSignal]);
 
-  // Poll WebRTC signals every 1.2s while in voice
+  // Poll WebRTC signals every 900ms while in voice (NO clock-skew `since` filter!)
   useEffect(() => {
     if (!inVoice) return;
     let alive = true;
+    let running = false;
+
     const tick = async () => {
+      if (!alive || running) return;
+      running = true;
       try {
-        const r = await fetch(`/api/rooms/${room.id}/signal?since=${signalCursorRef.current}`, { cache: "no-store" });
+        const r = await fetch(`/api/rooms/${room.id}/signal`, { cache: "no-store" });
         if (!alive || !r.ok) return;
         const j = await r.json();
-        if (j.ts) signalCursorRef.current = j.ts - 1000;
         for (const sig of j.signals || []) {
           if (!sig?.fromId || !sig?.payload) continue;
           let data;
           try { data = JSON.parse(sig.payload); } catch { continue; }
           const pc = ensurePeer(sig.fromId);
+          const isPolite = me.id > sig.fromId;
+
           if (sig.kind === "offer") {
             try {
+              const offerCollision = pc.signalingState !== "stable";
+              if (offerCollision) {
+                if (!isPolite) continue; // impolite peer ignores colliding offer
+                await pc.setLocalDescription({ type: "rollback" }).catch(() => {});
+              }
               await pc.setRemoteDescription(new RTCSessionDescription(data));
               const q = pendingIceRef.current.get(sig.fromId) || [];
               pendingIceRef.current.delete(sig.fromId);
@@ -440,11 +776,13 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
             } catch {}
           } else if (sig.kind === "answer") {
             try {
-              await pc.setRemoteDescription(new RTCSessionDescription(data));
-              const q = pendingIceRef.current.get(sig.fromId) || [];
-              pendingIceRef.current.delete(sig.fromId);
-              for (const c of q) {
-                try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch {}
+              if (pc.signalingState === "have-local-offer") {
+                await pc.setRemoteDescription(new RTCSessionDescription(data));
+                const q = pendingIceRef.current.get(sig.fromId) || [];
+                pendingIceRef.current.delete(sig.fromId);
+                for (const c of q) {
+                  try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch {}
+                }
               }
             } catch {}
           } else if (sig.kind === "ice") {
@@ -454,33 +792,48 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
               } else {
                 const q = pendingIceRef.current.get(sig.fromId) || [];
                 q.push(data);
-                pendingIceRef.current.set(sig.fromId, q.slice(-30));
+                pendingIceRef.current.set(sig.fromId, q.slice(-40));
               }
             } catch {}
           }
         }
-      } catch {}
+      } catch {} finally {
+        running = false;
+      }
     };
+
+    pollSignalNowRef.current = tick;
     tick();
-    const timer = setInterval(tick, 1200);
+    const timer = setInterval(tick, 900);
     return () => {
       alive = false;
+      pollSignalNowRef.current = null;
       clearInterval(timer);
     };
-  }, [inVoice, room.id, ensurePeer, sendSignal]);
+  }, [inVoice, room.id, me.id, ensurePeer, sendSignal]);
 
-  // Cleanup voice call on unmount
+  // Clean up on tab close / unmount
   useEffect(() => {
-    return () => {
+    const onPageHide = () => {
       if (inVoiceRef.current) {
+        fetch(`/api/rooms/${room.id}?inVoice=0&muted=0`, { cache: "no-store", keepalive: true }).catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+      if (recTimerRef.current) clearInterval(recTimerRef.current);
+      if (inVoiceRef.current) {
+        if (typeof window !== "undefined") window.__scarfInVoice = false;
         peersRef.current.forEach((pc) => { try { pc.close(); } catch {} });
         if (localStreamRef.current) localStreamRef.current.getTracks().forEach((tr) => tr.stop());
-        fetch(`/api/rooms/${room.id}?inVoice=0&muted=0`, { cache: "no-store" }).catch(() => {});
+        fetch(`/api/rooms/${room.id}?inVoice=0&muted=0`, { cache: "no-store", keepalive: true }).catch(() => {});
       }
     };
   }, [room.id]);
 
-  // ================= Actions =================
+  // ================= Chat, Voice Notes, Soundboard & Controls =================
   async function sendChat(e) {
     e?.preventDefault();
     const txt = chatText.trim();
@@ -516,9 +869,85 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     } catch {}
   }
 
+  // Record & send short voice note (max 9s, works on ALL mobile networks!)
+  async function startVoiceNote() {
+    setRecErr("");
+    unlockAudioContext();
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setRecErr("التسجيل الصوتي غير مدعوم على هذا المتصفح.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+        ? "audio/mp4"
+        : "";
+      const mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(stream);
+      recChunksRef.current = [];
+      mediaRecRef.current = mr;
+
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recChunksRef.current.push(ev.data);
+      };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(recChunksRef.current, { type: mr.mimeType || "audio/webm" });
+        if (blob.size < 400) return;
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          const dataUrl = String(reader.result || "");
+          if (dataUrl.length > 255000) {
+            setRecErr("التسجيل طويل شوية — سجّل رسالة أقصر (أقل من 9 ثوانٍ).");
+            return;
+          }
+          const r = await fetch(`/api/rooms/${room.id}/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "voice", audio: dataUrl }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.message) {
+            setMessages((prev) => [...prev, j.message]);
+          } else {
+            setRecErr(j.error || "تعذر إرسال الرسالة الصوتية");
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      mr.start();
+      setRecording(true);
+      setRecSec(0);
+      recTimerRef.current = setInterval(() => {
+        setRecSec((prev) => {
+          if (prev + 1 >= 9) {
+            stopVoiceNote();
+            return 9;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    } catch {
+      setRecErr("اسمح بصلاحية المايكروفون لتسجيل رسالة صوتية.");
+    }
+  }
+
+  function stopVoiceNote() {
+    if (recTimerRef.current) {
+      clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
+    }
+    setRecording(false);
+    if (mediaRecRef.current && mediaRecRef.current.state !== "inactive") {
+      try { mediaRecRef.current.stop(); } catch {}
+    }
+  }
+
   async function sendEmoji(emoji) {
     const tempId = `local-${Date.now()}-${Math.random()}`;
-    spawnEmojis([{ id: tempId, emoji, userName: me.name }]);
+    handleRoomEvents([{ id: tempId, emoji, userName: me.name }]);
     try {
       const r = await fetch(`/api/rooms/${room.id}/chat`, {
         method: "POST",
@@ -530,6 +959,59 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
         if (j.reaction?.id) seenReactionsRef.current.add(j.reaction.id);
       }
     } catch {}
+  }
+
+  async function sendSound(soundKey) {
+    unlockAudioContext();
+    const tempId = `local-sfx-${Date.now()}-${Math.random()}`;
+    handleRoomEvents([{ id: tempId, emoji: soundKey, userName: me.name }]);
+    try {
+      const r = await fetch(`/api/rooms/${room.id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "sfx", sound: soundKey }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        if (j.reaction?.id) seenReactionsRef.current.add(j.reaction.id);
+      }
+    } catch {}
+  }
+
+  async function sendCtrlEvent(event) {
+    unlockAudioContext();
+    const tempId = `local-ctrl-${Date.now()}`;
+    handleRoomEvents([{ id: tempId, emoji: event, userName: me.name }]);
+    try {
+      const r = await fetch(`/api/rooms/${room.id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "ctrl", event }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        if (j.reaction?.id) seenReactionsRef.current.add(j.reaction.id);
+      }
+    } catch {}
+  }
+
+  async function savePinNote(e) {
+    e?.preventDefault();
+    setPinBusy(true);
+    try {
+      const r = await fetch(`/api/rooms/${room.id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "pin", text: pinDraft.trim() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setRoom((prev) => ({ ...prev, pinnedNote: j.pinnedNote || null }));
+        setHostMsg(j.pinnedNote ? "✓ تم تثبيت الرسالة فوق الشات" : "✓ تم إزالة الرسالة المثبتة");
+      }
+    } finally {
+      setPinBusy(false);
+    }
   }
 
   async function createPoll(e) {
@@ -584,6 +1066,27 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     }
   }
 
+  async function nudgeOffline() {
+    if (nudgeBusy) return;
+    setNudgeBusy(true);
+    setInviteMsg("");
+    try {
+      const r = await fetch(`/api/rooms/${room.id}/invite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "nudge" }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setInviteMsg(j.nudged > 0 ? `🔔 تم إرسال تذكير لـ ${j.nudged} عضو غير متصل` : j.message || "كل المدعوين أونلاين!");
+      } else {
+        setInviteMsg(j.error || "تعذر الإرسال");
+      }
+    } finally {
+      setNudgeBusy(false);
+    }
+  }
+
   async function kickMember(userId, name) {
     const ok = await confirm({
       title: "إخراج عضو من الغرفة",
@@ -594,6 +1097,43 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     if (!ok) return;
     const r = await fetch(`/api/rooms/${room.id}/invite?userId=${encodeURIComponent(userId)}`, { method: "DELETE" });
     if (r.ok) setMembers((prev) => prev.filter((m) => m.userId !== userId));
+  }
+
+  async function toggleRoomLock() {
+    const nextPrivacy = room.privacy === "invite" ? "public" : "invite";
+    const r = await fetch(`/api/rooms/${room.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ privacy: nextPrivacy }),
+    });
+    if (r.ok) {
+      setRoom((prev) => ({ ...prev, privacy: nextPrivacy }));
+      setEditPrivacy(nextPrivacy);
+      setHostMsg(nextPrivacy === "invite" ? "🔒 تم قفل الغرفة ضد دخول أي شخص جديد" : "🔓 تم فتح الغرفة للجميع");
+    }
+  }
+
+  async function toggleRoomClosed() {
+    const closing = !room.closed;
+    if (closing) {
+      const ok = await confirm({
+        title: "إغلاق الغرفة (إنهاء السهرة)",
+        message: `عايز تقفل غرفة «${room.title}» دلوقتي؟ الأعضاء هيخرجوا وتقدر تعيد فتحها تاني في أي وقت.`,
+        confirmText: "🌙 إغلاق الغرفة",
+        danger: true,
+      });
+      if (!ok) return;
+      if (inVoiceRef.current) leaveVoice();
+    }
+    const r = await fetch(`/api/rooms/${room.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ closed: closing }),
+    });
+    if (r.ok) {
+      setRoom((prev) => ({ ...prev, closed: closing, isPlaying: false }));
+      setHostMsg(closing ? "🌙 تم إغلاق الغرفة بنجاح" : "🔓 تم إعادة فتح الغرفة!");
+    }
   }
 
   async function saveSettings(e) {
@@ -609,7 +1149,12 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
       }),
     });
     const j = await r.json().catch(() => ({}));
-    setHostMsg(r.ok ? "✓ تم حفظ إعدادات الغرفة" : j.error || "تعذر الحفظ");
+    if (r.ok) {
+      setRoom((prev) => ({ ...prev, title: editTitle.trim(), privacy: editPrivacy, allowGuestCtrl: editGuestCtrl }));
+      setHostMsg("✓ تم حفظ إعدادات الغرفة");
+    } else {
+      setHostMsg(j.error || "تعذر الحفظ");
+    }
   }
 
   async function switchEpisode() {
@@ -650,8 +1195,8 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
 
   async function deleteRoom() {
     const ok = await confirm({
-      title: "إغلاق وحذف الغرفة",
-      message: `متأكد إنك عايز تحذف غرفة «${room.title}» وتنهي السهرة للجميع؟`,
+      title: "حذف الغرفة نهائيًا",
+      message: `متأكد إنك عايز تحذف غرفة «${room.title}» نهائيًا من الموقع؟`,
       confirmText: "متابعة",
       danger: true,
       doubleConfirm: true,
@@ -685,20 +1230,27 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     );
   }
 
+  const connectedPeerCount = otherVoicePeers.filter((p) => peerStates[p.userId] === "connected").length;
+  const failedPeerCount = otherVoicePeers.filter((p) => peerStates[p.userId] === "failed").length;
+
   return (
-    <div className="room-page">
-      {/* Hidden audio elements for WebRTC peers */}
-      <div style={{ display: "none" }} aria-hidden="true">
+    <div className={"room-page" + (cinemaMode ? " cinema" : "")}>
+      {/* Cinema lights-out backdrop */}
+      {cinemaMode && <div className="room-cinema-dim" onClick={() => setCinemaMode(false)} />}
+
+      {/* Off-screen accessible audio elements (NOT display:none so mobile browsers play audio reliably!) */}
+      <div className="room-audio-sink" aria-hidden="true">
         {remotePeerIds.map((pid) => (
           <audio
             key={pid}
             autoPlay
             playsInline
+            muted={false}
             ref={(el) => {
               if (el) {
                 audioElsRef.current.set(pid, el);
                 const stream = remoteStreamsRef.current.get(pid);
-                if (stream && el.srcObject !== stream) el.srcObject = stream;
+                if (stream) tryPlayAudioEl(el, stream);
               } else {
                 audioElsRef.current.delete(pid);
               }
@@ -706,6 +1258,22 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
           />
         ))}
       </div>
+
+      {/* Closed Room Host Banner */}
+      {room.closed && (me.isHost || me.isAdmin) && (
+        <div className="box room-closed-banner">
+          <div>
+            <b>🌙 الغرفة مغلقة حاليًا</b>
+            <span className="hint" style={{ display: "block", fontSize: 12 }}>
+              لا يمكن للأعضاء الدخول الآن. تقدر تعيد فتح الغرفة وتكمل السهرة أو تحذفها نهائيًا.
+            </span>
+          </div>
+          <div className="row" style={{ margin: 0, gap: 6 }}>
+            <button type="button" className="btn c s" onClick={toggleRoomClosed}>🔓 إعادة فتح الغرفة</button>
+            <button type="button" className="btn s" style={{ background: "#7f1d1d", color: "#fff" }} onClick={deleteRoom}>🗑️ حذف نهائي</button>
+          </div>
+        </div>
+      )}
 
       {/* Top Room Header */}
       <div className="box room-header">
@@ -725,13 +1293,36 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
         </div>
 
         <div className="row" style={{ margin: 0, gap: 6, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={"btn s " + (cinemaMode ? "c" : "g")}
+            onClick={() => setCinemaMode((v) => !v)}
+            title="وضع السينما"
+          >
+            {cinemaMode ? "💡 تشغيل الأنوار" : "🎬 وضع السينما"}
+          </button>
           <button type="button" className="btn g s" onClick={copyLink}>
-            {copiedLink ? "✓ تم النسخ" : "🔗 نسخ رابط الدعوة"}
+            {copiedLink ? "✓ تم النسخ" : "🔗 نسخ رابط"}
           </button>
           {(me.isHost || me.isAdmin) && (
-            <button type="button" className="btn c s" onClick={() => setTab("members")}>
-              📨 دعوة أصحاب
-            </button>
+            <>
+              <button
+                type="button"
+                className={"btn s " + (room.privacy === "invite" ? "c" : "g")}
+                onClick={toggleRoomLock}
+                title={room.privacy === "invite" ? "اضغط لفتح الغرفة للجميع" : "قفل الغرفة ضد دخول جدد"}
+              >
+                {room.privacy === "invite" ? "🔓 فتح للجميع" : "🔒 قفل الدخول"}
+              </button>
+              <button
+                type="button"
+                className="btn s"
+                style={{ background: room.closed ? "#065f46" : "#7f1d1d", color: "#fff", border: "1px solid #ffffff26" }}
+                onClick={toggleRoomClosed}
+              >
+                {room.closed ? "🔓 فتح الروم" : "🌙 قفل الروم"}
+              </button>
+            </>
           )}
           <Link href="/rooms" className="btn g s">← الغرف</Link>
         </div>
@@ -739,36 +1330,74 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
 
       {/* Live WebRTC Voice Call Bar */}
       <div className={"box room-voice-bar" + (inVoice ? " active" : "")}>
-        <div className="row" style={{ margin: 0, gap: 10, flex: 1, minWidth: 0 }}>
-          <span className={"room-voice-dot" + (inVoice ? " on" : "")}>{inVoice ? "🎙" : "🎧"}</span>
-          <div style={{ minWidth: 0 }}>
+        <div className="row" style={{ margin: 0, gap: 10, flex: 1, minWidth: 220 }}>
+          <span className={"room-voice-dot" + (inVoice ? " on" : "") + (speakingMap[me.id] ? " speaking" : "")}>
+            {inVoice ? (muted ? "🔇" : "🎙") : "🎧"}
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
             <b style={{ fontSize: 13.5, display: "block" }}>
-              {inVoice ? (muted ? "أنت في المكالمة (المايك مكتوم)" : "أنت الآن في المكالمة الصوتية") : "المكالمة الصوتية للغرفة"}
+              {inVoice
+                ? muted
+                  ? "أنت في المكالمة (المايك مكتوم)"
+                  : otherVoicePeers.length === 0
+                  ? "أنت وحدك في المكالمة — خلي صحابك ينضموا"
+                  : connectedPeerCount > 0
+                  ? `متصل صوتيًا مع ${connectedPeerCount} / ${otherVoicePeers.length} ✓`
+                  : "جاري ربط الصوت مع الأعضاء..."
+                : "المكالمة الصوتية للغرفة"}
             </b>
-            <span className="hint" style={{ fontSize: 11.5 }}>
+            <span className="hint" style={{ fontSize: 11.5, display: "block" }}>
               {voiceErr ? (
                 <span style={{ color: "#ff8ab3" }}>{voiceErr}</span>
+              ) : failedPeerCount > 0 ? (
+                <span style={{ color: "#fbbf24" }}>
+                  ⚠️ الشبكة مانعة الاتصال المباشر{hasTurn ? "" : " (جرّب نفس الواي فاي أو ابعت فويس نوت في الشات 🎤)"}
+                </span>
               ) : voiceMembers.length > 0 ? (
-                `متصل الآن: ${voiceMembers.map((m) => `${m.name}${m.muted ? " 🔇" : ""}`).join("، ")}`
+                voiceMembers
+                  .map((m) => {
+                    const st = m.userId !== me.id && inVoice ? PEER_STATE_META[peerStates[m.userId]] : null;
+                    return `${m.name}${m.muted ? " 🔇" : ""}${st ? ` (${st.label})` : ""}`;
+                  })
+                  .join(" • ")
               ) : (
-                voiceStatus || "انضم للمكالمة واتكلم مع أصحابك لايف وأنتوا بتتفرجوا"
+                voiceStatus || "انضم للمكالمة واتكلم لايف مع أصحابك — وفيه كمان فويس نوت في الشات!"
               )}
             </span>
+
+            {/* Live Mic Level Meter */}
+            {inVoice && (
+              <div className="room-mic-meter" title="مستوى المايكروفون المباشر">
+                <span className="rmm-lbl">{muted ? "مكتوم" : "المايك"}</span>
+                <div className="rmm-track">
+                  <div className="rmm-fill" style={{ width: `${micLevel}%` }} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         {voiceMembers.length > 0 && (
           <div className="room-voice-avs">
-            {voiceMembers.slice(0, 6).map((vm) => (
-              <div key={vm.userId} className={"room-voice-av" + (vm.muted ? " muted" : "")} title={vm.name}>
-                <AvatarFrame src={vm.photo} name={vm.name} frameKey={vm.frameStyle} size={32} />
-                <span className="rv-mic">{vm.muted ? "🔇" : "🎙"}</span>
-              </div>
-            ))}
+            {voiceMembers.slice(0, 6).map((vm) => {
+              const speaking = Boolean(speakingMap[vm.userId]);
+              const st = vm.userId !== me.id && inVoice ? PEER_STATE_META[peerStates[vm.userId]] : null;
+              return (
+                <div
+                  key={vm.userId}
+                  className={"room-voice-av" + (vm.muted ? " muted" : "") + (speaking ? " speaking" : "")}
+                  title={`${vm.name}${st ? ` — ${st.label}` : ""}`}
+                >
+                  <AvatarFrame src={vm.photo} name={vm.name} frameKey={vm.frameStyle} size={34} />
+                  <span className="rv-mic">{vm.muted ? "🔇" : "🎙"}</span>
+                  {st && <span className="rv-st-dot" style={{ background: st.color }} />}
+                </div>
+              );
+            })}
           </div>
         )}
 
-        <div className="row" style={{ margin: 0, gap: 6 }}>
+        <div className="row" style={{ margin: 0, gap: 6, flexWrap: "wrap" }}>
           {!inVoice ? (
             <button type="button" className="btn p s" onClick={joinVoice}>
               📞 انضم للمكالمة
@@ -776,7 +1405,15 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
           ) : (
             <>
               <button type="button" className={"btn s " + (muted ? "g" : "c")} onClick={toggleMute}>
-                {muted ? "🔇 فتح المايك" : "🎙 كتم المايك"}
+                {muted ? "🔇 فتح المايك" : "🎙 كتم"}
+              </button>
+              <button
+                type="button"
+                className="btn g s"
+                onClick={() => setShowVoiceTools((v) => !v)}
+                title="إعدادات الصوت وإعادة الربط"
+              >
+                🎚️
               </button>
               <button type="button" className="btn s" style={{ background: "#e11d48", color: "#fff" }} onClick={leaveVoice}>
                 📵 إنهاء
@@ -785,6 +1422,82 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
           )}
         </div>
       </div>
+
+      {/* Autoplay Blocked Banner (Mobile Chrome/Safari unlock button!) */}
+      {autoplayBlocked && inVoice && (
+        <button type="button" className="room-unlock-audio" onClick={unlockRemoteAudios}>
+          🔇 المتصفح كتم صوت المكالمة تلقائيًا — اضغط هنا فورًا لتشغيل صوت أصحابك!
+        </button>
+      )}
+
+      {/* Voice Tools / Volume / Diagnostics Strip */}
+      {inVoice && showVoiceTools && (
+        <div className="box room-voice-tools">
+          <div className="row" style={{ margin: 0, gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <label className="row" style={{ margin: 0, gap: 8, flex: 1, minWidth: 180 }}>
+              <span style={{ fontSize: 12.5, whiteSpace: "nowrap" }}>🔊 صوت المكالمة: {Math.round(speakerVol * 100)}%</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={speakerVol}
+                onChange={(e) => setSpeakerVol(Number(e.target.value))}
+                style={{ flex: 1 }}
+              />
+            </label>
+            <button type="button" className="btn g s" onClick={() => { unlockAudioContext(); playRoomSound("sfx:horn", speakerVol); }}>
+              🔔 تجربة السماعة
+            </button>
+            <button type="button" className="btn c s" onClick={reconnectVoice}>
+              🔄 إعادة ربط الصوت
+            </button>
+          </div>
+          {otherVoicePeers.length > 0 && (
+            <div className="room-peer-diag">
+              {otherVoicePeers.map((p) => {
+                const st = PEER_STATE_META[peerStates[p.userId] || "connecting"];
+                return (
+                  <span key={p.userId} className="tag" style={{ fontSize: 11, borderColor: st.color }}>
+                    <span style={{ color: st.color }}>●</span> {p.name}: {st.label}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Ready Check Banner */}
+      {readyBanner && (
+        <div className="box room-ready-banner">
+          <span>🎯 <b>فحص الجاهزية!</b> كل الناس جاهزة نبدأ المشاهدة؟</span>
+          <div className="row" style={{ margin: 0, gap: 6 }}>
+            <button
+              type="button"
+              className="btn ok s"
+              style={{ background: "#16a34a", color: "#fff" }}
+              onClick={() => {
+                setReadyBanner(false);
+                sendQuickAction("✅ أنا جاهز! يلا نبدأ!");
+                sendSound("sfx:hype");
+              }}
+            >
+              ✅ أنا جاهز!
+            </button>
+            <button
+              type="button"
+              className="btn g s"
+              onClick={() => {
+                setReadyBanner(false);
+                sendQuickAction("✋ ثانية واحدة مش جاهز لسه");
+              }}
+            >
+              ✋ ثانية واحدة
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main 2-Column Room Stage */}
       <div className="room-layout">
@@ -820,6 +1533,22 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
               />
             )}
 
+            {/* 3..2..1..GO Anime Countdown Overlay */}
+            {countdown !== null && (
+              <div className="room-countdown-ov" aria-live="assertive">
+                <span key={String(countdown)} className="room-countdown-num">{countdown}</span>
+              </div>
+            )}
+
+            {/* SFX Toast Pill */}
+            {sfxToast && (
+              <div className="room-sfx-toast">
+                <span>{sfxToast.icon}</span>
+                <b>{sfxToast.label}</b>
+                {sfxToast.by && <small>({sfxToast.by})</small>}
+              </div>
+            )}
+
             {/* Floating Live Emoji Overlay */}
             <div className="room-emoji-layer" aria-hidden="true">
               {floatingEmojis.map((fe) => (
@@ -835,7 +1564,7 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
             </div>
           </div>
 
-          {/* Reaction & Sync Controls Bar */}
+          {/* Reaction, Soundboard & Sync Controls Bar */}
           <div className="box room-controls-bar">
             <div className="room-emoji-bar">
               {ROOM_EMOJIS.map((em) => (
@@ -851,26 +1580,52 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
               ))}
             </div>
 
-            <div className="row" style={{ margin: 0, gap: 6, flexWrap: "wrap", justifyContent: "space-between", marginTop: 8 }}>
+            {/* Live Soundboard Strip */}
+            <div className="room-sfx-bar">
+              <span className="hint" style={{ fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>🔊 مؤثرات صوتية:</span>
+              {ROOM_SOUNDS.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  className="room-sfx-btn"
+                  onClick={() => sendSound(s.key)}
+                  title={`شغّل ${s.label} للجميع`}
+                >
+                  <span>{s.icon}</span>
+                  <small>{s.label}</small>
+                </button>
+              ))}
+            </div>
+
+            <div className="row" style={{ margin: "8px 0 0", gap: 6, flexWrap: "wrap", justifyContent: "space-between" }}>
               <div className="row" style={{ margin: 0, gap: 6, flexWrap: "wrap" }}>
+                {canControl && (
+                  <button type="button" className="btn c s" onClick={() => sendCtrlEvent("ctrl:countdown")}>
+                    ⏱️ عدّاد 3-2-1
+                  </button>
+                )}
+                <button type="button" className="btn g s" onClick={() => sendCtrlEvent("ctrl:ready")}>
+                  🎯 جاهزين؟
+                </button>
+                {!embedSrc && (
+                  <button
+                    type="button"
+                    className={"btn s " + (syncDrift > 3 ? "p" : "g")}
+                    onClick={() => syncVideoToRoom(room, true)}
+                    title="مزامنة الفيديو على نفس ثانية الغرفة"
+                  >
+                    {syncDrift > 3 ? `🔄 مزامنة (فرق ${syncDrift}ث)` : "✓ متزامن"}
+                  </button>
+                )}
                 <button type="button" className="btn g s" onClick={() => sendQuickAction("✋ ثانية واحدة، استنوني!")}>
                   ✋ استنوني
-                </button>
-                <button type="button" className="btn g s" onClick={() => sendQuickAction("🔥 يلا نبدأ التشغيل!")}>
-                  🔥 يلا نبدأ
                 </button>
                 <button type="button" className="btn g s" onClick={() => sendQuickAction("☕ فاصل سريع دقيقتين")}>
                   ☕ فاصل
                 </button>
-                <button type="button" className="btn g s" onClick={() => sendQuickAction("👏 المشهد ده أسطوري!")}>
-                  👏 أسطوري
-                </button>
               </div>
               <span className="hint" style={{ fontSize: 11.5 }}>
-                {canControl
-                  ? `👑 أنت متحكم بالتشغيل • ${fmtTime(room.currentTime)}`
-                  : `🔒 تحكم صاحب الغرفة • ${fmtTime(room.currentTime)}`}
-                {embedSrc && " • (فيديو مضمّن)"}
+                {canControl ? `👑 متحكم • ${fmtTime(room.currentTime)}` : `🔒 تحكم المضيف • ${fmtTime(room.currentTime)}`}
               </span>
             </div>
           </div>
@@ -898,10 +1653,16 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
           {/* CHAT TAB */}
           {tab === "chat" && (
             <div className="room-chat-wrap">
+              {room.pinnedNote?.text && (
+                <div className="room-pin-note">
+                  <span>📌 <b>{room.pinnedNote.by}:</b> {room.pinnedNote.text}</span>
+                </div>
+              )}
+
               <div className="room-chat-list">
                 {messages.length === 0 && (
                   <p className="hint" style={{ textAlign: "center", marginTop: 24 }}>
-                    ابدأ الكلام مع أصحابك هنا! 🍿
+                    ابدأ الكلام أو ابعت رسالة صوتية 🎤 لأصحابك هنا!
                   </p>
                 )}
                 {messages.map((m) =>
@@ -916,7 +1677,14 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
                       )}
                       <div className="room-msg-bubble">
                         {m.userId !== me.id && <b className="room-msg-name">{m.userName}</b>}
-                        <p>{m.text}</p>
+                        {m.kind === "voice" ? (
+                          <div className="room-voice-note">
+                            <span style={{ fontSize: 13 }}>🎤</span>
+                            <audio controls src={m.text} preload="none" />
+                          </div>
+                        ) : (
+                          <p>{m.text}</p>
+                        )}
                         <small>
                           {new Date(m.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
                         </small>
@@ -927,14 +1695,25 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
                 <div ref={chatEndRef} />
               </div>
 
+              {recErr && <small style={{ color: "#ff8ab3", fontSize: 11 }}>{recErr}</small>}
+
               <form className="room-chat-form" onSubmit={sendChat}>
+                <button
+                  type="button"
+                  className={"btn s room-rec-btn" + (recording ? " rec" : " g")}
+                  onClick={recording ? stopVoiceNote : startVoiceNote}
+                  title={recording ? "اضغط لإرسال الرسالة الصوتية" : "سجّل رسالة صوتية (حتى 9 ثوانٍ)"}
+                >
+                  {recording ? `⏹ ${recSec}ث` : "🎤"}
+                </button>
                 <input
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
-                  placeholder="اكتب رسالة للغرفة..."
+                  placeholder={recording ? "جاري التسجيل... اضغط ⏹ للإرسال" : "اكتب رسالة للغرفة..."}
                   maxLength={400}
+                  disabled={recording}
                 />
-                <button className="btn p s" disabled={sendingMsg || !chatText.trim()}>
+                <button className="btn p s" disabled={sendingMsg || !chatText.trim() || recording}>
                   إرسال
                 </button>
               </form>
@@ -1028,9 +1807,16 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
                     {copiedCode ? "✓ نُسخ" : room.code}
                   </button>
                 </div>
-                <button type="button" className="btn g s" style={{ width: "100%" }} onClick={copyLink}>
-                  {copiedLink ? "✓ تم نسخ رابط الدعوة" : "🔗 نسخ رابط الدعوة المباشر"}
-                </button>
+                <div className="row" style={{ margin: 0, gap: 6 }}>
+                  <button type="button" className="btn g s" style={{ flex: 1 }} onClick={copyLink}>
+                    {copiedLink ? "✓ تم النسخ" : "🔗 نسخ رابط الدعوة"}
+                  </button>
+                  {(me.isHost || me.isAdmin) && (
+                    <button type="button" className="btn c s" disabled={nudgeBusy} onClick={nudgeOffline} title="تذكير المدعوين غير المتصلين">
+                      {nudgeBusy ? "..." : "🔔 نادِ عليهم"}
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="room-members-list">
@@ -1113,6 +1899,36 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
           {/* HOST CONTROLS TAB */}
           {tab === "ctrl" && (me.isHost || me.isAdmin) && (
             <div className="room-panel-scroll">
+              <form className="room-ctrl-block" onSubmit={savePinNote}>
+                <b style={{ fontSize: 13, display: "block", marginBottom: 4 }}>📌 رسالة مثبتة فوق الشات</b>
+                <input
+                  value={pinDraft}
+                  onChange={(e) => setPinDraft(e.target.value)}
+                  placeholder="مثال: استنوا الساعة 10 هنبدأ!"
+                  maxLength={220}
+                />
+                <div className="row" style={{ margin: "4px 0 0", gap: 6 }}>
+                  <button className="btn c s" style={{ flex: 1 }} disabled={pinBusy}>تثبيت</button>
+                  {room.pinnedNote && (
+                    <button
+                      type="button"
+                      className="btn g s"
+                      disabled={pinBusy}
+                      onClick={() => {
+                        setPinDraft("");
+                        fetch(`/api/rooms/${room.id}/chat`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ type: "pin", text: "" }),
+                        }).then(() => setRoom((p) => ({ ...p, pinnedNote: null })));
+                      }}
+                    >
+                      إزالة
+                    </button>
+                  )}
+                </div>
+              </form>
+
               <div className="room-ctrl-block">
                 <b style={{ fontSize: 13, display: "block", marginBottom: 6 }}>🔄 تغيير الحلقة</b>
                 <select value={switchEpId} onChange={(e) => setSwitchEpId(e.target.value)}>
@@ -1174,10 +1990,19 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
               <button
                 type="button"
                 className="btn s"
-                style={{ width: "100%", marginTop: 8, background: "#7f1d1d", color: "#fff", border: "1px solid #ef4444" }}
+                style={{ width: "100%", background: room.closed ? "#065f46" : "#3b2305", color: "#fff", border: "1px solid #f59e0b" }}
+                onClick={toggleRoomClosed}
+              >
+                {room.closed ? "🔓 إعادة فتح الغرفة" : "🌙 إغلاق الغرفة (إنهاء السهرة)"}
+              </button>
+
+              <button
+                type="button"
+                className="btn s"
+                style={{ width: "100%", background: "#7f1d1d", color: "#fff", border: "1px solid #ef4444" }}
                 onClick={deleteRoom}
               >
-                🗑️ إغلاق وحذف الغرفة
+                🗑️ حذف الغرفة نهائيًا
               </button>
             </div>
           )}

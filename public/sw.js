@@ -1,7 +1,13 @@
 // لا نخزّن صفحات HTML أبدًا (حتى لا تظهر نسخة قديمة). نخزّن الملفات الثابتة فقط + إشعارات Push بالخلفية.
-const C = "scarf-v5";
+const C = "scarf-v6";
 
 self.addEventListener("install", () => self.skipWaiting());
+
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
 
 self.addEventListener("activate", (e) =>
   e.waitUntil(
@@ -9,6 +15,13 @@ self.addEventListener("activate", (e) =>
       .keys()
       .then((k) => Promise.all(k.filter((x) => x !== C).map((x) => caches.delete(x))))
       .then(() => self.clients.claim())
+      .then(() =>
+        self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+          clients.forEach((client) => {
+            try { client.postMessage({ type: "SW_ACTIVATED", cache: C }); } catch {}
+          });
+        })
+      )
   )
 );
 

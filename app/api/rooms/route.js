@@ -38,14 +38,13 @@ export const GET = guard(async (req) => {
 
   const rooms = await db.watchRoom.findMany({
     where: {
-      closed: false,
       OR: [
-        { privacy: "public" },
+        { closed: false, privacy: "public" },
         { hostId: u.id },
-        { members: { some: { userId: u.id } } },
+        { closed: false, members: { some: { userId: u.id } } },
       ],
     },
-    orderBy: { updatedAt: "desc" },
+    orderBy: [{ closed: "asc" }, { updatedAt: "desc" }],
     take: 40,
     include: {
       host: { select: { id: true, name: true, photo: true, frameStyle: true } },
@@ -57,8 +56,8 @@ export const GET = guard(async (req) => {
   const now = Date.now();
   return Response.json(
     rooms.map((r) => {
-      const online = r.members.filter((m) => now - new Date(m.lastSeen).getTime() < 25000).length;
-      const inVoice = r.members.filter((m) => m.inVoice && now - new Date(m.lastSeen).getTime() < 25000).length;
+      const online = r.members.filter((m) => now - new Date(m.lastSeen).getTime() < 35000).length;
+      const inVoice = r.members.filter((m) => m.inVoice && now - new Date(m.lastSeen).getTime() < 35000).length;
       const isHost = r.hostId === u.id;
       const isInvited = r.members.some((m) => m.userId === u.id && m.invited);
       return {
@@ -66,6 +65,7 @@ export const GET = guard(async (req) => {
         code: r.code,
         title: r.title,
         privacy: r.privacy,
+        closed: r.closed,
         allowGuestCtrl: r.allowGuestCtrl,
         videoTitle: r.videoTitle,
         videoPoster: r.videoPoster,

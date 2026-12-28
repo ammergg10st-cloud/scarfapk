@@ -3024,6 +3024,100 @@ video{width:100%;max-height:72vh;background:#000;border-radius:12px}
 }
 .rm-dot.on{background:#4ade80;box-shadow:0 0 8px #4ade80}
 
+/* Enhanced Watch Room features (Voice meter, Audio sink, Soundboard, Countdown, Voice Notes, Cinema mode, Closed rooms) */
+.room-card.closed{opacity:.82;border-style:dashed}
+.room-closed-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:11px 14px;border-color:#f59e0b;
+  background:linear-gradient(135deg,#451a03aa,#171330dd);
+}
+.room-audio-sink{
+  position:fixed;width:1px;height:1px;opacity:.001;pointer-events:none;left:-10px;top:-10px;overflow:hidden;
+}
+.room-unlock-audio{
+  width:100%;padding:11px 14px;border-radius:12px;font-weight:800;font-size:13.5px;cursor:pointer;
+  background:linear-gradient(90deg,#f59e0b,#ef4444);color:#fff;border:1.5px solid #fde68a;
+  box-shadow:0 0 22px #f59e0b66;animation:beat 1.8s ease-in-out infinite;
+}
+.room-voice-dot.speaking{
+  box-shadow:0 0 0 4px #4ade8066,0 0 20px #22c55e!important;transform:scale(1.06);
+}
+.room-voice-av.speaking{
+  filter:drop-shadow(0 0 10px #4ade80);transform:scale(1.08);transition:transform .12s ease;
+}
+.rv-st-dot{
+  position:absolute;top:-2px;inset-inline-start:-2px;width:9px;height:9px;border-radius:50%;
+  border:1.5px solid #09081a;
+}
+.room-mic-meter{
+  display:flex;align-items:center;gap:7px;margin-top:5px;max-width:240px;
+}
+.rmm-lbl{font-size:10px;color:#cbd5e1;white-space:nowrap}
+.rmm-track{
+  flex:1;height:5px;border-radius:99px;background:#ffffff1a;overflow:hidden;
+}
+.rmm-fill{
+  height:100%;border-radius:99px;transition:width .1s linear;
+  background:linear-gradient(90deg,#4ade80,#22d3ee,#facc15);
+}
+.room-voice-tools{
+  padding:10px 14px;border-color:color-mix(in srgb,var(--cyan) 40%,var(--line));
+}
+.room-peer-diag{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+.room-ready-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:10px 14px;border-color:#4ade80;
+  background:linear-gradient(135deg,#064e3baa,#0f172add);
+}
+.room-sfx-bar{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;
+  border-top:1px dashed #ffffff1a;
+}
+.room-sfx-btn{
+  display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;
+  background:#ffffff0d;border:1px solid #ffffff1c;color:#f1f5f9;font-size:11.5px;font-weight:700;
+  cursor:pointer;transition:transform .12s ease,border-color .12s ease,background .12s ease;
+}
+.room-sfx-btn:hover{transform:translateY(-2px);border-color:var(--cyan);background:#00e5ff22}
+.room-sfx-toast{
+  position:absolute;top:12px;inset-inline-start:12px;z-index:10;
+  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  background:#09081add;border:1.5px solid var(--cyan);color:#fff;font-size:12.5px;
+  box-shadow:0 8px 24px #000b;animation:cfmPop .2s ease;
+}
+.room-countdown-ov{
+  position:absolute;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;
+  background:#050514aa;backdrop-filter:blur(4px);pointer-events:none;
+}
+.room-countdown-num{
+  font-size:clamp(64px,13vw,136px);font-weight:900;color:#fff;
+  text-shadow:0 0 36px var(--pink),0 0 68px var(--cyan);
+  animation:cdPop .85s ease forwards;
+}
+@keyframes cdPop{
+  0%{transform:scale(.35);opacity:0}
+  30%{transform:scale(1.18);opacity:1}
+  75%{transform:scale(1);opacity:1}
+  100%{transform:scale(1.4);opacity:0}
+}
+.room-pin-note{
+  padding:6px 10px;border-radius:10px;font-size:11.5px;line-height:1.4;
+  background:linear-gradient(90deg,#7c2d1255,#1e1b4b88);border:1px solid #f59e0b77;color:#fef3c7;
+}
+.room-voice-note{display:flex;align-items:center;gap:6px;min-width:170px}
+.room-voice-note audio{height:30px;max-width:190px;filter:invert(.9) hue-rotate(180deg)}
+.room-rec-btn{min-width:42px;justify-content:center}
+.room-rec-btn.rec{
+  background:#dc2626!important;color:#fff!important;animation:beat 1s ease-in-out infinite;
+}
+
+/* Cinema Lights-Out Mode */
+.room-page.cinema .room-stage-col{position:relative;z-index:90}
+.room-cinema-dim{
+  position:fixed;inset:0;background:#020208e6;z-index:80;backdrop-filter:blur(2px);
+}
+
 /* Receipt Uploader & Charity Note */
 .rcpt-wrap{display:flex;flex-direction:column;gap:4px}
 .rcpt-thumb-wrap{position:relative;width:44px;height:44px;flex-shrink:0}

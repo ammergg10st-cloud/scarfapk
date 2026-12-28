@@ -3,16 +3,18 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AvatarFrame from "./AvatarFrame";
+import { useConfirm } from "./ConfirmProvider";
 import { ROOM_PRIVACY } from "@/lib/rooms.mjs";
 
 const PRIVACY_BADGE = {
   public: { label: "🌍 عامة", cls: "ok" },
   link: { label: "🔗 برابط / كود", cls: "" },
-  invite: { label: "🔒 بدعوة فقط", cls: "gold" },
+  invite: { label: "🔒 مقفولة / بدعوة", cls: "gold" },
 };
 
 export default function RoomsLobby({ me, initialRooms = [], episodes = [], users = [], preselectEp = "" }) {
   const router = useRouter();
+  const { confirm } = useConfirm();
   const [rooms, setRooms] = useState(initialRooms);
   const [showCreate, setShowCreate] = useState(Boolean(preselectEp));
   const [joinCode, setJoinCode] = useState("");
@@ -33,12 +35,16 @@ export default function RoomsLobby({ me, initialRooms = [], episodes = [], users
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [copiedCode, setCopiedCode] = useState("");
+  const [rowBusy, setRowBusy] = useState("");
 
   const filteredUsers = useMemo(() => {
     const q = friendSearch.trim().toLowerCase();
     if (!q) return users;
     return users.filter((u) => (u.name || "").toLowerCase().includes(q));
   }, [users, friendSearch]);
+
+  const activeRooms = useMemo(() => rooms.filter((r) => !r.closed), [rooms]);
+  const closedRooms = useMemo(() => rooms.filter((r) => r.closed), [rooms]);
 
   function toggleInvite(uid) {
     setInviteIds((prev) => (prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]));
@@ -49,6 +55,50 @@ export default function RoomsLobby({ me, initialRooms = [], episodes = [], users
       const r = await fetch("/api/rooms", { cache: "no-store" });
       if (r.ok) setRooms(await r.json());
     } catch {}
+  }
+
+  async function toggleClosed(room) {
+    const closing = !room.closed;
+    if (closing) {
+      const ok = await confirm({
+        title: "إغلاق الغرفة",
+        message: `عايز تقفل غرفة «${room.title}» وتنهي السهرة دلوقتي؟ (تقدر تعيد فتحها تاني في أي وقت)`,
+        confirmText: "🌙 إغلاق الغرفة",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    setRowBusy(room.id);
+    try {
+      const r = await fetch(`/api/rooms/${room.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ closed: closing }),
+      });
+      if (r.ok) {
+        setRooms((prev) => prev.map((x) => (x.id === room.id ? { ...x, closed: closing, isPlaying: false, voiceCount: 0 } : x)));
+      }
+    } finally {
+      setRowBusy("");
+    }
+  }
+
+  async function removeRoom(room) {
+    const ok = await confirm({
+      title: "حذف الغرفة نهائيًا",
+      message: `متأكد إنك عايز تمسح غرفة «${room.title}» نهائيًا؟`,
+      confirmText: "متابعة",
+      danger: true,
+      doubleConfirm: true,
+    });
+    if (!ok) return;
+    setRowBusy(room.id);
+    try {
+      const r = await fetch(`/api/rooms/${room.id}`, { method: "DELETE" });
+      if (r.ok) setRooms((prev) => prev.filter((x) => x.id !== room.id));
+    } finally {
+      setRowBusy("");
+    }
   }
 
   async function joinByCode(e) {
@@ -126,13 +176,13 @@ export default function RoomsLobby({ me, initialRooms = [], episodes = [], users
       <div className="rooms-hero box">
         <div className="rooms-hero-txt">
           <div className="row" style={{ margin: "0 0 6px", gap: 8 }}>
-            <span className="tag ok">🎙 مكالمة صوتية مباشرة</span>
+            <span className="tag ok">🎙 مكالمة صوتية + فويس نوت</span>
             <span className="tag gold">🍿 مشاهدة متزامنة</span>
           </div>
           <h1 style={{ margin: "0 0 6px", fontSize: 24 }}>غرف المشاهدة مع أصحابك</h1>
           <p className="hint" style={{ margin: 0, maxWidth: 620 }}>
             اعمل غرفة خاصة أو عامة، اختار الحلقة أو رابط الفيديو، ابعت دعوة فورية للناس اللي عايزها،
-            واتفرجوا مع بعض بنفس الثانية مع شات، تصويتات، وإيموجيز طائرة ومكالمة صوتية جوه الغرفة!
+            واتفرجوا مع بعض بنفس الثانية مع مكالمة صوتية، ساوند بورد، عدّاد 3-2-1، تصويتات، وفويس نوت!
           </p>
         </div>
         <div className="row" style={{ margin: 0, gap: 8 }}>
@@ -332,10 +382,10 @@ export default function RoomsLobby({ me, initialRooms = [], episodes = [], users
 
       {/* Active Rooms Grid */}
       <div className="sec-h" style={{ marginTop: 18 }}>
-        <h2>🔥 الغرف المتاحة ({rooms.length})</h2>
+        <h2>🔥 الغرف المتاحة ({activeRooms.length})</h2>
       </div>
 
-      {rooms.length === 0 ? (
+      {activeRooms.length === 0 ? (
         <div className="box" style={{ textAlign: "center", padding: "36px 18px" }}>
           <div style={{ fontSize: 46, marginBottom: 8 }}>🍿</div>
           <h3 style={{ margin: "0 0 6px" }}>مفيش غرف شغالة دلوقتي</h3>
@@ -348,7 +398,7 @@ export default function RoomsLobby({ me, initialRooms = [], episodes = [], users
         </div>
       ) : (
         <div className="rooms-grid">
-          {rooms.map((r) => {
+          {activeRooms.map((r) => {
             const pb = PRIVACY_BADGE[r.privacy] || PRIVACY_BADGE.invite;
             return (
               <div key={r.id} className="room-card">
@@ -401,14 +451,69 @@ export default function RoomsLobby({ me, initialRooms = [], episodes = [], users
                     </div>
                   </div>
 
-                  <Link href={`/room/${r.id}`} className="btn p s" style={{ width: "100%" }}>
-                    {r.isHost ? "🎬 ارجع للغرفة" : "🚪 دخول الغرفة"}
-                  </Link>
+                  <div className="row" style={{ margin: 0, gap: 6 }}>
+                    <Link href={`/room/${r.id}`} className="btn p s" style={{ flex: 1 }}>
+                      {r.isHost ? "🎬 ارجع للغرفة" : "🚪 دخول الغرفة"}
+                    </Link>
+                    {r.isHost && (
+                      <button
+                        type="button"
+                        className="btn g s"
+                        disabled={rowBusy === r.id}
+                        onClick={() => toggleClosed(r)}
+                        title="إغلاق الغرفة (إنهاء السهرة)"
+                      >
+                        🌙 قفل
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {/* Host's Closed Rooms (can reopen or delete) */}
+      {closedRooms.length > 0 && (
+        <>
+          <div className="sec-h" style={{ marginTop: 20 }}>
+            <h2>🌙 غرفك المغلقة ({closedRooms.length})</h2>
+          </div>
+          <div className="rooms-grid">
+            {closedRooms.map((r) => (
+              <div key={r.id} className="room-card closed">
+                <div className="room-card-body">
+                  <div className="row" style={{ margin: 0, justifyContent: "space-between", gap: 6 }}>
+                    <b className="room-card-title" style={{ opacity: 0.85 }}>{r.title}</b>
+                    <span className="tag" style={{ fontSize: 10 }}>مغلقة</span>
+                  </div>
+                  {r.videoTitle && <div className="hint" style={{ fontSize: 12 }}>🎬 {r.videoTitle}</div>}
+                  <div className="row" style={{ margin: "8px 0 0", gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn c s"
+                      style={{ flex: 1 }}
+                      disabled={rowBusy === r.id}
+                      onClick={() => toggleClosed(r)}
+                    >
+                      🔓 إعادة فتح
+                    </button>
+                    <button
+                      type="button"
+                      className="btn g s"
+                      style={{ color: "#ff8ab3" }}
+                      disabled={rowBusy === r.id}
+                      onClick={() => removeRoom(r)}
+                    >
+                      🗑️ حذف
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

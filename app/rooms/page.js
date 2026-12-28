@@ -15,14 +15,13 @@ export default async function RoomsPage({ searchParams }) {
   const [rooms, episodes, users] = await Promise.all([
     db.watchRoom.findMany({
       where: {
-        closed: false,
         OR: [
-          { privacy: "public" },
+          { closed: false, privacy: "public" },
           { hostId: u.id },
-          { members: { some: { userId: u.id } } },
+          { closed: false, members: { some: { userId: u.id } } },
         ],
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: [{ closed: "asc" }, { updatedAt: "desc" }],
       take: 40,
       include: {
         host: { select: { id: true, name: true, photo: true, frameStyle: true } },
@@ -57,6 +56,7 @@ export default async function RoomsPage({ searchParams }) {
     code: r.code,
     title: r.title,
     privacy: r.privacy,
+    closed: r.closed,
     allowGuestCtrl: r.allowGuestCtrl,
     videoTitle: r.videoTitle,
     videoPoster: r.videoPoster,
@@ -64,8 +64,8 @@ export default async function RoomsPage({ searchParams }) {
     isPlaying: r.isPlaying,
     host: r.host,
     memberCount: r.members.length,
-    onlineCount: r.members.filter((m) => now - new Date(m.lastSeen).getTime() < 25000).length,
-    voiceCount: r.members.filter((m) => m.inVoice && now - new Date(m.lastSeen).getTime() < 25000).length,
+    onlineCount: r.members.filter((m) => now - new Date(m.lastSeen).getTime() < 35000).length,
+    voiceCount: r.members.filter((m) => m.inVoice && now - new Date(m.lastSeen).getTime() < 35000).length,
     messageCount: r._count.messages,
     isHost: r.hostId === u.id,
     isInvited: r.members.some((m) => m.userId === u.id && m.invited),

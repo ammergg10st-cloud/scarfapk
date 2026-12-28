@@ -7,6 +7,8 @@ import WatchRoomClient from "@/components/WatchRoomClient";
 
 export const dynamic = "force-dynamic";
 
+const PRESENCE_MS = 35000;
+
 export default async function WatchRoomPage({ params }) {
   const u = await getUser();
   if (!u) redirect("/login");
@@ -52,9 +54,9 @@ export default async function WatchRoomPage({ params }) {
       return (
         <div className="box" style={{ maxWidth: 520, margin: "40px auto", textAlign: "center" }}>
           <div style={{ fontSize: 48, marginBottom: 8 }}>🔒</div>
-          <h3>هذه الغرفة بدعوة فقط</h3>
+          <h3>هذه الغرفة مقفولة أو بدعوة فقط</h3>
           <p className="hint">
-            غرفة «{room.title}» خاصة بصاحبها ({room.host?.name}). اطلب منه يبعتلك دعوة من داخل الغرفة.
+            غرفة «{room.title}» خاصة بصاحبها ({room.host?.name}). اطلب منه يفتحها أو يبعتلك دعوة من داخل الغرفة.
           </p>
           <Link href="/rooms" className="btn p">العودة لغرف المشاهدة</Link>
         </div>
@@ -70,14 +72,14 @@ export default async function WatchRoomPage({ params }) {
   });
 
   const canHidden = can(u, "anime:read_hidden");
-  const [members, messages, polls, episodes, users] = await Promise.all([
+  const [members, messages, polls, pinMsg, episodes, users] = await Promise.all([
     db.watchRoomMember.findMany({
       where: { roomId: id },
       include: { user: { select: { id: true, name: true, photo: true, frameStyle: true, role: true, tier: true } } },
       orderBy: { createdAt: "asc" },
     }),
     db.watchRoomMessage.findMany({
-      where: { roomId: id },
+      where: { roomId: id, kind: { not: "pin" } },
       orderBy: { createdAt: "desc" },
       take: 60,
       include: { user: { select: { id: true, name: true, photo: true, frameStyle: true } } },
@@ -86,6 +88,11 @@ export default async function WatchRoomPage({ params }) {
       where: { roomId: id },
       orderBy: { createdAt: "desc" },
       take: 5,
+    }),
+    db.watchRoomMessage.findFirst({
+      where: { roomId: id, kind: "pin" },
+      orderBy: { createdAt: "desc" },
+      include: { user: { select: { id: true, name: true } } },
     }),
     isHost || admin
       ? db.episode.findMany({
@@ -130,6 +137,7 @@ export default async function WatchRoomPage({ params }) {
       rawTime: room.currentTime,
       syncAt: room.syncAt,
       closed: room.closed,
+      pinnedNote: pinMsg ? { id: pinMsg.id, text: pinMsg.text, by: pinMsg.user?.name || "" } : null,
     },
     me: { id: u.id, name: u.name, isHost, isAdmin: admin },
     members: members.map((m) => ({
@@ -139,9 +147,9 @@ export default async function WatchRoomPage({ params }) {
       frameStyle: m.user.frameStyle,
       role: m.role,
       invited: m.invited,
-      inVoice: m.inVoice && now - new Date(m.lastSeen).getTime() < 20000,
+      inVoice: m.inVoice && now - new Date(m.lastSeen).getTime() < PRESENCE_MS,
       muted: m.muted,
-      online: now - new Date(m.lastSeen).getTime() < 20000,
+      online: now - new Date(m.lastSeen).getTime() < PRESENCE_MS,
     })),
     messages: messages.reverse().map((m) => ({
       id: m.id,

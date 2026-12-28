@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "";
-const CHECK_INTERVAL_MS = 60_000;
-const RELOAD_KEY = "scarf_reloaded_ver";
+const CHECK_INTERVAL_MS = 30_000;
+const RELOAD_KEY = "scarf_reloaded_meta";
+const RELOAD_COOLDOWN_MS = 45_000;
 
 function isUserBusy() {
   try {
+    if (typeof window !== "undefined" && window.__scarfInVoice) return true;
     const active = document.activeElement;
     if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) {
       if (String(active.value || "").trim().length > 0) return true;
@@ -19,9 +21,21 @@ function isUserBusy() {
   return false;
 }
 
+function wasRecentlyReloadedFor(ver) {
+  if (!ver || String(ver).startsWith("chunk-fix-")) return false;
+  try {
+    const raw = sessionStorage.getItem(RELOAD_KEY);
+    if (!raw) return false;
+    const meta = JSON.parse(raw);
+    return meta?.ver === ver && Date.now() - Number(meta?.ts || 0) < RELOAD_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
+
 async function purgeCachesAndReload(targetVersion) {
   try {
-    if (targetVersion) sessionStorage.setItem(RELOAD_KEY, targetVersion);
+    sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ ver: targetVersion, ts: Date.now() }));
   } catch {}
   try {
     if ("caches" in window) {
@@ -32,7 +46,12 @@ async function purgeCachesAndReload(targetVersion) {
   try {
     if ("serviceWorker" in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      await Promise.all(
+        regs.map((r) => {
+          try { r.waiting?.postMessage({ type: "SKIP_WAITING" }); } catch {}
+          return r.update().catch(() => {});
+        })
+      );
     }
   } catch {}
   // Bust any proxy/browser HTML cache cleanly
@@ -45,6 +64,7 @@ export default function AutoUpdater() {
   const [notice, setNotice] = useState(null); // { version, auto }
   const pendingRef = useRef("");
   const reloadingRef = useRef(false);
+  const baselineVerRef = useRef(CLIENT_VERSION);
 
   useEffect(() => {
     // Remove transient ?_u= cache-bust parameter after auto-reload so URL stays clean
@@ -59,14 +79,12 @@ export default function AutoUpdater() {
     let timer = null;
     let alive = true;
 
-    async function triggerUpdate(ver) {
+    async function triggerUpdate(ver, forceManual = false) {
       if (!ver || reloadingRef.current) return;
-      try {
-        if (sessionStorage.getItem(RELOAD_KEY) === ver) return;
-      } catch {}
+      if (!forceManual && wasRecentlyReloadedFor(ver)) return;
 
       pendingRef.current = ver;
-      if (isUserBusy()) {
+      if (!forceManual && isUserBusy()) {
         setNotice({ version: ver, auto: false });
         return;
       }
@@ -75,27 +93,32 @@ export default function AutoUpdater() {
       setNotice({ version: ver, auto: true });
       setTimeout(() => {
         purgeCachesAndReload(ver);
-      }, 1100);
+      }, 900);
     }
 
     async function checkVersion() {
-      if (!alive || !CLIENT_VERSION) return;
+      if (!alive) return;
       try {
         const r = await fetch(`/api/version?t=${Date.now()}`, {
           cache: "no-store",
-          headers: { "Cache-Control": "no-cache" },
+          headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
         });
         if (!r.ok) return;
         const j = await r.json().catch(() => null);
         const serverVer = String(j?.version || "").trim();
-        if (serverVer && serverVer !== CLIENT_VERSION) {
+        if (!serverVer) return;
+        if (!baselineVerRef.current) {
+          baselineVerRef.current = serverVer;
+          return;
+        }
+        if (serverVer !== baselineVerRef.current) {
           await triggerUpdate(serverVer);
         }
       } catch {}
     }
 
-    // Check shortly after mount, then every 60s, on tab return, and on reconnect
-    const bootTimer = setTimeout(checkVersion, 4000);
+    // Check right after mount, then every 30s, on tab return, bfcache restore, and reconnect
+    const bootTimer = setTimeout(checkVersion, 2500);
     timer = setInterval(checkVersion, CHECK_INTERVAL_MS);
 
     const onVis = () => {
@@ -103,8 +126,15 @@ export default function AutoUpdater() {
     };
     const onOnline = () => checkVersion();
     const onFocus = () => checkVersion();
+    const onPageShow = (ev) => {
+      if (ev.persisted) checkVersion();
+    };
+    const onManualCheck = () => checkVersion();
+
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onOnline);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("scarf-check-update", onManualCheck);
     document.addEventListener("visibilitychange", onVis);
 
     // Recover automatically from stale Next.js chunk errors after a deploy
@@ -117,7 +147,7 @@ export default function AutoUpdater() {
     window.addEventListener("error", onErr);
     window.addEventListener("unhandledrejection", onErr);
 
-    // Listen for Service Worker updates (controllerchange)
+    // Listen for Service Worker updates & activation messages
     let hadController = Boolean(navigator.serviceWorker?.controller);
     const onSwChange = () => {
       if (!hadController) {
@@ -126,9 +156,31 @@ export default function AutoUpdater() {
       }
       checkVersion();
     };
+    const onSwMsg = (ev) => {
+      if (ev.data?.type === "SW_ACTIVATED") checkVersion();
+    };
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("controllerchange", onSwChange);
-      navigator.serviceWorker.getRegistration?.().then((reg) => reg?.update().catch(() => {})).catch(() => {});
+      navigator.serviceWorker.addEventListener("message", onSwMsg);
+      navigator.serviceWorker
+        .getRegistration?.()
+        .then((reg) => {
+          if (!reg) return;
+          reg.update().catch(() => {});
+          if (reg.waiting) {
+            try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch {}
+          }
+          reg.addEventListener?.("updatefound", () => {
+            const nw = reg.installing;
+            nw?.addEventListener("statechange", () => {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                try { nw.postMessage({ type: "SKIP_WAITING" }); } catch {}
+                checkVersion();
+              }
+            });
+          });
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -137,11 +189,14 @@ export default function AutoUpdater() {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("scarf-check-update", onManualCheck);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("error", onErr);
       window.removeEventListener("unhandledrejection", onErr);
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("controllerchange", onSwChange);
+        navigator.serviceWorker.removeEventListener("message", onSwMsg);
       }
     };
   }, []);
@@ -154,17 +209,28 @@ export default function AutoUpdater() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <b>{notice.auto ? "نزل تحديث جديد!" : "يتوفر تحديث جديد للتطبيق"}</b>
         <span className="hint" style={{ display: "block", fontSize: 11.5 }}>
-          {notice.auto ? "جاري التحديث تلقائيًا الآن…" : "اضغط لتحديث التطبيق بدون ما يقطع مشاهدتك"}
+          {notice.auto ? "جاري التحديث تلقائيًا الآن…" : "اضغط لتحديث التطبيق لما تخلص مشاهدتك أو مكالمتك"}
         </span>
       </div>
       {!notice.auto && (
-        <button
-          type="button"
-          className="btn c s"
-          onClick={() => purgeCachesAndReload(notice.version || pendingRef.current)}
-        >
-          ↻ تحديث الآن
-        </button>
+        <div className="row" style={{ margin: 0, gap: 5 }}>
+          <button
+            type="button"
+            className="btn c s"
+            onClick={() => purgeCachesAndReload(notice.version || pendingRef.current)}
+          >
+            ↻ تحديث الآن
+          </button>
+          <button
+            type="button"
+            className="btn g s"
+            style={{ padding: "4px 8px" }}
+            onClick={() => setNotice(null)}
+            aria-label="تأجيل"
+          >
+            ✕
+          </button>
+        </div>
       )}
     </div>
   );

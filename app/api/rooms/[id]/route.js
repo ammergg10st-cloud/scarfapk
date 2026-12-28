@@ -4,10 +4,12 @@ import { computeLiveTime, parsePoll, safeRoomVideoUrl } from "@/lib/rooms.mjs";
 
 export const dynamic = "force-dynamic";
 
+const PRESENCE_MS = 35000;
+
 async function canAccess(room, user) {
   if (!room) return { ok: false, status: 404, error: "الغرفة غير موجودة" };
   if (room.closed && room.hostId !== user.id && !isAdmin(user)) {
-    return { ok: false, status: 410, error: "تم إغلاق هذه الغرفة" };
+    return { ok: false, status: 410, error: "تم إغلاق هذه الغرفة من قِبل صاحبها" };
   }
   if (room.hostId === user.id || isAdmin(user)) return { ok: true, isHost: room.hostId === user.id, isAdmin: isAdmin(user) };
   if (room.privacy === "public" || room.privacy === "link") {
@@ -17,7 +19,7 @@ async function canAccess(room, user) {
     where: { roomId_userId: { roomId: room.id, userId: user.id } },
   });
   if (!mem) {
-    return { ok: false, status: 403, error: "هذه الغرفة بدعوة فقط — اطلب من صاحب الغرفة يبعتلك دعوة" };
+    return { ok: false, status: 403, error: "هذه الغرفة مقفولة أو بدعوة فقط — اطلب من صاحب الغرفة يفتحها أو يبعتلك دعوة" };
   }
   return { ok: true, isHost: false, isAdmin: false };
 }
@@ -58,8 +60,8 @@ export const GET = guard(async (req, { params }) => {
     update: presenceUpdate,
   });
 
-  const sinceReaction = new Date(Date.now() - 8000);
-  const [members, messages, reactions, polls] = await Promise.all([
+  const sinceReaction = new Date(Date.now() - 10000);
+  const [members, messages, reactions, polls, pinMsg] = await Promise.all([
     db.watchRoomMember.findMany({
       where: { roomId: id },
       include: {
@@ -68,7 +70,7 @@ export const GET = guard(async (req, { params }) => {
       orderBy: { createdAt: "asc" },
     }),
     db.watchRoomMessage.findMany({
-      where: { roomId: id },
+      where: { roomId: id, kind: { not: "pin" } },
       orderBy: { createdAt: "desc" },
       take: 60,
       include: { user: { select: { id: true, name: true, photo: true, frameStyle: true } } },
@@ -76,60 +78,69 @@ export const GET = guard(async (req, { params }) => {
     db.watchRoomReaction.findMany({
       where: { roomId: id, createdAt: { gte: sinceReaction } },
       orderBy: { createdAt: "desc" },
-      take: 25,
+      take: 30,
     }),
     db.watchRoomPoll.findMany({
       where: { roomId: id },
       orderBy: { createdAt: "desc" },
       take: 5,
     }),
+    db.watchRoomMessage.findFirst({
+      where: { roomId: id, kind: "pin" },
+      orderBy: { createdAt: "desc" },
+      include: { user: { select: { id: true, name: true } } },
+    }),
   ]);
 
   const now = Date.now();
-  return Response.json({
-    room: {
-      id: room.id,
-      code: room.code,
-      title: room.title,
-      hostId: room.hostId,
-      host: room.host,
-      privacy: room.privacy,
-      allowGuestCtrl: room.allowGuestCtrl,
-      episodeId: room.episodeId,
-      videoUrl: room.videoUrl,
-      videoTitle: room.videoTitle,
-      videoPoster: room.videoPoster,
-      isPlaying: room.isPlaying,
-      currentTime: computeLiveTime(room),
-      rawTime: room.currentTime,
-      syncAt: room.syncAt,
-      closed: room.closed,
+  return Response.json(
+    {
+      room: {
+        id: room.id,
+        code: room.code,
+        title: room.title,
+        hostId: room.hostId,
+        host: room.host,
+        privacy: room.privacy,
+        allowGuestCtrl: room.allowGuestCtrl,
+        episodeId: room.episodeId,
+        videoUrl: room.videoUrl,
+        videoTitle: room.videoTitle,
+        videoPoster: room.videoPoster,
+        isPlaying: room.isPlaying,
+        currentTime: computeLiveTime(room),
+        rawTime: room.currentTime,
+        syncAt: room.syncAt,
+        closed: room.closed,
+        pinnedNote: pinMsg ? { id: pinMsg.id, text: pinMsg.text, by: pinMsg.user?.name || "" } : null,
+      },
+      me: { id: u.id, name: u.name, isHost: room.hostId === u.id, isAdmin: isAdmin(u) },
+      members: members.map((m) => ({
+        userId: m.userId,
+        name: m.user.name,
+        photo: m.user.photo,
+        frameStyle: m.user.frameStyle,
+        role: m.role,
+        invited: m.invited,
+        inVoice: m.inVoice && now - new Date(m.lastSeen).getTime() < PRESENCE_MS,
+        muted: m.muted,
+        online: now - new Date(m.lastSeen).getTime() < PRESENCE_MS,
+      })),
+      messages: messages.reverse().map((m) => ({
+        id: m.id,
+        userId: m.userId,
+        userName: m.user.name,
+        userPhoto: m.user.photo,
+        kind: m.kind,
+        text: m.text,
+        createdAt: m.createdAt,
+      })),
+      reactions,
+      polls: polls.map(parsePoll),
+      serverNow: now,
     },
-    me: { id: u.id, name: u.name, isHost: room.hostId === u.id, isAdmin: isAdmin(u) },
-    members: members.map((m) => ({
-      userId: m.userId,
-      name: m.user.name,
-      photo: m.user.photo,
-      frameStyle: m.user.frameStyle,
-      role: m.role,
-      invited: m.invited,
-      inVoice: m.inVoice && now - new Date(m.lastSeen).getTime() < 20000,
-      muted: m.muted,
-      online: now - new Date(m.lastSeen).getTime() < 20000,
-    })),
-    messages: messages.reverse().map((m) => ({
-      id: m.id,
-      userId: m.userId,
-      userName: m.user.name,
-      userPhoto: m.user.photo,
-      kind: m.kind,
-      text: m.text,
-      createdAt: m.createdAt,
-    })),
-    reactions,
-    polls: polls.map(parsePoll),
-    serverNow: now,
-  });
+    { headers: { "Cache-Control": "no-store" } }
+  );
 });
 
 export const PATCH = guard(async (req, { params }) => {
@@ -168,9 +179,30 @@ export const PATCH = guard(async (req, { params }) => {
 
   const data = {};
   if (typeof b.title === "string" && b.title.trim().length >= 2) data.title = b.title.trim().slice(0, 80);
-  if (["public", "link", "invite"].includes(b.privacy)) data.privacy = b.privacy;
+  if (["public", "link", "invite"].includes(b.privacy) && b.privacy !== room.privacy) {
+    data.privacy = b.privacy;
+    const privLabel = b.privacy === "invite" ? "🔒 قفل الغرفة (بدعوة فقط)" : b.privacy === "link" ? "🔗 فتح الغرفة بالرابط/الكود" : "🌍 فتح الغرفة للجميع";
+    await db.watchRoomMessage.create({
+      data: { roomId: id, userId: u.id, kind: "system", text: `${privLabel} بواسطة ${u.name}` },
+    });
+  }
   if (typeof b.allowGuestCtrl === "boolean") data.allowGuestCtrl = b.allowGuestCtrl;
-  if (typeof b.closed === "boolean") data.closed = b.closed;
+  if (typeof b.closed === "boolean" && b.closed !== room.closed) {
+    data.closed = b.closed;
+    if (b.closed) {
+      data.isPlaying = false;
+      data.syncAt = new Date();
+      // Disconnect everyone from voice when closing room
+      await db.watchRoomMember.updateMany({ where: { roomId: id }, data: { inVoice: false, muted: false } });
+      await db.watchRoomMessage.create({
+        data: { roomId: id, userId: u.id, kind: "system", text: `🌙 أغلق ${u.name} الغرفة وأنهى السهرة.` },
+      });
+    } else {
+      await db.watchRoomMessage.create({
+        data: { roomId: id, userId: u.id, kind: "system", text: `🔓 أعاد ${u.name} فتح الغرفة — أهلاً بالجميع!` },
+      });
+    }
+  }
 
   if (b.episodeId) {
     const ep = await db.episode.findUnique({
