@@ -195,17 +195,15 @@ export default async function PublicProfilePage({ params }) {
             className="prof-banner-inner"
             style={{
               height: 200,
-              position: "relative",
-              overflow: "hidden",
               background: user.banner
                 ? `url(${user.banner}) center/cover no-repeat`
                 : "linear-gradient(125deg,color-mix(in srgb,var(--cyan) 32%,transparent),color-mix(in srgb,var(--accent2) 45%,transparent),color-mix(in srgb,var(--pink) 30%,transparent))",
               borderBottom: "1px solid var(--line)",
             }}
           >
-            <BannerOverlay decoKey={displayBannerDeco} />
             <BannerFxOverlay fx={meta.bannerFx} accent={meta.accentColor} />
           </div>
+          <BannerOverlay decoKey={displayBannerDeco} outside />
         </div>
         <div className="prof-head">
           <div className="prof-av-row">

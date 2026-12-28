@@ -180,34 +180,32 @@ export default function ProfileForm({
                 : tier >= 3
                 ? "linear-gradient(125deg,#ffc83d33,#7b2cff55,#00e5ff33)"
                 : "linear-gradient(125deg,var(--card),var(--bg))",
-              position: "relative",
-              overflow: "hidden",
               borderBottom: "1px solid var(--line)",
             }}
           >
-            {p.canBanner && <BannerOverlay decoKey={f.bannerDeco} />}
             <BannerFxOverlay fx={pm.bannerFx} accent={pm.accentColor} />
-            {p.canBanner && (
-              <div style={{ position: "absolute", bottom: 10, insetInlineEnd: 12, zIndex: 3, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <label className="btn g s file-btn" style={{ background: "#07071acc" }}>
-                  {busyImg === "banner" ? "جاري التجهيز…" : "🖼 تغيير الغلاف"}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/*"
-                    onChange={onPickBanner}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="btn p s"
-                  style={{ background: "linear-gradient(135deg,#7b2cffdd,#ff2e93dd)", border: "1px solid #ffffff33" }}
-                  onClick={() => setBannerDecoOpen(true)}
-                >
-                  ✨ تحديد البانر
-                </button>
-              </div>
-            )}
           </div>
+          {p.canBanner && <BannerOverlay decoKey={f.bannerDeco} outside />}
+          {p.canBanner && (
+            <div className="prof-banner-actions">
+              <label className="btn g s file-btn" style={{ background: "#07071acc" }}>
+                {busyImg === "banner" ? "جاري التجهيز…" : "🖼 تغيير الغلاف"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/*"
+                  onChange={onPickBanner}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn p s"
+                style={{ background: "linear-gradient(135deg,#7b2cffdd,#ff2e93dd)", border: "1px solid #ffffff33" }}
+                onClick={() => setBannerDecoOpen(true)}
+              >
+                ✨ تحديد البانر
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="prof-head">

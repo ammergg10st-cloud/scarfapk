@@ -182,11 +182,10 @@ export default function BannerDecorationPicker({
                   ? `url(${banner}) center/cover no-repeat`
                   : "linear-gradient(125deg,#253674,#7b2cff,#d94688)",
               }}
-            >
-              <BannerOverlay decoKey={previewKey} />
-              <div className="banner-preview-av">
-                <AvatarFrame src={photo} name={name} frameKey={frameKey} size={58} />
-              </div>
+            />
+            <BannerOverlay decoKey={previewKey} outside className="preview" />
+            <div className="banner-preview-av">
+              <AvatarFrame src={photo} name={name} frameKey={frameKey} size={58} />
             </div>
           </div>
           <div className="deco-preview-label" style={{ borderBottom: 0, paddingBottom: 0 }}>
@@ -334,8 +333,8 @@ export default function BannerDecorationPicker({
                             : "linear-gradient(125deg,#2a3570,#a1407a)",
                         }}
                       >
-                        <BannerOverlay decoKey={previewKey} />
                         <BannerOuterOverlay outerKey={o.key} compact />
+                        <BannerOverlay decoKey={previewKey} outside className="compact" />
                       </div>
                       <span className="deco-tile-name">{o.label}</span>
                     </button>

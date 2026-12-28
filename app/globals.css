@@ -544,11 +544,12 @@ html[dir="rtl"] .back-pill:hover .back-pill-ic{transform:translateX(3px)}
 .pav img{width:100%;height:100%;object-fit:cover}
 .prof-head{padding:0 24px 20px;position:relative;z-index:2;overflow:visible}
 .prof-av-row{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
-.prof-av{margin-top:-50px;margin-inline:6px;position:relative;z-index:4}
+.prof-av{margin-top:-50px;margin-inline:6px;position:relative;z-index:10}
 .prof-info{flex:1;min-width:200px;padding-top:10px;padding-bottom:2px}
 .prof-card-shell{overflow:visible!important}
 .prof-banner-wrap{position:relative;overflow:visible}
-.prof-banner-inner{border-radius:15px 15px 0 0}
+.prof-banner-inner{position:relative;overflow:hidden;border-radius:15px 15px 0 0;z-index:1}
+.prof-banner-actions{position:absolute;bottom:10px;inset-inline-end:12px;z-index:9;display:flex;gap:6px;flex-wrap:wrap}
 .discord-btn{
   position:relative;width:38px;height:38px;border-radius:50%;
   border:1px solid #5865f2;background:linear-gradient(135deg,#5865f244,#4752c4cc);color:#fff;
@@ -1393,17 +1394,44 @@ nav.bn a.on{color:var(--cyan);font-weight:700}
   position:absolute;inset:0;width:100%;height:100%;
   object-fit:cover;pointer-events:none;user-select:none;z-index:1;
 }
-.prof-head{position:relative;z-index:2}
+.banner-deco-ov.outside{
+  z-index:7;border-radius:15px 15px 0 0;
+}
+.banner-deco-ov.outside.is-frame{
+  inset:-6px -6px -4px -6px;
+  width:calc(100% + 12px);
+  height:calc(100% + 10px);
+  border-radius:16px;
+}
+.banner-deco-ov.outside.compact{
+  border-radius:9px;
+}
+.banner-deco-ov.outside.compact.is-frame{
+  inset:-3px;
+  width:calc(100% + 6px);
+  height:calc(100% + 6px);
+  border-radius:10px;
+}
+.banner-deco-ov.outside.preview{
+  border-radius:16px;
+}
+.banner-deco-ov.outside.preview.is-frame{
+  inset:-5px;
+  width:calc(100% + 10px);
+  height:calc(100% + 10px);
+  border-radius:17px;
+}
+.prof-head{position:relative;z-index:8}
 .banner-preview-stage{
   padding:14px 16px 12px;background:radial-gradient(circle at 50% 0%,#262742,#12131a);
   border-bottom:1px solid #ffffff10;
 }
 .banner-preview-box{
   position:relative;height:132px;border-radius:16px;overflow:hidden;
-  border:1px solid #ffffff22;box-shadow:0 10px 28px #0007;
+  border:1px solid #ffffff22;box-shadow:0 10px 28px #0007;z-index:1;
 }
 .banner-preview-av{
-  position:absolute;bottom:10px;inset-inline-start:14px;z-index:3;
+  position:absolute;bottom:10px;inset-inline-start:14px;z-index:9;
   filter:drop-shadow(0 6px 14px #000a);
 }
 .banner-deco-grid{
@@ -2750,11 +2778,11 @@ video{width:100%;max-height:72vh;background:#000;border-radius:12px}
   .upd-toast{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
 }
 
-/* Outer Pop-Out Banner Edge Decorations (Discord-style above top border!) */
+/* Outer Pop-Out Banner Edge Decorations (Discord-style behind inner banner frame) */
 .banner-preview-outer-wrap{position:relative;overflow:visible}
 .bouter-layer{
   position:absolute;top:-44px;inset-inline:-8px;height:68px;
-  pointer-events:none;z-index:6;overflow:visible;
+  pointer-events:none;z-index:4;overflow:visible;
 }
 .bouter-layer.compact{top:-28px;inset-inline:-4px;height:44px}
 .bouter-svg{width:100%;height:100%;display:block;overflow:visible}

@@ -165,8 +165,6 @@ export default async function MembersPage({ searchParams }) {
                       className="prof-banner-inner"
                       style={{
                         height: 82,
-                        position: "relative",
-                        overflow: "hidden",
                         background: u.banner
                           ? `url(${u.banner}) center/cover no-repeat`
                           : info.isAdmin
@@ -175,9 +173,9 @@ export default async function MembersPage({ searchParams }) {
                         borderBottom: "1px solid var(--line)",
                       }}
                     >
-                      <BannerOverlay decoKey={displayBannerDeco} />
                       <BannerFxOverlay fx={uMeta.bannerFx} accent={uMeta.accentColor} />
                     </div>
+                    <BannerOverlay decoKey={displayBannerDeco} outside className="compact" />
                   </div>
                   <div style={{ padding: "0 14px 8px", display: "flex", flexDirection: "column", gap: 6, flex: 1, position: "relative", zIndex: 2 }}>
                     <div className={"ag-wrap " + uGlowCls} style={{ marginTop: -31, alignSelf: "flex-start" }}>
