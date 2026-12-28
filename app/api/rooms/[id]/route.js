@@ -72,8 +72,17 @@ export const GET = guard(async (req, { params }) => {
     db.watchRoomMessage.findMany({
       where: { roomId: id, kind: { not: "pin" } },
       orderBy: { createdAt: "desc" },
-      take: 60,
-      include: { user: { select: { id: true, name: true, photo: true, frameStyle: true } } },
+      take: 50,
+      // Do NOT include user.photo here (huge Base64 repeated on every message burns DB transfer!).
+      // Client resolves photo from the deduplicated `members` array by userId.
+      select: {
+        id: true,
+        userId: true,
+        kind: true,
+        text: true,
+        createdAt: true,
+        user: { select: { name: true } },
+      },
     }),
     db.watchRoomReaction.findMany({
       where: { roomId: id, createdAt: { gte: sinceReaction } },
@@ -129,10 +138,10 @@ export const GET = guard(async (req, { params }) => {
       messages: messages.reverse().map((m) => ({
         id: m.id,
         userId: m.userId,
-        userName: m.user.name,
-        userPhoto: m.user.photo,
+        userName: m.user?.name || "عضو",
         kind: m.kind,
-        text: m.text,
+        // Never send raw Base64 voice payloads on every poll; serve cached binary via /voice/[msgId]!
+        text: m.kind === "voice" ? `/api/rooms/${id}/voice/${m.id}` : m.text,
         createdAt: m.createdAt,
       })),
       reactions,

@@ -180,6 +180,11 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
   const onlineCount = useMemo(() => members.filter((m) => m.online).length, [members]);
   const voiceMembers = useMemo(() => members.filter((m) => m.inVoice), [members]);
   const otherVoicePeers = useMemo(() => voiceMembers.filter((m) => m.userId !== me.id), [voiceMembers, me.id]);
+  const memberMap = useMemo(() => {
+    const map = new Map();
+    for (const m of members) map.set(m.userId, m);
+    return map;
+  }, [members]);
 
   const invitableUsers = useMemo(() => {
     const memberSet = new Set(members.map((m) => m.userId));
@@ -367,10 +372,13 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     } catch {}
   }, [canControl, room.id]);
 
-  // Poll room state every 2 seconds
+  // Poll room state every 3.5s (and skip polling while tab is hidden unless in voice)
   useEffect(() => {
     let active = true;
-    const poll = async () => {
+    const poll = async (force = false) => {
+      if (!force && typeof document !== "undefined" && document.visibilityState !== "visible" && !inVoiceRef.current) {
+        return;
+      }
       try {
         const qs = `?inVoice=${inVoiceRef.current ? "1" : "0"}&muted=${mutedRef.current ? "1" : "0"}`;
         const r = await fetch(`/api/rooms/${room.id}${qs}`, { cache: "no-store" });
@@ -390,11 +398,16 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
         if (!j.room.closed) syncVideoToRoom(j.room);
       } catch {}
     };
-    pollRoomNowRef.current = poll;
-    const timer = setInterval(poll, 2000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") poll(true);
+    };
+    pollRoomNowRef.current = () => poll(true);
+    const timer = setInterval(() => poll(false), 3500);
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, [room.id, handleRoomEvents, syncVideoToRoom]);
 
@@ -737,9 +750,9 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
     });
   }, [inVoice, members, me.id, ensurePeer, closePeer, sendSignal]);
 
-  // Poll WebRTC signals every 900ms while in voice (NO clock-skew `since` filter!)
+  // Poll WebRTC signals every 1.1s ONLY while in voice AND another peer is present
   useEffect(() => {
-    if (!inVoice) return;
+    if (!inVoice || otherVoicePeers.length === 0) return;
     let alive = true;
     let running = false;
 
@@ -804,13 +817,13 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
 
     pollSignalNowRef.current = tick;
     tick();
-    const timer = setInterval(tick, 900);
+    const timer = setInterval(tick, 1100);
     return () => {
       alive = false;
       pollSignalNowRef.current = null;
       clearInterval(timer);
     };
-  }, [inVoice, room.id, me.id, ensurePeer, sendSignal]);
+  }, [inVoice, otherVoicePeers.length, room.id, me.id, ensurePeer, sendSignal]);
 
   // Clean up on tab close / unmount
   useEffect(() => {
@@ -1673,7 +1686,12 @@ export default function WatchRoomClient({ initialData, episodes = [], allUsers =
                   ) : (
                     <div key={m.id} className={"room-msg" + (m.userId === me.id ? " mine" : "")}>
                       {m.userId !== me.id && (
-                        <AvatarFrame src={m.userPhoto} name={m.userName} size={26} />
+                        <AvatarFrame
+                          src={memberMap.get(m.userId)?.photo || ""}
+                          name={m.userName}
+                          frameKey={memberMap.get(m.userId)?.frameStyle}
+                          size={26}
+                        />
                       )}
                       <div className="room-msg-bubble">
                         {m.userId !== me.id && <b className="room-msg-name">{m.userName}</b>}

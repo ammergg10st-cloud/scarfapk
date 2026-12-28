@@ -81,8 +81,15 @@ export default async function WatchRoomPage({ params }) {
     db.watchRoomMessage.findMany({
       where: { roomId: id, kind: { not: "pin" } },
       orderBy: { createdAt: "desc" },
-      take: 60,
-      include: { user: { select: { id: true, name: true, photo: true, frameStyle: true } } },
+      take: 50,
+      select: {
+        id: true,
+        userId: true,
+        kind: true,
+        text: true,
+        createdAt: true,
+        user: { select: { name: true } },
+      },
     }),
     db.watchRoomPoll.findMany({
       where: { roomId: id },
@@ -154,10 +161,9 @@ export default async function WatchRoomPage({ params }) {
     messages: messages.reverse().map((m) => ({
       id: m.id,
       userId: m.userId,
-      userName: m.user.name,
-      userPhoto: m.user.photo,
+      userName: m.user?.name || "عضو",
       kind: m.kind,
-      text: m.text,
+      text: m.kind === "voice" ? `/api/rooms/${id}/voice/${m.id}` : m.text,
       createdAt: m.createdAt,
     })),
     polls: polls.map(parsePoll),

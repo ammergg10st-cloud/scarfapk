@@ -100,9 +100,8 @@ export const POST = guard(async (req, { params }) => {
         id: msg.id,
         userId: u.id,
         userName: u.name,
-        userPhoto: u.photo || "",
         kind: "voice",
-        text: msg.text,
+        text: `/api/rooms/${id}/voice/${msg.id}`,
         createdAt: msg.createdAt,
       },
     });
@@ -156,7 +155,6 @@ export const POST = guard(async (req, { params }) => {
       id: msg.id,
       userId: u.id,
       userName: u.name,
-      userPhoto: u.photo || "",
       kind: "chat",
       text: msg.text,
       createdAt: msg.createdAt,
